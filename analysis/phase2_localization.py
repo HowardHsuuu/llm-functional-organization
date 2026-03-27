@@ -124,4 +124,43 @@ def run_phase2(
         neuron_sets[cat] = [int(d) for d in np.where(masks[cat])[0]]
     results["neuron_sets"] = neuron_sets
 
+    return results, masks
+
+
+def run_phase2_per_layer(
+    localizer_hs: Dict[str, np.ndarray],
+    top_k_percent: float = 1.0,
+) -> dict:
+    """
+    Run localization per layer to find where functional specialization peaks.
+    """
+    print("\n--- Per-Layer Localization ---")
+
+    first_key = [k for k in localizer_hs if k.endswith("_target")][0]
+    num_layers = localizer_hs[first_key].shape[1]
+
+    results = {}
+    for cat in CATEGORIES:
+        target_key = f"{cat}_target"
+        control_key = f"{cat}_control"
+        if target_key not in localizer_hs or control_key not in localizer_hs:
+            continue
+
+        layer_stats = []
+        for layer in range(num_layers):
+            t_vals = compute_selectivity_ttest(
+                localizer_hs[target_key],
+                localizer_hs[control_key],
+                layer=layer,
+            )
+            mask = select_network_mask(t_vals, top_k_percent)
+            n_selected = int(np.sum(mask))
+            mean_t = float(t_vals[mask].mean()) if n_selected > 0 else 0
+            max_t = float(t_vals.max())
+            layer_stats.append({"layer": layer, "n_selected": n_selected, "mean_t": mean_t, "max_t": max_t})
+
+        peak_layer = max(layer_stats, key=lambda x: x["mean_t"])
+        results[cat] = {"per_layer": layer_stats, "peak_layer": peak_layer["layer"], "peak_mean_t": peak_layer["mean_t"]}
+        print(f"  {cat}: peak at layer {peak_layer['layer']} (mean t = {peak_layer['mean_t']:.3f})")
+
     return results

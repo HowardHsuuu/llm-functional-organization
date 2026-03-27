@@ -26,6 +26,7 @@ def load_model_and_tokenizer(
     model_name: str,
     dtype: str = "float16",
     device: str = "auto",
+    random_init: bool = False,
 ):
     """
     Load a base HuggingFace model with output_hidden_states enabled.
@@ -34,27 +35,37 @@ def load_model_and_tokenizer(
         model_name: HuggingFace model identifier (e.g., "meta-llama/Llama-3.2-1B")
         dtype: "float16" or "bfloat16"
         device: "auto", "cuda", "cpu"
+        random_init: If True, use random weights (same architecture)
 
     Returns:
         model, tokenizer
     """
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from transformers import AutoModelForCausalLM, AutoTokenizer, AutoConfig
 
     torch_dtype = torch.float16 if dtype == "float16" else torch.bfloat16
 
     print(f"Loading model: {model_name}")
-    print(f"  dtype: {dtype}, device: {device}")
+    print(f"  dtype: {dtype}, device: {device}, random_init: {random_init}")
 
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
-    model = AutoModelForCausalLM.from_pretrained(
-        model_name,
-        torch_dtype=torch_dtype,
-        device_map=device,
-        output_hidden_states=True,  # Critical: get all layer outputs
-    )
+    if random_init:
+        config = AutoConfig.from_pretrained(model_name)
+        config.output_hidden_states = True
+        model = AutoModelForCausalLM.from_config(config).to(torch_dtype)
+        if device == "auto":
+            model = model.to("cpu")
+        else:
+            model = model.to(device)
+    else:
+        model = AutoModelForCausalLM.from_pretrained(
+            model_name,
+            torch_dtype=torch_dtype,
+            device_map=device,
+            output_hidden_states=True,
+        )
     model.eval()
 
     # Report model info

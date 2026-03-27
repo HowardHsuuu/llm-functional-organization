@@ -90,6 +90,7 @@ def main():
     parser.add_argument("--phase", type=int, default=0, help="Run specific phase (1-4, 0=all)")
     parser.add_argument("--config", type=str, default=None)
     parser.add_argument("--no-permutation", action="store_true", help="Skip permutation tests")
+    parser.add_argument("--random-init", action="store_true", help="Use randomly initialized model (baseline)")
     args = parser.parse_args()
 
     config = load_config(args.config)
@@ -97,6 +98,8 @@ def main():
     model_short = config["model"]["name"].split("/")[-1]
     n_samples = config["data"]["debug_samples"] if args.debug else config["data"]["samples_per_category"]
     run_tag = f"{model_short}_n{n_samples}"
+    if args.random_init:
+        run_tag += "_random"
 
     hs_dir = os.path.join(config["paths"]["hidden_states_dir"], run_tag)
     results_dir = os.path.join(config["paths"]["results_dir"], run_tag)
@@ -128,6 +131,7 @@ def main():
         model, tokenizer = load_model_and_tokenizer(
             config["model"]["name"],
             dtype=config["model"]["dtype"],
+            random_init=args.random_init,
         )
 
         # Stage A: Localizer data (target + control)
@@ -191,13 +195,18 @@ def main():
     # Phase 2: Contrast-Based Localization (run FIRST)
     # ---------------------------------------------------------------
     if args.phase in [0, 2]:
-        from analysis.phase2_localization import run_phase2
+        from analysis.phase2_localization import run_phase2, run_phase2_per_layer
 
-        p2_results = run_phase2(
+        p2_results, p2_masks = run_phase2(
             localizer_hs,
             analysis_layer=analysis_layer,
             top_k_percent=top_k_percent,
         )
+
+        # Per-layer localization
+        per_layer_results = run_phase2_per_layer(localizer_hs, top_k_percent=top_k_percent)
+        p2_results["per_layer"] = per_layer_results
+
         all_results["phase2"] = p2_results
         save_results(p2_results, os.path.join(results_dir, "phase2_localization.json"))
 
@@ -205,7 +214,7 @@ def main():
     # Phase 1: Representation Geometry (on analysis data)
     # ---------------------------------------------------------------
     if args.phase in [0, 1]:
-        from analysis.phase1_geometry import run_phase1
+        from analysis.phase1_geometry import run_phase1, run_restricted_geometry
 
         p1_results = run_phase1(
             analysis_hs,
@@ -215,6 +224,24 @@ def main():
         )
         all_results["phase1"] = p1_results
         save_results(p1_results, os.path.join(results_dir, "phase1_geometry.json"))
+
+        # Restricted geometry (using Phase 2 masks)
+        if "phase2" in all_results:
+            neuron_sets = all_results["phase2"]["neuron_sets"]
+        else:
+            p2_path = os.path.join(results_dir, "phase2_localization.json")
+            if os.path.exists(p2_path):
+                with open(p2_path, "r") as f:
+                    neuron_sets = json.load(f).get("neuron_sets", {})
+            else:
+                neuron_sets = {}
+
+        if neuron_sets:
+            restricted_results = run_restricted_geometry(
+                analysis_hs, neuron_sets, analysis_layer=analysis_layer,
+            )
+            all_results["phase1_restricted"] = restricted_results
+            save_results(restricted_results, os.path.join(results_dir, "phase1_restricted.json"))
 
         try:
             from utils.visualization import (
@@ -362,17 +389,40 @@ def main():
         if iou:
             max_iou = max(iou.values()) if iou else 0
             print(f"  Max pairwise IoU: {max_iou:.4f} (0 = fully specialized)")
+        per_layer = all_results["phase2"].get("per_layer", {})
+        if per_layer:
+            print("  Per-layer peaks:")
+            for cat in categories:
+                if cat in per_layer:
+                    pl = per_layer[cat]
+                    print(f"    {cat}: layer {pl['peak_layer']} (mean t = {pl['peak_mean_t']:.3f})")
 
     # Scale 2: Representation geometry (Phase 1)
     if "phase1" in all_results:
         print("\n--- Scale 2: Representation Geometry (Phase 1) ---")
         bp_cd = all_results["phase1"].get("brain_predictions_centroid", {})
         bp_lda = all_results["phase1"].get("brain_predictions_lda", {})
+        bp_cka = all_results["phase1"].get("brain_predictions_cka", {})
         cd_matches = sum(1 for v in bp_cd.values() if v.get("match"))
         lda_matches = sum(1 for v in bp_lda.values() if v.get("match"))
-        total = len(bp_cd) or len(bp_lda)
+        cka_matches = sum(1 for v in bp_cka.values() if v.get("match"))
+        total = len(bp_cd) or len(bp_lda) or len(bp_cka)
         if total:
-            print(f"  Brain predictions: centroid_diff {cd_matches}/{total}, LDA {lda_matches}/{total}")
+            print(f"  Full dims — centroid_diff {cd_matches}/{total}, LDA {lda_matches}/{total}, CKA {cka_matches}/{total}")
+        lda_perm = all_results["phase1"].get("lda_permutation_test", {})
+        if lda_perm:
+            print(f"  LDA permutation: null = {lda_perm.get('null_mean', '?'):.2f} ± {lda_perm.get('null_std', '?'):.2f}, p = {lda_perm.get('p_value', '?')}")
+
+    if "phase1_restricted" in all_results:
+        rr = all_results["phase1_restricted"]
+        n_dims = rr.get("n_dims_used", "?")
+        bp_cd_r = rr.get("brain_predictions_centroid_restricted", {})
+        bp_lda_r = rr.get("brain_predictions_lda_restricted", {})
+        cd_r = sum(1 for v in bp_cd_r.values() if v.get("match"))
+        lda_r = sum(1 for v in bp_lda_r.values() if v.get("match"))
+        total_r = len(bp_cd_r) or len(bp_lda_r)
+        if total_r:
+            print(f"  Restricted ({n_dims} dims) — centroid_diff {cd_r}/{total_r}, LDA {lda_r}/{total_r}")
 
     # Scale 3: Network topology (Phase 3/4)
     if "phase4" in all_results:

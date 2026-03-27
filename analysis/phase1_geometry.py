@@ -421,6 +421,128 @@ def evaluate_brain_predictions(
 
 
 # ===================================================================
+# Step 3b: Pairwise Linear CKA
+# ===================================================================
+
+def linear_cka(X: np.ndarray, Y: np.ndarray) -> float:
+    """
+    Compute linear CKA between two representation matrices.
+
+    Args:
+        X: (N, D1) — N samples, D1 dimensions
+        Y: (N, D2) — N samples, D2 dimensions
+
+    Returns:
+        CKA score in [0, 1]. 0 = independent, 1 = identical structure.
+    """
+    X = X - X.mean(axis=0, keepdims=True)
+    Y = Y - Y.mean(axis=0, keepdims=True)
+
+    hsic_xy = np.linalg.norm(Y.T @ X, 'fro') ** 2
+    hsic_xx = np.linalg.norm(X.T @ X, 'fro') ** 2
+    hsic_yy = np.linalg.norm(Y.T @ Y, 'fro') ** 2
+
+    denom = np.sqrt(hsic_xx * hsic_yy)
+    if denom < 1e-10:
+        return 0.0
+    return float(hsic_xy / denom)
+
+
+def compute_pairwise_cka(
+    hidden_states_dict: Dict[str, np.ndarray],
+    layer: int = -1,
+) -> Dict[Tuple[str, str], float]:
+    categories = list(hidden_states_dict.keys())
+    results = {}
+    for i, j in combinations(categories, 2):
+        H_i = hidden_states_dict[i][:, layer, :]
+        H_j = hidden_states_dict[j][:, layer, :]
+        n = min(len(H_i), len(H_j))
+        results[(i, j)] = linear_cka(H_i[:n], H_j[:n])
+    return results
+
+
+def evaluate_brain_predictions_cka(
+    pairwise_cka: Dict[Tuple[str, str], float],
+) -> Dict[str, dict]:
+    results = {}
+    for pair, pred in BRAIN_PREDICTIONS.items():
+        observed = pairwise_cka.get(pair)
+        if observed is None:
+            observed = pairwise_cka.get((pair[1], pair[0]))
+        if observed is None:
+            continue
+
+        if pred["prediction"] == "orthogonal" or pred["prediction"] == "separated":
+            match = observed < 0.3
+        elif pred["prediction"] == "partial_overlap":
+            match = 0.1 < observed < 0.7
+        else:
+            match = None
+
+        key = f"{pair[0]}_vs_{pair[1]}"
+        results[key] = {
+            "method": "cka",
+            "predicted": pred["prediction"],
+            "observed": round(observed, 4),
+            "match": match,
+            "description": pred["description"],
+        }
+    return results
+
+
+# ===================================================================
+# Step 3c: LDA Permutation Test
+# ===================================================================
+
+def permutation_test_brain_predictions(
+    hidden_states_dict: Dict[str, np.ndarray],
+    layer: int = -1,
+    n_permutations: int = 500,
+    seed: int = 42,
+) -> dict:
+    """
+    Test whether LDA brain prediction matches exceed chance.
+    Null: shuffle category labels, recompute LDA, count matches.
+    """
+    rng = np.random.RandomState(seed)
+    categories = list(hidden_states_dict.keys())
+
+    _, lda_cosines = compute_lda_concept_vectors(hidden_states_dict, layer=layer)
+    brain_eval = evaluate_brain_predictions(lda_cosines, method_name="lda")
+    observed_matches = sum(1 for v in brain_eval.values() if v.get("match"))
+
+    all_H = np.concatenate([hidden_states_dict[c][:, layer, :] for c in categories], axis=0)
+    labels = []
+    for c in categories:
+        labels.extend([c] * len(hidden_states_dict[c]))
+    labels = np.array(labels)
+
+    null_matches = []
+    for _ in range(n_permutations):
+        perm_labels = rng.permutation(labels)
+        perm_dict = {}
+        for c in categories:
+            mask = perm_labels == c
+            perm_dict[c] = all_H[mask][:, np.newaxis, :]
+
+        _, perm_cosines = compute_lda_concept_vectors(perm_dict, layer=0)
+        perm_eval = evaluate_brain_predictions(perm_cosines, method_name="lda")
+        null_matches.append(sum(1 for v in perm_eval.values() if v.get("match")))
+
+    null_matches = np.array(null_matches)
+    p_value = float((null_matches >= observed_matches).mean())
+
+    return {
+        "observed_matches": observed_matches,
+        "null_mean": float(null_matches.mean()),
+        "null_std": float(null_matches.std()),
+        "p_value": p_value,
+        "n_permutations": n_permutations,
+    }
+
+
+# ===================================================================
 # Step 4: Layer-wise Evolution
 # ===================================================================
 
@@ -585,6 +707,26 @@ def run_phase1(
     results["brain_predictions_centroid"] = brain_eval_centroid
     results["brain_predictions_lda"] = brain_eval_lda
 
+    # Step 3b: Pairwise Linear CKA
+    print("\n--- Step 3b: Pairwise Linear CKA ---")
+    cka_results = compute_pairwise_cka(hidden_states_dict, layer=analysis_layer)
+    for pair, cka_val in cka_results.items():
+        print(f"  {pair[0]} vs {pair[1]}: CKA = {cka_val:.4f}")
+    results["pairwise_cka"] = {str(k): v for k, v in cka_results.items()}
+
+    brain_eval_cka = evaluate_brain_predictions_cka(cka_results)
+    cka_matches = sum(1 for v in brain_eval_cka.values() if v.get("match"))
+    print(f"  -> {cka_matches}/{len(brain_eval_cka)} matched")
+    results["brain_predictions_cka"] = brain_eval_cka
+
+    # Step 3c: LDA Permutation Test
+    print("\n--- Step 3c: LDA Brain Predictions Permutation Test ---")
+    lda_perm = permutation_test_brain_predictions(hidden_states_dict, layer=analysis_layer)
+    print(f"  Observed matches: {lda_perm['observed_matches']}/6")
+    print(f"  Null distribution: {lda_perm['null_mean']:.2f} ± {lda_perm['null_std']:.2f}")
+    print(f"  p-value: {lda_perm['p_value']:.4f}")
+    results["lda_permutation_test"] = lda_perm
+
     # Step 4: Layer Evolution (centroid_diff)
     print("\n--- Step 4a: Layer-wise Evolution (centroid_diff) ---")
     layer_evo_cd = compute_layer_evolution(hidden_states_dict, method="centroid_diff")
@@ -610,3 +752,67 @@ def run_phase1(
     }
 
     return results
+
+
+def run_restricted_geometry(
+    hidden_states_dict: Dict[str, np.ndarray],
+    neuron_sets: Dict[str, List[int]],
+    analysis_layer: int = -1,
+) -> dict:
+    """
+    Re-run brain predictions on dimension-restricted hidden states.
+    Uses union of all networks' selected dimensions.
+    """
+    print("\n" + "=" * 60)
+    print("Restricted Geometry Analysis (Phase 2 dimensions only)")
+    print("=" * 60)
+
+    categories = list(hidden_states_dict.keys())
+    available = [c for c in categories if c in neuron_sets]
+
+    all_dims = set()
+    for dims in neuron_sets.values():
+        all_dims.update(dims)
+    all_dims = sorted(all_dims)
+    print(f"  Union of all network dims: {len(all_dims)} / {hidden_states_dict[available[0]].shape[2]}")
+
+    restricted_hs = {}
+    for cat in available:
+        H = hidden_states_dict[cat][:, analysis_layer, :]
+        restricted_hs[cat] = H[:, all_dims][:, np.newaxis, :]
+
+    print("\n--- Restricted Centroid Difference ---")
+    centroid_cosines = compute_centroid_differences(restricted_hs, layer=0)
+    for pair, cos_sim in centroid_cosines.items():
+        print(f"  {pair[0]} vs {pair[1]}: cos = {cos_sim:.4f}")
+
+    brain_eval_cd = evaluate_brain_predictions(centroid_cosines, method_name="centroid_diff_restricted")
+    cd_matches = sum(1 for v in brain_eval_cd.values() if v.get("match"))
+    print(f"  -> {cd_matches}/{len(brain_eval_cd)} matched")
+
+    print("\n--- Restricted LDA ---")
+    _, lda_cosines = compute_lda_concept_vectors(restricted_hs, layer=0)
+    for pair, cos_sim in lda_cosines.items():
+        print(f"  {pair[0]} vs {pair[1]}: cos = {cos_sim:.4f}")
+
+    brain_eval_lda = evaluate_brain_predictions(lda_cosines, method_name="lda_restricted")
+    lda_matches = sum(1 for v in brain_eval_lda.values() if v.get("match"))
+    print(f"  -> {lda_matches}/{len(brain_eval_lda)} matched")
+
+    print("\n--- Restricted CKA ---")
+    cka_results = compute_pairwise_cka(restricted_hs, layer=0)
+    for pair, cka_val in cka_results.items():
+        print(f"  {pair[0]} vs {pair[1]}: CKA = {cka_val:.4f}")
+    brain_eval_cka = evaluate_brain_predictions_cka(cka_results)
+    cka_matches = sum(1 for v in brain_eval_cka.values() if v.get("match"))
+    print(f"  -> {cka_matches}/{len(brain_eval_cka)} matched")
+
+    return {
+        "n_dims_used": len(all_dims),
+        "centroid_diff_restricted": {str(k): v for k, v in centroid_cosines.items()},
+        "lda_restricted": {str(k): v for k, v in lda_cosines.items()},
+        "cka_restricted": {str(k): v for k, v in cka_results.items()},
+        "brain_predictions_centroid_restricted": brain_eval_cd,
+        "brain_predictions_lda_restricted": brain_eval_lda,
+        "brain_predictions_cka_restricted": brain_eval_cka,
+    }
