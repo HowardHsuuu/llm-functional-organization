@@ -1,0 +1,114 @@
+# D3 Brain-like Evaluation Configuration
+# ========================================
+
+model:
+  # Debug model (small, fast iteration)
+  name: "meta-llama/Llama-3.2-1B"
+  num_layers: 16
+  hidden_size: 2048
+  # Production model (uncomment to switch)
+  # name: "meta-llama/Meta-Llama-3-8B"
+  # num_layers: 32
+  # hidden_size: 4096
+  dtype: "float16"          # bfloat16 if GPU supports it
+  use_base_model: true      # Always use base, not Instruct
+  pooling: "last-token"     # Consistent with AlKhamissi et al.
+  batch_size: 8             # Reduce if OOM on Colab
+  max_seq_length: 512
+
+data:
+  samples_per_category: 500   # Minimum target; debug can use 50
+  debug_samples: 50           # For pipeline validation
+  seed: 42
+
+  language:
+    # AlKhamissi localizer: 240 sentences (download via their script)
+    # Supplement with BNC/OpenSubtitles to reach 500
+    alkhamissi_stimuli_path: "data/stimuli/language/"
+    supplement_source: "opensubtitles"  # or "bnc"
+
+  reasoning:
+    dataset: "allenai/ai2_arc"
+    split: "ARC-Challenge"
+    subset: "test"           # ~1100 samples
+
+  emotion:
+    dataset: "google-research-datasets/go_emotions"
+    subset: "simplified"
+    # 27 -> 6 Ekman + neutral mapping
+    ekman_mapping:
+      anger: [2]              # anger
+      disgust: [11]           # disgust
+      fear: [14]              # fear
+      joy: [17]               # joy
+      sadness: [25]           # sadness
+      surprise: [27]          # surprise (mapped from "surprise")
+      neutral: [27]           # neutral label = 27 in original
+    # Note: GoEmotions simplified already has ekman categories
+    # We use the simplified version directly
+
+  tom:
+    tomi:
+      dataset: "facebook/tomi"
+      max_samples: 300
+    social_iqa:
+      dataset: "allenai/social_i_qa"
+      split: "validation"
+      max_samples: 300
+    # Keep source metadata for construct validity analysis
+
+# Prompt templates (base model, no chat formatting)
+prompts:
+  language: 'Read the following sentence: "{text}"'
+  reasoning: |
+    Answer the following question.
+    Question: {question}
+    A) {A}  B) {B}  C) {C}  D) {D}
+    Your answer is:
+  emotion: 'Read the following text: "{text}"'
+  tom_tomi: |
+    {story}
+    Question: {question}
+    Your answer is:
+  tom_social_iqa: |
+    Context: {context}
+    Question: {question}
+    A) {answerA}  B) {answerB}  C) {answerC}
+    Your answer is:
+
+# Phase 1: Representation Geometry
+phase1:
+  analysis_layer: -1          # Last layer (default); -1 = num_layers - 1
+  compactness_threshold: 0.8  # Expected minimum for well-defined category
+  tsne_perplexity: 30
+  umap_n_neighbors: 15
+
+# Phase 2: Functional Localization
+phase2:
+  top_k: 200                  # Top-k neurons per category per metric
+  permutation_n: 1000         # Null distribution iterations
+  significance_alpha: 0.001
+
+# Phase 3: Functional Connectivity
+phase3:
+  top_k_per_category: 500     # Neurons per category for connectivity
+  normalize: "zscore"         # Z-score normalize activations before corr
+
+# Phase 4: Network Topology
+phase4:
+  threshold_percentile: 95    # Keep top 5% of edges
+  community_method: "louvain"
+  n_random_graphs: 100        # For small-world comparison
+
+# Statistical testing
+stats:
+  bootstrap_n: 1000
+  permutation_n: 1000
+  confidence_level: 0.95
+
+# Paths
+paths:
+  cache_dir: "outputs/cache/"
+  hidden_states_dir: "outputs/hidden_states/"
+  results_dir: "outputs/results/"
+  figures_dir: "outputs/figures/"
