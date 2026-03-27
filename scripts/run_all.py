@@ -1,18 +1,13 @@
 """
-D3 Brain-like Evaluation — Full Pipeline Runner
+D3: Brain-like Evaluation of LLM Functional Organization
 
-Usage:
-    # Debug mode (small model, 50 samples, fast)
-    python scripts/run_all.py --debug
-
-    # Full mode (requires GPU with enough VRAM)
-    python scripts/run_all.py
-
-    # Skip extraction (reuse cached hidden states)
-    python scripts/run_all.py --skip-extraction
-
-    # Specific phase only
-    python scripts/run_all.py --phase 1
+Two-stage pipeline:
+  Stage A: Extract localizer hidden states (target + control per category)
+  Stage B: Extract analysis hidden states (original task stimuli)
+  Phase 2: Contrast localization (Welch's t-test on localizer data)
+  Phase 1: Representation geometry (on analysis data)
+  Phase 3: Functional connectivity (on analysis data, restricted to Phase 2 dims)
+  Phase 4: Network topology and brain-likeness score
 """
 
 import os
@@ -22,13 +17,11 @@ import argparse
 import numpy as np
 from pathlib import Path
 
-# Add project root to path
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
 
 def load_config(config_path: str = None) -> dict:
-    """Load YAML config file."""
     if config_path is None:
         config_path = project_root / "configs" / "config.yaml"
     try:
@@ -43,51 +36,24 @@ def load_config(config_path: str = None) -> dict:
 def get_default_config() -> dict:
     """Fallback config when YAML is not available."""
     return {
-        "model": {
-            "name": "meta-llama/Llama-3.2-1B",
-            "num_layers": 16,
-            "hidden_size": 2048,
-            "dtype": "float16",
-            "batch_size": 8,
-            "max_seq_length": 512,
-        },
-        "data": {
-            "samples_per_category": 500,
-            "debug_samples": 50,
-            "seed": 42,
-            "language": {"alkhamissi_stimuli_path": "data/stimuli/language/"},
-        },
+        "model": {"name": "meta-llama/Llama-3.2-1B", "num_layers": 16, "hidden_size": 2048, "dtype": "float16", "batch_size": 8, "max_seq_length": 512},
+        "data": {"samples_per_category": 500, "debug_samples": 50, "seed": 42, "language": {"alkhamissi_stimuli_path": "data/stimuli/language/"}},
         "prompts": {
             "language": 'Read the following sentence: "{text}"',
-            "reasoning": (
-                "Answer the following question.\n"
-                "Question: {question}\n"
-                "A) {A}  B) {B}  C) {C}  D) {D}\n"
-                "Your answer is:"
-            ),
+            "reasoning": "Answer the following question.\nQuestion: {question}\nA) {A}  B) {B}  C) {C}  D) {D}\nYour answer is:",
             "emotion": 'Read the following text: "{text}"',
             "tom_tomi": "{story}\nQuestion: {question}\nYour answer is:",
-            "tom_social_iqa": (
-                "Context: {context}\n"
-                "Question: {question}\n"
-                "A) {answerA}  B) {answerB}  C) {answerC}\n"
-                "Your answer is:"
-            ),
+            "tom_social_iqa": "Context: {context}\nQuestion: {question}\nA) {answerA}  B) {answerB}  C) {answerC}\nYour answer is:",
         },
         "phase1": {"analysis_layer": -1},
-        "phase2": {"top_k": 200, "permutation_n": 1000},
+        "phase2": {"top_k_percent": 1.0},
         "phase3": {"top_k_per_category": 500, "normalize": "zscore"},
         "phase4": {"threshold_percentile": 95, "n_random_graphs": 100},
-        "paths": {
-            "hidden_states_dir": "outputs/hidden_states/",
-            "results_dir": "outputs/results/",
-            "figures_dir": "outputs/figures/",
-        },
+        "paths": {"hidden_states_dir": "outputs/hidden_states/", "results_dir": "outputs/results/", "figures_dir": "outputs/figures/"},
     }
 
 
 def save_results(results: dict, path: str):
-    """Save results dict to JSON (converting numpy arrays to lists)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
 
     def convert(obj):
@@ -119,14 +85,13 @@ def save_results(results: dict, path: str):
 
 def main():
     parser = argparse.ArgumentParser(description="D3 Brain-like Evaluation Pipeline")
-    parser.add_argument("--debug", action="store_true", help="Debug mode (small model, few samples)")
+    parser.add_argument("--debug", action="store_true", help="Debug mode (few samples)")
     parser.add_argument("--skip-extraction", action="store_true", help="Skip hidden state extraction")
-    parser.add_argument("--phase", type=int, default=0, help="Run specific phase only (1-4, 0=all)")
-    parser.add_argument("--config", type=str, default=None, help="Path to config YAML")
-    parser.add_argument("--no-permutation", action="store_true", help="Skip permutation tests (faster)")
+    parser.add_argument("--phase", type=int, default=0, help="Run specific phase (1-4, 0=all)")
+    parser.add_argument("--config", type=str, default=None)
+    parser.add_argument("--no-permutation", action="store_true", help="Skip permutation tests")
     args = parser.parse_args()
 
-    # Load config
     config = load_config(args.config)
 
     model_short = config["model"]["name"].split("/")[-1]
@@ -141,6 +106,7 @@ def main():
     os.makedirs(figures_dir, exist_ok=True)
 
     analysis_layer = config["phase1"]["analysis_layer"]
+    top_k_percent = config.get("phase2", {}).get("top_k_percent", 1.0)
 
     print("=" * 60)
     print("D3: Brain-like Evaluation of LLM Functional Organization")
@@ -152,31 +118,32 @@ def main():
     # ---------------------------------------------------------------
     # Step 0: Extract hidden states
     # ---------------------------------------------------------------
-    if not args.skip_extraction and args.phase in [0, 1]:
-        from data.loaders import load_all_data
+    if not args.skip_extraction:
+        from data.loaders import load_all_localizer_data, load_all_analysis_data
         from extraction.hidden_states import (
             load_model_and_tokenizer,
-            extract_all_categories,
+            extract_and_save,
         )
 
-        # Load data
-        data = load_all_data(config, debug=args.debug)
-
-        # Load model
         model, tokenizer = load_model_and_tokenizer(
             config["model"]["name"],
             dtype=config["model"]["dtype"],
         )
 
-        # Extract
-        extract_all_categories(
-            model, tokenizer, data,
-            output_dir=hs_dir,
-            batch_size=config["model"]["batch_size"],
-            max_seq_length=config["model"]["max_seq_length"],
-        )
+        # Stage A: Localizer data (target + control)
+        loc_data = load_all_localizer_data(config, debug=args.debug)
+        for cat, (target_samples, control_samples) in loc_data.items():
+            extract_and_save(model, tokenizer, target_samples, hs_dir, f"{cat}_target",
+                            batch_size=config["model"]["batch_size"], max_seq_length=config["model"]["max_seq_length"])
+            extract_and_save(model, tokenizer, control_samples, hs_dir, f"{cat}_control",
+                            batch_size=config["model"]["batch_size"], max_seq_length=config["model"]["max_seq_length"])
 
-        # Free model memory
+        # Stage B: Analysis data (original task stimuli)
+        analysis_data = load_all_analysis_data(config, debug=args.debug)
+        for cat, samples in analysis_data.items():
+            extract_and_save(model, tokenizer, samples, hs_dir, cat,
+                            batch_size=config["model"]["batch_size"], max_seq_length=config["model"]["max_seq_length"])
+
         del model, tokenizer
         import gc
         gc.collect()
@@ -189,28 +156,59 @@ def main():
     # ---------------------------------------------------------------
     # Load cached hidden states
     # ---------------------------------------------------------------
-    from extraction.hidden_states import load_all_hidden_states
-    hidden_states = load_all_hidden_states(hs_dir)
+    from extraction.hidden_states import load_hidden_states
 
-    if not hidden_states:
+    categories = ["language", "reasoning", "emotion", "tom"]
+
+    # Load localizer hidden states
+    localizer_hs = {}
+    for cat in categories:
+        for suffix in ["target", "control"]:
+            key = f"{cat}_{suffix}"
+            path = os.path.join(hs_dir, f"{key}_hidden_states.npy")
+            if os.path.exists(path):
+                localizer_hs[key], _ = load_hidden_states(hs_dir, key)
+
+    # Load analysis hidden states
+    analysis_hs = {}
+    for cat in categories:
+        path = os.path.join(hs_dir, f"{cat}_hidden_states.npy")
+        if os.path.exists(path):
+            analysis_hs[cat], _ = load_hidden_states(hs_dir, cat)
+
+    if not localizer_hs and not analysis_hs:
         print("\n[ERROR] No hidden states found. Run extraction first.")
-        print(f"  Expected in: {hs_dir}")
         sys.exit(1)
 
-    print(f"\nLoaded {len(hidden_states)} categories:")
-    for cat, hs in hidden_states.items():
-        print(f"  {cat}: {hs.shape}")
+    print(f"\nLocalizer: {len(localizer_hs)} arrays loaded")
+    print(f"Analysis: {len(analysis_hs)} arrays loaded")
+    for key, hs in {**localizer_hs, **analysis_hs}.items():
+        print(f"  {key}: {hs.shape}")
 
     all_results = {}
 
     # ---------------------------------------------------------------
-    # Phase 1: Representation Geometry
+    # Phase 2: Contrast-Based Localization (run FIRST)
+    # ---------------------------------------------------------------
+    if args.phase in [0, 2]:
+        from analysis.phase2_localization import run_phase2
+
+        p2_results = run_phase2(
+            localizer_hs,
+            analysis_layer=analysis_layer,
+            top_k_percent=top_k_percent,
+        )
+        all_results["phase2"] = p2_results
+        save_results(p2_results, os.path.join(results_dir, "phase2_localization.json"))
+
+    # ---------------------------------------------------------------
+    # Phase 1: Representation Geometry (on analysis data)
     # ---------------------------------------------------------------
     if args.phase in [0, 1]:
         from analysis.phase1_geometry import run_phase1
 
         p1_results = run_phase1(
-            hidden_states,
+            analysis_hs,
             analysis_layer=analysis_layer,
             svd_k=50 if not args.debug else 10,
             n_bootstrap=0 if args.debug else 1000,
@@ -218,7 +216,6 @@ def main():
         all_results["phase1"] = p1_results
         save_results(p1_results, os.path.join(results_dir, "phase1_geometry.json"))
 
-        # Plots
         try:
             from utils.visualization import (
                 plot_compactness,
@@ -226,78 +223,46 @@ def main():
                 plot_layer_evolution,
                 plot_tsne,
             )
-            categories = list(hidden_states.keys())
+            cats = list(analysis_hs.keys())
 
             plot_compactness(
                 p1_results["compactness"],
                 save_path=os.path.join(figures_dir, "step1_compactness.png"),
             )
             plot_pairwise_similarity_matrix(
-                p1_results["centroid_diff"], categories,
+                p1_results["centroid_diff"], cats,
                 title="Centroid Difference Cosine Similarity",
                 save_path=os.path.join(figures_dir, "step2a_centroid_diff.png"),
             )
             plot_pairwise_similarity_matrix(
-                p1_results["lda_cosines"], categories,
+                p1_results["lda_cosines"], cats,
                 title="LDA Concept Vector Cosine Similarity",
                 save_path=os.path.join(figures_dir, "step2b_lda.png"),
             )
-            # Layer evolution — centroid diff
-            layer_evo_cd = {}
-            for k, v in p1_results["layer_evolution_centroid"].items():
-                layer_evo_cd[k] = np.array(v)
-            plot_layer_evolution(
-                layer_evo_cd,
-                title="Layer-wise Evolution (Centroid Diff)",
-                ylabel="Cosine Similarity (centroid diff)",
-                save_path=os.path.join(figures_dir, "step4a_layer_evolution_centroid.png"),
-            )
-            # Layer evolution — LDA
-            layer_evo_lda = {}
-            for k, v in p1_results["layer_evolution_lda"].items():
-                layer_evo_lda[k] = np.array(v)
-            plot_layer_evolution(
-                layer_evo_lda,
-                title="Layer-wise Evolution (LDA)",
-                ylabel="Cosine Similarity (LDA)",
-                save_path=os.path.join(figures_dir, "step4b_layer_evolution_lda.png"),
-            )
-            # t-SNE
+            for method in ["centroid", "lda"]:
+                evo_key = f"layer_evolution_{method}"
+                if evo_key in p1_results:
+                    layer_evo = {k: np.array(v) for k, v in p1_results[evo_key].items()}
+                    plot_layer_evolution(
+                        layer_evo,
+                        title=f"Layer-wise Evolution ({method})",
+                        ylabel=f"Cosine Similarity ({method})",
+                        save_path=os.path.join(figures_dir, f"step4_{method}_layer_evolution.png"),
+                    )
             if "tsne" in p1_results:
                 coords = np.array(p1_results["tsne"]["coords"])
                 labels = np.array(p1_results["tsne"]["labels"])
-                plot_tsne(
-                    coords, labels, categories,
-                    save_path=os.path.join(figures_dir, "step2d_tsne.png"),
-                )
+                plot_tsne(coords, labels, cats, save_path=os.path.join(figures_dir, "step2d_tsne.png"))
             print(f"\nPhase 1 figures saved to {figures_dir}")
         except ImportError as e:
             print(f"\n[WARNING] Could not generate plots: {e}")
 
     # ---------------------------------------------------------------
-    # Phase 2: Functional Localization
-    # ---------------------------------------------------------------
-    if args.phase in [0, 2]:
-        from analysis.phase2_localization import run_phase2
-
-        p2_results = run_phase2(
-            hidden_states,
-            analysis_layer=analysis_layer,
-            top_k=config["phase2"]["top_k"],
-            n_permutations=0 if args.no_permutation else (
-                100 if args.debug else config["phase2"]["permutation_n"]
-            ),
-        )
-        all_results["phase2"] = p2_results
-        save_results(p2_results, os.path.join(results_dir, "phase2_localization.json"))
-
-    # ---------------------------------------------------------------
-    # Phase 3: Functional Connectivity
+    # Phase 3: Functional Connectivity (on analysis data)
     # ---------------------------------------------------------------
     if args.phase in [0, 3]:
         from analysis.phase3_connectivity import run_phase3
 
-        # Need neuron sets from Phase 2
         if "phase2" not in all_results:
             p2_path = os.path.join(results_dir, "phase2_localization.json")
             if os.path.exists(p2_path):
@@ -310,20 +275,18 @@ def main():
         neuron_sets = all_results["phase2"]["neuron_sets"]
 
         p3_results = run_phase3(
-            hidden_states,
+            analysis_hs,
             neuron_sets=neuron_sets,
             analysis_layer=analysis_layer,
             normalize=config["phase3"]["normalize"],
         )
 
-        # Save connectivity matrix separately (can be large)
         W = p3_results.pop("connectivity_matrix")
         np.save(os.path.join(results_dir, "connectivity_matrix.npy"), W)
 
         all_results["phase3"] = p3_results
         save_results(p3_results, os.path.join(results_dir, "phase3_connectivity.json"))
 
-        # Plot
         try:
             from utils.visualization import plot_connectivity_matrix
             plot_connectivity_matrix(
@@ -333,7 +296,6 @@ def main():
         except ImportError:
             pass
 
-        # Store W for Phase 4
         all_results["phase3"]["_W"] = W
 
     # ---------------------------------------------------------------
@@ -342,7 +304,6 @@ def main():
     if args.phase in [0, 4]:
         from analysis.phase4_topology import run_phase4
 
-        # Need connectivity matrix from Phase 3
         if "phase3" not in all_results or "_W" not in all_results.get("phase3", {}):
             W_path = os.path.join(results_dir, "connectivity_matrix.npy")
             p3_path = os.path.join(results_dir, "phase3_connectivity.json")
@@ -360,7 +321,6 @@ def main():
             if isinstance(neuron_labels[0], list):
                 neuron_labels = [tuple(x) for x in neuron_labels]
 
-        # Get brain predictions from Phase 1 if available
         brain_preds = None
         if "phase1" in all_results:
             brain_preds = all_results["phase1"].get("brain_predictions_lda")
@@ -384,25 +344,48 @@ def main():
             pass
 
     # ---------------------------------------------------------------
-    # Summary
+    # Summary (organized by analysis scale)
     # ---------------------------------------------------------------
     print("\n" + "=" * 60)
     print("PIPELINE COMPLETE")
     print("=" * 60)
 
+    # Scale 1: Dimension-level selectivity (Phase 2)
+    if "phase2" in all_results:
+        print("\n--- Scale 1: Dimension-Level Selectivity (Phase 2) ---")
+        for cat in categories:
+            n = all_results["phase2"].get(f"{cat}_n_selected", "?")
+            t = all_results["phase2"].get(f"{cat}_mean_t", "?")
+            if isinstance(t, float):
+                print(f"  {cat}: {n} dims, mean t = {t:.3f}")
+        iou = all_results["phase2"].get("pairwise_overlap_iou", {})
+        if iou:
+            max_iou = max(iou.values()) if iou else 0
+            print(f"  Max pairwise IoU: {max_iou:.4f} (0 = fully specialized)")
+
+    # Scale 2: Representation geometry (Phase 1)
     if "phase1" in all_results:
-        print(f"\nPhase 1 — Compactness: {all_results['phase1']['compactness']}")
+        print("\n--- Scale 2: Representation Geometry (Phase 1) ---")
         bp_cd = all_results["phase1"].get("brain_predictions_centroid", {})
         bp_lda = all_results["phase1"].get("brain_predictions_lda", {})
         cd_matches = sum(1 for v in bp_cd.values() if v.get("match"))
         lda_matches = sum(1 for v in bp_lda.values() if v.get("match"))
         total = len(bp_cd) or len(bp_lda)
         if total:
-            print(f"Phase 1 — Brain predictions: centroid_diff {cd_matches}/{total}, lda {lda_matches}/{total}")
+            print(f"  Brain predictions: centroid_diff {cd_matches}/{total}, LDA {lda_matches}/{total}")
 
+    # Scale 3: Network topology (Phase 3/4)
     if "phase4" in all_results:
+        print("\n--- Scale 3: Network Topology (Phase 3/4) ---")
+        if "phase3" in all_results:
+            ratio = all_results["phase3"].get("within_between_ratio")
+            if ratio is not None:
+                print(f"  Within/between connectivity ratio: {ratio:.2f}")
         bl = all_results["phase4"].get("brain_likeness", {})
-        print(f"\nPhase 4 — Brain-likeness composite: {bl.get('composite_score', 'N/A')}")
+        for k in ["specialization", "small_world", "brain_predictions"]:
+            if k in bl:
+                print(f"  {k}: {bl[k]:.4f}")
+        print(f"  Brain-likeness composite: {bl.get('composite_score', 'N/A')}")
 
     print(f"\nResults saved to: {results_dir}")
     print(f"Figures saved to: {figures_dir}")

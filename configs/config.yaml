@@ -83,11 +83,9 @@ phase1:
   tsne_perplexity: 30
   umap_n_neighbors: 15
 
-# Phase 2: Functional Localization
+# Phase 2: Contrast-Based Functional Localization
 phase2:
-  top_k: 200                  # Top-k neurons per category per metric
-  permutation_n: 1000         # Null distribution iterations
-  significance_alpha: 0.001
+  top_k_percent: 1.0             # Top 1% of dims by positive t-value
 
 # Phase 3: Functional Connectivity
 phase3:

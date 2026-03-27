@@ -229,24 +229,16 @@ def load_hidden_states(output_dir: str, category: str) -> Tuple[np.ndarray, List
 def extract_all_categories(
     model,
     tokenizer,
-    data: Dict[str, List[Dict]],
+    data,
     output_dir: str,
     batch_size: int = 8,
     max_seq_length: int = 512,
 ) -> Dict[str, np.ndarray]:
     """
-    Extract hidden states for all categories.
+    Extract hidden states for all categories (target + control).
 
     Args:
-        model: Loaded model
-        tokenizer: Loaded tokenizer
-        data: Dict from load_all_data()
-        output_dir: Directory for saving
-        batch_size: Inference batch size
-        max_seq_length: Max sequence length
-
-    Returns:
-        Dict mapping category -> hidden states array
+        data: Dict from load_all_data(), each value is (target_samples, control_samples)
     """
     results = {}
     categories = ["language", "reasoning", "emotion", "tom"]
@@ -256,10 +248,20 @@ def extract_all_categories(
             print(f"[SKIP] {cat} not in data")
             continue
 
-        results[cat] = extract_and_save(
-            model, tokenizer, data[cat],
+        target_samples, control_samples = data[cat]
+
+        results[f"{cat}_target"] = extract_and_save(
+            model, tokenizer, target_samples,
             output_dir=output_dir,
-            category=cat,
+            category=f"{cat}_target",
+            batch_size=batch_size,
+            max_seq_length=max_seq_length,
+        )
+
+        results[f"{cat}_control"] = extract_and_save(
+            model, tokenizer, control_samples,
+            output_dir=output_dir,
+            category=f"{cat}_control",
             batch_size=batch_size,
             max_seq_length=max_seq_length,
         )
@@ -268,11 +270,13 @@ def extract_all_categories(
 
 
 def load_all_hidden_states(output_dir: str) -> Dict[str, np.ndarray]:
-    """Load all previously saved hidden states."""
+    """Load all previously saved hidden states (target + control per category)."""
     categories = ["language", "reasoning", "emotion", "tom"]
     results = {}
     for cat in categories:
-        path = os.path.join(output_dir, f"{cat}_hidden_states.npy")
-        if os.path.exists(path):
-            results[cat], _ = load_hidden_states(output_dir, cat)
+        for suffix in ["target", "control"]:
+            key = f"{cat}_{suffix}"
+            path = os.path.join(output_dir, f"{key}_hidden_states.npy")
+            if os.path.exists(path):
+                results[key], _ = load_hidden_states(output_dir, key)
     return results
