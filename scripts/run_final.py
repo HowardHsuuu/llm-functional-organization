@@ -229,32 +229,6 @@ def main():
         print(f"  {pair[0]} vs {pair[1]}: min CKA at layer {min_layer} ({curve[min_layer]:.4f})")
     p1_results["layer_evolution_cka"] = {str(k): v.tolist() for k, v in cka_evo.items()}
 
-    # Contrast centroid cosines (localizer target - control)
-    print("\n--- Contrast Centroid Cosines ---")
-    contrast_vectors = {}
-    for cat in categories:
-        t_key = f"{cat}_target"
-        c_key = f"{cat}_control"
-        if t_key in localizer_hs and c_key in localizer_hs:
-            t_mean = localizer_hs[t_key][:, analysis_layer, :].mean(axis=0)
-            c_mean = localizer_hs[c_key][:, analysis_layer, :].mean(axis=0)
-            contrast_vectors[cat] = t_mean - c_mean
-
-    from analysis.phase1_geometry import evaluate_brain_predictions
-    contrast_cosines = {}
-    for i, j in combinations(categories, 2):
-        if i in contrast_vectors and j in contrast_vectors:
-            vi, vj = contrast_vectors[i], contrast_vectors[j]
-            cos = float(np.dot(vi, vj) / (np.linalg.norm(vi) * np.linalg.norm(vj) + 1e-10))
-            contrast_cosines[(i, j)] = cos
-            print(f"  {i} vs {j}: cos = {cos:.4f}")
-
-    contrast_eval = evaluate_brain_predictions(contrast_cosines, method_name="contrast_centroid")
-    cc_matches = sum(1 for v in contrast_eval.values() if v.get("match"))
-    print(f"  -> {cc_matches}/{len(contrast_eval)} matched")
-    p1_results["contrast_centroid_cosines"] = {str(k): v for k, v in contrast_cosines.items()}
-    p1_results["brain_predictions_contrast_centroid"] = contrast_eval
-
     # t-SNE
     print("\n--- t-SNE ---")
     try:
@@ -269,7 +243,7 @@ def main():
     restricted = run_restricted_geometry(analysis_hs, neuron_sets, analysis_layer=analysis_layer)
     p1_results["restricted"] = restricted
 
-    # --- Supplementary analyses ---
+    # --- Supplementary analyses (direction-based methods that fail in high dims) ---
     if args.supplementary:
         from analysis.phase1_geometry import (
             compute_centroid_differences, evaluate_brain_predictions,
@@ -277,7 +251,7 @@ def main():
             permutation_test_brain_predictions,
         )
 
-        print("\n--- [SUPPLEMENTARY] Centroid Difference ---")
+        print("\n--- [SUPPLEMENTARY] Centroid Difference (format confound) ---")
         cd = compute_centroid_differences(analysis_hs, layer=analysis_layer)
         for pair, val in cd.items():
             print(f"  {pair[0]} vs {pair[1]}: cos = {val:.4f}")
@@ -287,7 +261,7 @@ def main():
         p1_results["supplementary_centroid_diff"] = {str(k): v for k, v in cd.items()}
         p1_results["supplementary_brain_predictions_centroid"] = cd_eval
 
-        print("\n--- [SUPPLEMENTARY] LDA One-vs-All ---")
+        print("\n--- [SUPPLEMENTARY] LDA One-vs-All (mathematical artifact) ---")
         _, lda_cos = compute_lda_concept_vectors(analysis_hs, layer=analysis_layer)
         for pair, val in lda_cos.items():
             print(f"  {pair[0]} vs {pair[1]}: cos = {val:.4f}")
@@ -302,6 +276,30 @@ def main():
         lda_perm = permutation_test_brain_predictions(analysis_hs, layer=analysis_layer, n_permutations=n_perm)
         print(f"  Observed: {lda_perm['observed_matches']}/6, Null: {lda_perm['null_mean']:.2f} ± {lda_perm['null_std']:.2f}, p = {lda_perm['p_value']:.4f}")
         p1_results["supplementary_lda_permutation"] = lda_perm
+
+        print("\n--- [SUPPLEMENTARY] Contrast Centroid Cosines (trivially orthogonal in high dims) ---")
+        contrast_vectors = {}
+        for cat in categories:
+            t_key = f"{cat}_target"
+            c_key = f"{cat}_control"
+            if t_key in localizer_hs and c_key in localizer_hs:
+                t_mean = localizer_hs[t_key][:, analysis_layer, :].mean(axis=0)
+                c_mean = localizer_hs[c_key][:, analysis_layer, :].mean(axis=0)
+                contrast_vectors[cat] = t_mean - c_mean
+
+        contrast_cosines = {}
+        for i, j in combinations(categories, 2):
+            if i in contrast_vectors and j in contrast_vectors:
+                vi, vj = contrast_vectors[i], contrast_vectors[j]
+                cos = float(np.dot(vi, vj) / (np.linalg.norm(vi) * np.linalg.norm(vj) + 1e-10))
+                contrast_cosines[(i, j)] = cos
+                print(f"  {i} vs {j}: cos = {cos:.4f}")
+
+        contrast_eval = evaluate_brain_predictions(contrast_cosines, method_name="contrast_centroid")
+        cc_matches = sum(1 for v in contrast_eval.values() if v.get("match"))
+        print(f"  -> {cc_matches}/{len(contrast_eval)} matched")
+        p1_results["supplementary_contrast_centroid"] = {str(k): v for k, v in contrast_cosines.items()}
+        p1_results["supplementary_brain_predictions_contrast"] = contrast_eval
 
     all_results["phase1"] = p1_results
     save_results(p1_results, os.path.join(results_dir, "phase1_geometry.json"))
@@ -402,10 +400,6 @@ def main():
     r_cka = restricted.get("brain_predictions_cka_restricted", {})
     r_cka_m = sum(1 for v in r_cka.values() if v.get("match"))
     print(f"  CKA restricted ({restricted.get('n_dims_used', '?')} dims): {r_cka_m}/{len(r_cka)}")
-    cc_eval = p1_results.get("brain_predictions_contrast_centroid", {})
-    cc_m = sum(1 for v in cc_eval.values() if v.get("match"))
-    if cc_eval:
-        print(f"  Contrast centroid cosines: {cc_m}/{len(cc_eval)}")
 
     print("\n--- Scale 3: Network Topology ---")
     ratio = p3_results.get("within_between_ratio")

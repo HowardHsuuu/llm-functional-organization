@@ -1,58 +1,52 @@
 # D3: Brain-like Evaluation of LLM Functional Organization
 
-## Design Choices
+Does an LLM's internal functional organization resemble the human brain's four-network architecture? No fMRI data needed — uses Fedorenko et al.'s framework (Language / Multiple Demand / Theory of Mind / Emotion) as ground truth predictions.
 
-- **Base model only** (not Instruct) to avoid RLHF-induced representation shifts. Consistent with AlKhamissi et al. 2024.
-- **Residual stream dimensions** as units (transformer block output, hidden_size), not MLP intermediate neurons. Last-token pooling.
-- **Dual selectivity metrics** in Phase 2: mean activation difference + AUROC. The residual stream has no privileged basis, so both metrics are needed. Their overlap is itself a result (mixed selectivity vs sparse control).
-- **Cross-category correlation** for co-activation: Pearson correlation computed across all categories concatenated, capturing signal correlation (shared tuning). Standard in resting-state FC.
-- **Right singular vectors (V)** for SVD subspace analysis. Principal angles computed in R^D feature space.
-- **Positive edges only** in graph construction. Negative correlations zeroed out before thresholding. Louvain requires non-negative weights; this also matches neuroscience FC convention.
+## Pipeline
 
-## What It Does
+Three scales, mirroring how neuroscience establishes functional dissociation:
 
-Four phases, each building on the previous:
+**Scale 1 — Dimension-Level Selectivity (Phase 2):** Contrast-based localization using paired stimuli (target + control per category). Welch's t-test per dimension, top k% = network mask. Measures IoU overlap and per-layer peaks.
 
-**Phase 1 — Representation Geometry.** Intra-task compactness, centroid difference cosine, LDA concept vectors, centered SVD subspace principal angles, layer-wise evolution. Results compared against Fedorenko's predictions (Language ⊥ Reasoning, Language ~ ToM, etc.).
+**Scale 2 — Representation Geometry (Phase 1):** Pairwise linear CKA between task categories, evaluated against 6 brain predictions. Also: compactness, CKA layer evolution, restricted geometry (Phase 2 dims only), t-SNE.
 
-**Phase 2 — Functional Localization.** Task-specific neuron selection via mean-diff and AUROC. Dual-metric top-200 overlap, cross-category overlap, permutation tests.
+**Scale 3 — Network Topology (Phase 3/4):** Co-activation correlation matrix → sparse graph → small-world index, modularity (Louvain), NMI with task labels.
 
-**Phase 3 — Functional Connectivity.** Co-activation correlation matrix from Phase 2 neurons across all samples.
-
-**Phase 4 — Network Topology.** Sparse graph from thresholded connectivity matrix. Modularity (Louvain), small-world index, rich-club coefficient, brain-likeness composite score.
-
-## Data
-
-| Category | Dataset | Source |
-|----------|---------|--------|
-| Language | Fedorenko localizer sentences (240) | AlKhamissi repo, 10 CSV files |
-| Reasoning | ARC-Challenge test | `allenai/ai2_arc` |
-| Emotion | GoEmotions simplified, 6 Ekman + neutral | `google-research-datasets/go_emotions` |
-| ToM | ExploreToM + Social IQa | `facebook/ExploreToM` + `allenai/social_i_qa` |
-
-Language stimuli must be downloaded manually:
-
-```bash
-git clone https://github.com/BKHMSI/llm-localization.git
-cp llm-localization/stimuli/* data/stimuli/language/
-```
-
-## How to Run
+## Quick Start
 
 ```bash
 pip install -r requirements.txt
 
-# Debug (LLaMA-3.2-1B, 50 samples/category)
-python scripts/run_all.py --debug --no-permutation
+# Debug (50 samples, fast)
+python scripts/run_final.py --debug
 
-# Full run (edit config.yaml to set model name first)
-python scripts/run_all.py
+# Full mode
+python scripts/run_final.py
+
+# Random baseline
+python scripts/run_final.py --random-init
+
+# Supplementary analyses (LDA artifact, centroid diff, contrast centroid)
+python scripts/run_final.py --supplementary
 
 # Skip extraction (reuse cached hidden states)
-python scripts/run_all.py --skip-extraction
+python scripts/run_final.py --skip-extraction
 
-# Single phase
-python scripts/run_all.py --phase 1 --skip-extraction
+# Top-k% sensitivity sweep
+for k in 0.5 1.0 2.0 5.0 10.0; do
+  python scripts/run_final.py --debug --skip-extraction --top-k $k
+done
 ```
 
-Outputs go to `outputs/{hidden_states,results,figures}/{model}_{n}/`. Different models and sample sizes never overwrite each other.
+Change model by editing `configs/config.yaml` → `model.name`.
+
+## Data
+
+| Category | Localizer (target vs control) | Analysis |
+|---|---|---|
+| Language | Sentences vs nonword strings (AlKhamissi) | Same localizer sentences |
+| Reasoning | Hard arithmetic vs easy arithmetic | ARC-Challenge |
+| Emotion | Emotional vs neutral (GoEmotions) | GoEmotions (6 Ekman) |
+| ToM | False-belief vs true-belief (BigToM) | ExploreToM + Social IQa |
+
+Language stimuli: `git clone https://github.com/BKHMSI/llm-localization.git && cp llm-localization/stimuli/* data/stimuli/language/`
