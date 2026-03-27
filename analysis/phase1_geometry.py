@@ -219,6 +219,69 @@ def compute_lda_concept_vectors(
     return lda_vectors, pairwise
 
 
+def compute_pairwise_lda(
+    hidden_states_dict: Dict[str, np.ndarray],
+    layer: int = -1,
+) -> Dict[Tuple[str, str], float]:
+    """
+    Pairwise binary LDA: for each pair, compute d-prime separability.
+
+    Low d-prime = overlapping (orthogonal/independent processing)
+    High d-prime = separable (shared processing)
+    """
+    categories = list(hidden_states_dict.keys())
+    results = {}
+
+    for i, j in combinations(categories, 2):
+        w = compute_lda_vector(
+            hidden_states_dict[i],
+            hidden_states_dict[j],
+            layer=layer,
+        )
+        H_i = hidden_states_dict[i][:, layer, :]
+        H_j = hidden_states_dict[j][:, layer, :]
+
+        proj_i = H_i @ w
+        proj_j = H_j @ w
+
+        mu_diff = abs(proj_i.mean() - proj_j.mean())
+        pooled_std = np.sqrt(0.5 * (proj_i.var() + proj_j.var()) + 1e-10)
+        dprime = float(mu_diff / pooled_std)
+
+        results[(i, j)] = dprime
+
+    return results
+
+
+def evaluate_brain_predictions_dprime(
+    pairwise_dprime: Dict[Tuple[str, str], float],
+) -> Dict[str, dict]:
+    results = {}
+    for pair, pred in BRAIN_PREDICTIONS.items():
+        observed = pairwise_dprime.get(pair)
+        if observed is None:
+            observed = pairwise_dprime.get((pair[1], pair[0]))
+        if observed is None:
+            continue
+
+        if pred["prediction"] == "orthogonal" or pred["prediction"] == "separated":
+            match = observed < 2.0
+        elif pred["prediction"] == "partial_overlap":
+            match = 1.0 < observed < 4.0
+        else:
+            match = None
+
+        key = f"{pair[0]}_vs_{pair[1]}"
+        results[key] = {
+            "method": "pairwise_lda_dprime",
+            "predicted": pred["prediction"],
+            "observed": round(observed, 4),
+            "match": match,
+            "description": pred["description"],
+        }
+    return results
+
+
 # ===================================================================
 # Step 2c: Centered SVD Subspace Analysis
 # ===================================================================
@@ -573,6 +636,8 @@ def compute_layer_evolution(
             cosines = compute_centroid_differences(hidden_states_dict, layer=layer_idx)
         elif method == "lda":
             _, cosines = compute_lda_concept_vectors(hidden_states_dict, layer=layer_idx)
+        elif method == "cka":
+            cosines = compute_pairwise_cka(hidden_states_dict, layer=layer_idx)
         else:
             raise ValueError(f"Unknown method: {method}")
 
@@ -719,9 +784,22 @@ def run_phase1(
     print(f"  -> {cka_matches}/{len(brain_eval_cka)} matched")
     results["brain_predictions_cka"] = brain_eval_cka
 
+    # Step 3b2: Pairwise LDA d-prime
+    print("\n--- Step 3b2: Pairwise LDA d-prime ---")
+    dprime_results = compute_pairwise_lda(hidden_states_dict, layer=analysis_layer)
+    for pair, dp in dprime_results.items():
+        print(f"  {pair[0]} vs {pair[1]}: d' = {dp:.4f}")
+    results["pairwise_dprime"] = {str(k): v for k, v in dprime_results.items()}
+
+    brain_eval_dp = evaluate_brain_predictions_dprime(dprime_results)
+    dp_matches = sum(1 for v in brain_eval_dp.values() if v.get("match"))
+    print(f"  -> {dp_matches}/{len(brain_eval_dp)} matched")
+    results["brain_predictions_dprime"] = brain_eval_dp
+
     # Step 3c: LDA Permutation Test
     print("\n--- Step 3c: LDA Brain Predictions Permutation Test ---")
-    lda_perm = permutation_test_brain_predictions(hidden_states_dict, layer=analysis_layer)
+    n_lda_perm = 50 if svd_k <= 10 else 200
+    lda_perm = permutation_test_brain_predictions(hidden_states_dict, layer=analysis_layer, n_permutations=n_lda_perm)
     print(f"  Observed matches: {lda_perm['observed_matches']}/6")
     print(f"  Null distribution: {lda_perm['null_mean']:.2f} ± {lda_perm['null_std']:.2f}")
     print(f"  p-value: {lda_perm['p_value']:.4f}")

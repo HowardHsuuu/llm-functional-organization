@@ -403,12 +403,14 @@ def main():
         bp_cd = all_results["phase1"].get("brain_predictions_centroid", {})
         bp_lda = all_results["phase1"].get("brain_predictions_lda", {})
         bp_cka = all_results["phase1"].get("brain_predictions_cka", {})
+        bp_dp = all_results["phase1"].get("brain_predictions_dprime", {})
         cd_matches = sum(1 for v in bp_cd.values() if v.get("match"))
         lda_matches = sum(1 for v in bp_lda.values() if v.get("match"))
         cka_matches = sum(1 for v in bp_cka.values() if v.get("match"))
+        dp_matches = sum(1 for v in bp_dp.values() if v.get("match"))
         total = len(bp_cd) or len(bp_lda) or len(bp_cka)
         if total:
-            print(f"  Full dims — centroid_diff {cd_matches}/{total}, LDA {lda_matches}/{total}, CKA {cka_matches}/{total}")
+            print(f"  Full dims — centroid {cd_matches}/{total}, LDA(1vAll) {lda_matches}/{total}, CKA {cka_matches}/{total}, LDA(pairwise) {dp_matches}/{total}")
         lda_perm = all_results["phase1"].get("lda_permutation_test", {})
         if lda_perm:
             print(f"  LDA permutation: null = {lda_perm.get('null_mean', '?'):.2f} ± {lda_perm.get('null_std', '?'):.2f}, p = {lda_perm.get('p_value', '?')}")
