@@ -71,33 +71,27 @@ def compute_selectivity_auroc(
     Returns:
         auroc: ndarray of shape (D,) — 0.5 = no discrimination, 1.0 = perfect
     """
-    target_H = hidden_states_dict[target_category][:, layer, :]  # (N_c, D)
+    target_H = hidden_states_dict[target_category][:, layer, :]
     other_parts = [
         hs[:, layer, :] for cat, hs in hidden_states_dict.items()
         if cat != target_category
     ]
-    other_H = np.concatenate(other_parts, axis=0)  # (N_others, D)
+    other_H = np.concatenate(other_parts, axis=0)
 
     n_target = len(target_H)
     n_others = len(other_H)
-    D = target_H.shape[1]
 
-    auroc = np.zeros(D)
+    combined = np.concatenate([target_H, other_H], axis=0)
+    ranks = np.zeros_like(combined)
+    for d in range(combined.shape[1]):
+        order = combined[:, d].argsort()
+        r = np.empty(len(order))
+        r[order] = np.arange(1, len(order) + 1, dtype=float)
+        ranks[:, d] = r
 
-    for d in range(D):
-        # Mann-Whitney U statistic (vectorized)
-        target_vals = target_H[:, d]
-        other_vals = other_H[:, d]
-
-        # Count how many target > other pairs
-        # Efficient: use rank-based computation
-        combined = np.concatenate([target_vals, other_vals])
-        ranks = _rank_data(combined)
-        target_rank_sum = ranks[:n_target].sum()
-
-        # U statistic
-        U = target_rank_sum - n_target * (n_target + 1) / 2
-        auroc[d] = U / (n_target * n_others)
+    target_rank_sums = ranks[:n_target, :].sum(axis=0)
+    U = target_rank_sums - n_target * (n_target + 1) / 2
+    auroc = U / (n_target * n_others)
 
     return auroc
 

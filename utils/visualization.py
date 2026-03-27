@@ -18,14 +18,21 @@ def plot_compactness(
     import matplotlib.pyplot as plt
 
     cats = list(compactness.keys())
-    vals = [compactness[c] for c in cats]
+    vals = [compactness[c]["mean"] if isinstance(compactness[c], dict) else compactness[c] for c in cats]
     colors = ["#2196F3", "#FF9800", "#4CAF50", "#E91E63"]
 
     fig, ax = plt.subplots(figsize=(6, 4))
     bars = ax.bar(cats, vals, color=colors[:len(cats)], alpha=0.8)
+
+    first_val = compactness[cats[0]]
+    if isinstance(first_val, dict) and "ci_lower" in first_val:
+        ci_lo = [vals[i] - compactness[c]["ci_lower"] for i, c in enumerate(cats)]
+        ci_hi = [compactness[c]["ci_upper"] - vals[i] for i, c in enumerate(cats)]
+        ax.errorbar(cats, vals, yerr=[ci_lo, ci_hi], fmt="none", ecolor="black", capsize=4)
+
     ax.axhline(y=0.8, color="gray", linestyle="--", alpha=0.5, label="Threshold (0.8)")
     ax.set_ylabel("Compactness (cosine to centroid)")
-    ax.set_title("Step 1: Intra-task Compactness")
+    ax.set_title("Intra-task Compactness")
     ax.set_ylim(0, 1.05)
     ax.legend()
     plt.tight_layout()
@@ -78,6 +85,8 @@ def plot_pairwise_similarity_matrix(
 
 def plot_layer_evolution(
     layer_evo: Dict[Tuple[str, str], np.ndarray],
+    title: str = "Layer-wise Evolution of Functional Separation",
+    ylabel: str = "Cosine Similarity (centroid diff)",
     save_path: Optional[str] = None,
 ):
     """Line plot of pairwise similarity across layers."""
@@ -95,8 +104,8 @@ def plot_layer_evolution(
 
     ax.axhline(y=0, color="gray", linestyle="--", alpha=0.3)
     ax.set_xlabel("Layer")
-    ax.set_ylabel("Cosine Similarity (centroid diff)")
-    ax.set_title("Step 4: Layer-wise Evolution of Functional Separation")
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
     ax.legend(bbox_to_anchor=(1.05, 1), loc="upper left", fontsize=8)
     plt.tight_layout()
     if save_path:
@@ -198,6 +207,32 @@ def plot_brain_likeness_summary(
     ax.set_ylabel("Score")
     ax.set_title("Phase 4: Brain-Likeness Score")
     ax.set_ylim(0, 1.05)
+    ax.legend()
+    plt.tight_layout()
+    if save_path:
+        plt.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close()
+
+
+def plot_tsne(
+    coords: np.ndarray,
+    labels: np.ndarray,
+    categories: List[str],
+    save_path: Optional[str] = None,
+):
+    """Scatter plot of t-SNE 2D embedding, colored by category."""
+    import matplotlib.pyplot as plt
+
+    colors = {"language": "#2196F3", "reasoning": "#FF9800", "emotion": "#4CAF50", "tom": "#E91E63"}
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+    for cat in categories:
+        mask = labels == cat
+        c = colors.get(cat, "#999999")
+        ax.scatter(coords[mask, 0], coords[mask, 1], label=cat, c=c, alpha=0.7, s=30)
+    ax.set_xlabel("t-SNE 1")
+    ax.set_ylabel("t-SNE 2")
+    ax.set_title("t-SNE of Last-Layer Hidden States")
     ax.legend()
     plt.tight_layout()
     if save_path:

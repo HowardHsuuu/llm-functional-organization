@@ -175,11 +175,13 @@ def load_emotion_data(
         by_ekman.setdefault(lbl, []).append(s)
 
     per_category = max_samples // len(EKMAN_CATEGORIES)
+    remainder = max_samples - per_category * len(EKMAN_CATEGORIES)
     balanced = []
-    for ekman in EKMAN_CATEGORIES:
+    for idx, ekman in enumerate(EKMAN_CATEGORIES):
         pool = by_ekman.get(ekman, [])
         random.shuffle(pool)
-        balanced.extend(pool[:per_category])
+        take = per_category + (1 if idx < remainder else 0)
+        balanced.extend(pool[:take])
 
     random.shuffle(balanced)
     return balanced[:max_samples]

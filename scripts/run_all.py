@@ -213,6 +213,7 @@ def main():
             hidden_states,
             analysis_layer=analysis_layer,
             svd_k=50 if not args.debug else 10,
+            n_bootstrap=0 if args.debug else 1000,
         )
         all_results["phase1"] = p1_results
         save_results(p1_results, os.path.join(results_dir, "phase1_geometry.json"))
@@ -223,6 +224,7 @@ def main():
                 plot_compactness,
                 plot_pairwise_similarity_matrix,
                 plot_layer_evolution,
+                plot_tsne,
             )
             categories = list(hidden_states.keys())
 
@@ -240,14 +242,34 @@ def main():
                 title="LDA Concept Vector Cosine Similarity",
                 save_path=os.path.join(figures_dir, "step2b_lda.png"),
             )
-            # Layer evolution needs conversion from string keys back to tuples
-            layer_evo = {}
-            for k, v in p1_results["layer_evolution"].items():
-                layer_evo[k] = np.array(v)
+            # Layer evolution — centroid diff
+            layer_evo_cd = {}
+            for k, v in p1_results["layer_evolution_centroid"].items():
+                layer_evo_cd[k] = np.array(v)
             plot_layer_evolution(
-                layer_evo,
-                save_path=os.path.join(figures_dir, "step4_layer_evolution.png"),
+                layer_evo_cd,
+                title="Layer-wise Evolution (Centroid Diff)",
+                ylabel="Cosine Similarity (centroid diff)",
+                save_path=os.path.join(figures_dir, "step4a_layer_evolution_centroid.png"),
             )
+            # Layer evolution — LDA
+            layer_evo_lda = {}
+            for k, v in p1_results["layer_evolution_lda"].items():
+                layer_evo_lda[k] = np.array(v)
+            plot_layer_evolution(
+                layer_evo_lda,
+                title="Layer-wise Evolution (LDA)",
+                ylabel="Cosine Similarity (LDA)",
+                save_path=os.path.join(figures_dir, "step4b_layer_evolution_lda.png"),
+            )
+            # t-SNE
+            if "tsne" in p1_results:
+                coords = np.array(p1_results["tsne"]["coords"])
+                labels = np.array(p1_results["tsne"]["labels"])
+                plot_tsne(
+                    coords, labels, categories,
+                    save_path=os.path.join(figures_dir, "step2d_tsne.png"),
+                )
             print(f"\nPhase 1 figures saved to {figures_dir}")
         except ImportError as e:
             print(f"\n[WARNING] Could not generate plots: {e}")
@@ -341,7 +363,7 @@ def main():
         # Get brain predictions from Phase 1 if available
         brain_preds = None
         if "phase1" in all_results:
-            brain_preds = all_results["phase1"].get("brain_predictions")
+            brain_preds = all_results["phase1"].get("brain_predictions_lda")
 
         p4_results = run_phase4(
             W, neuron_labels,
@@ -370,11 +392,13 @@ def main():
 
     if "phase1" in all_results:
         print(f"\nPhase 1 — Compactness: {all_results['phase1']['compactness']}")
-        bp = all_results["phase1"].get("brain_predictions", {})
-        matches = sum(1 for v in bp.values() if v.get("match"))
-        total = len(bp)
+        bp_cd = all_results["phase1"].get("brain_predictions_centroid", {})
+        bp_lda = all_results["phase1"].get("brain_predictions_lda", {})
+        cd_matches = sum(1 for v in bp_cd.values() if v.get("match"))
+        lda_matches = sum(1 for v in bp_lda.values() if v.get("match"))
+        total = len(bp_cd) or len(bp_lda)
         if total:
-            print(f"Phase 1 — Brain predictions: {matches}/{total} matched")
+            print(f"Phase 1 — Brain predictions: centroid_diff {cd_matches}/{total}, lda {lda_matches}/{total}")
 
     if "phase4" in all_results:
         bl = all_results["phase4"].get("brain_likeness", {})

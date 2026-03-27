@@ -49,11 +49,29 @@ def compute_compactness(hidden_states: np.ndarray, layer: int = -1) -> float:
 def compute_all_compactness(
     hidden_states_dict: Dict[str, np.ndarray],
     layer: int = -1,
+    n_bootstrap: int = 0,
+    seed: int = 42,
 ) -> Dict[str, float]:
-    """Compute compactness for all categories."""
+    """Compute compactness for all categories. If n_bootstrap > 0, include 95% CI."""
     results = {}
     for cat, hs in hidden_states_dict.items():
-        results[cat] = compute_compactness(hs, layer)
+        score = compute_compactness(hs, layer)
+        if n_bootstrap > 0:
+            H = hs[:, layer, :]
+            centroid = H.mean(axis=0)
+            centroid_norm = centroid / (np.linalg.norm(centroid) + 1e-10)
+            H_norm = H / (np.linalg.norm(H, axis=1, keepdims=True) + 1e-10)
+            cosines = H_norm @ centroid_norm
+            rng = np.random.RandomState(seed)
+            boot = [cosines[rng.randint(0, len(cosines), len(cosines))].mean() for _ in range(n_bootstrap)]
+            boot = np.array(boot)
+            results[cat] = {
+                "mean": score,
+                "ci_lower": float(np.percentile(boot, 2.5)),
+                "ci_upper": float(np.percentile(boot, 97.5)),
+            }
+        else:
+            results[cat] = score
     return results
 
 
@@ -363,6 +381,7 @@ BRAIN_PREDICTIONS = {
 
 def evaluate_brain_predictions(
     pairwise_cosines: Dict[Tuple[str, str], float],
+    method_name: str = "centroid_diff",
 ) -> Dict[str, dict]:
     """
     Compare observed pairwise cosine similarities against brain predictions.
@@ -391,6 +410,7 @@ def evaluate_brain_predictions(
 
         key = f"{pair[0]}_vs_{pair[1]}"
         results[key] = {
+            "method": method_name,
             "predicted": expected,
             "observed": round(observed, 4),
             "match": match,
@@ -442,6 +462,32 @@ def compute_layer_evolution(
 
 
 # ===================================================================
+# Step 2d: t-SNE
+# ===================================================================
+
+def compute_tsne(
+    hidden_states_dict: Dict[str, np.ndarray],
+    layer: int = -1,
+    perplexity: int = 30,
+    seed: int = 42,
+) -> Tuple[np.ndarray, np.ndarray, List[str]]:
+    """Compute t-SNE 2D embedding of last-layer hidden states."""
+    from sklearn.manifold import TSNE
+    categories = list(hidden_states_dict.keys())
+    all_H = []
+    labels = []
+    for cat in categories:
+        H = hidden_states_dict[cat][:, layer, :]
+        all_H.append(H)
+        labels.extend([cat] * len(H))
+    all_H = np.concatenate(all_H, axis=0)
+    perplexity = min(perplexity, len(all_H) - 1)
+    tsne = TSNE(n_components=2, perplexity=perplexity, random_state=seed)
+    coords = tsne.fit_transform(all_H)
+    return coords, np.array(labels), categories
+
+
+# ===================================================================
 # Run all Phase 1 analyses
 # ===================================================================
 
@@ -449,6 +495,7 @@ def run_phase1(
     hidden_states_dict: Dict[str, np.ndarray],
     analysis_layer: int = -1,
     svd_k: int = 50,
+    n_bootstrap: int = 0,
 ) -> dict:
     """
     Run complete Phase 1 analysis.
@@ -464,9 +511,12 @@ def run_phase1(
 
     # Step 1: Compactness
     print("\n--- Step 1: Intra-task Compactness ---")
-    compactness = compute_all_compactness(hidden_states_dict, layer=analysis_layer)
-    for cat, score in compactness.items():
-        print(f"  {cat}: {score:.4f}")
+    compactness = compute_all_compactness(hidden_states_dict, layer=analysis_layer, n_bootstrap=n_bootstrap)
+    for cat, val in compactness.items():
+        if isinstance(val, dict):
+            print(f"  {cat}: {val['mean']:.4f} [{val['ci_lower']:.4f}, {val['ci_upper']:.4f}]")
+        else:
+            print(f"  {cat}: {val:.4f}")
     results["compactness"] = compactness
 
     # Step 2a: Centroid Difference
@@ -502,24 +552,61 @@ def run_phase1(
         str(k): v.tolist() for k, v in principal_angles.items()
     }
 
-    # Step 3: Brain Predictions
-    print("\n--- Step 3: Brain Predictions Comparison ---")
-    brain_eval = evaluate_brain_predictions(centroid_cosines)
-    for name, res in brain_eval.items():
-        print(f"  {res['description']}")
-        print(f"    match={res['match']}, predicted ~ {res['predicted']}, observed = {res['observed']}")
-    results["brain_predictions"] = brain_eval
+    # Step 2d: t-SNE
+    print("\n--- Step 2d: t-SNE ---")
+    try:
+        coords, labels, categories = compute_tsne(hidden_states_dict, layer=analysis_layer)
+        results["tsne"] = {"coords": coords.tolist(), "labels": labels.tolist()}
+        print(f"  Computed t-SNE embedding: {coords.shape}")
+    except ImportError:
+        print("  sklearn not installed, skipping t-SNE")
 
-    # Step 4: Layer Evolution
-    print("\n--- Step 4: Layer-wise Evolution ---")
-    layer_evo = compute_layer_evolution(hidden_states_dict, method="centroid_diff")
-    for pair, curve in layer_evo.items():
+    # Step 3: Brain Predictions (both methods)
+    print("\n--- Step 3: Brain Predictions Comparison ---")
+    brain_eval_centroid = evaluate_brain_predictions(centroid_cosines, method_name="centroid_diff")
+    brain_eval_lda = evaluate_brain_predictions(lda_cosines, method_name="lda")
+
+    print("  [centroid_diff]")
+    cd_matches = 0
+    for name, res in brain_eval_centroid.items():
+        print(f"    {res['description']}: observed={res['observed']}, match={res['match']}")
+        if res["match"]:
+            cd_matches += 1
+    print(f"    -> {cd_matches}/{len(brain_eval_centroid)} matched")
+
+    print("  [lda]")
+    lda_matches = 0
+    for name, res in brain_eval_lda.items():
+        print(f"    {res['description']}: observed={res['observed']}, match={res['match']}")
+        if res["match"]:
+            lda_matches += 1
+    print(f"    -> {lda_matches}/{len(brain_eval_lda)} matched")
+
+    results["brain_predictions_centroid"] = brain_eval_centroid
+    results["brain_predictions_lda"] = brain_eval_lda
+
+    # Step 4: Layer Evolution (centroid_diff)
+    print("\n--- Step 4a: Layer-wise Evolution (centroid_diff) ---")
+    layer_evo_cd = compute_layer_evolution(hidden_states_dict, method="centroid_diff")
+    for pair, curve in layer_evo_cd.items():
         peak_layer = np.argmax(np.abs(curve))
         print(f"  {pair[0]} vs {pair[1]}: "
-              f"peak separation at layer {peak_layer} "
+              f"peak at layer {peak_layer} "
               f"(cos = {curve[peak_layer]:.4f})")
-    results["layer_evolution"] = {
-        str(k): v.tolist() for k, v in layer_evo.items()
+    results["layer_evolution_centroid"] = {
+        str(k): v.tolist() for k, v in layer_evo_cd.items()
+    }
+
+    # Step 4b: Layer Evolution (LDA)
+    print("\n--- Step 4b: Layer-wise Evolution (LDA) ---")
+    layer_evo_lda = compute_layer_evolution(hidden_states_dict, method="lda")
+    for pair, curve in layer_evo_lda.items():
+        peak_layer = np.argmax(np.abs(curve))
+        print(f"  {pair[0]} vs {pair[1]}: "
+              f"peak at layer {peak_layer} "
+              f"(cos = {curve[peak_layer]:.4f})")
+    results["layer_evolution_lda"] = {
+        str(k): v.tolist() for k, v in layer_evo_lda.items()
     }
 
     return results
