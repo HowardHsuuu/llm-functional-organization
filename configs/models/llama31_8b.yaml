@@ -1,0 +1,44 @@
+model:
+  name: "meta-llama/Llama-3.1-8B"
+  num_layers: 32
+  hidden_size: 4096
+  dtype: "float16"
+  batch_size: 8
+  max_seq_length: 512
+data:
+  samples_per_category: 500
+  debug_samples: 50
+  seed: 42
+  language:
+    alkhamissi_stimuli_path: "data/stimuli/language/"
+prompts:
+  language: 'Read the following sentence: "{text}"'
+  reasoning: |
+    Answer the following question.
+    Question: {question}
+    A) {A}  B) {B}  C) {C}  D) {D}
+    Your answer is:
+  emotion: 'Read the following text: "{text}"'
+  tom_tomi: |
+    {story}
+    Question: {question}
+    Your answer is:
+  tom_social_iqa: |
+    Context: {context}
+    Question: {question}
+    A) {answerA}  B) {answerB}  C) {answerC}
+    Your answer is:
+phase1:
+  analysis_layer: -1
+phase2:
+  top_k_percent: 1.0
+phase3:
+  top_k_per_category: 500
+  normalize: "zscore"
+phase4:
+  threshold_percentile: 95
+  n_random_graphs: 100
+paths:
+  hidden_states_dir: "outputs/hidden_states/"
+  results_dir: "outputs/results/"
+  figures_dir: "outputs/figures/"

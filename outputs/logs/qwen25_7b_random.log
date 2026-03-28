@@ -1,0 +1,350 @@
+The following generation flags are not valid and may be ignored: ['output_hidden_states']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+============================================================
+D3: Brain-like Evaluation of LLM Functional Organization
+============================================================
+Mode: FULL
+Model: Qwen/Qwen2.5-7B
+** RANDOM BASELINE **
+
+Loading model: Qwen/Qwen2.5-7B
+  dtype: float16, device: auto, random_init: True
+  Loaded: 28 layers, hidden_size=3584
+  Parameters: 7615.6M
+============================================================
+Loading LOCALIZER data (FULL mode)
+============================================================
+
+[1/4] Language localizer (sentences vs nonwords)...
+  -> 240 target, 240 control
+
+[2/4] Reasoning localizer (hard vs easy arithmetic)...
+  -> 100 target, 100 control
+
+[3/4] Emotion localizer (emotional vs neutral)...
+  -> 500 target, 500 control
+
+[4/4] ToM localizer (false-belief vs true-belief)...
+  -> 200 target, 200 control
+
+  Extracting language_target: 240 samples, 30 batches
+    Batch 10/30 done
+    Batch 20/30 done
+    Batch 30/30 done
+  Final shape: (240, 28, 3584)
+  Saved hidden states: outputs/hidden_states/Qwen2.5-7B_n500_random/language_target_hidden_states.npy (96.3 MB)
+  Saved metadata: outputs/hidden_states/Qwen2.5-7B_n500_random/language_target_metadata.json
+
+  Extracting language_control: 240 samples, 30 batches
+    Batch 10/30 done
+    Batch 20/30 done
+    Batch 30/30 done
+  Final shape: (240, 28, 3584)
+  Saved hidden states: outputs/hidden_states/Qwen2.5-7B_n500_random/language_control_hidden_states.npy (96.3 MB)
+  Saved metadata: outputs/hidden_states/Qwen2.5-7B_n500_random/language_control_metadata.json
+
+  Extracting reasoning_target: 100 samples, 13 batches
+    Batch 10/13 done
+    Batch 13/13 done
+  Final shape: (100, 28, 3584)
+  Saved hidden states: outputs/hidden_states/Qwen2.5-7B_n500_random/reasoning_target_hidden_states.npy (40.1 MB)
+  Saved metadata: outputs/hidden_states/Qwen2.5-7B_n500_random/reasoning_target_metadata.json
+
+  Extracting reasoning_control: 100 samples, 13 batches
+    Batch 10/13 done
+    Batch 13/13 done
+  Final shape: (100, 28, 3584)
+  Saved hidden states: outputs/hidden_states/Qwen2.5-7B_n500_random/reasoning_control_hidden_states.npy (40.1 MB)
+  Saved metadata: outputs/hidden_states/Qwen2.5-7B_n500_random/reasoning_control_metadata.json
+
+  Extracting emotion_target: 500 samples, 63 batches
+    Batch 10/63 done
+    Batch 20/63 done
+    Batch 30/63 done
+    Batch 40/63 done
+    Batch 50/63 done
+    Batch 60/63 done
+    Batch 63/63 done
+  Final shape: (500, 28, 3584)
+  Saved hidden states: outputs/hidden_states/Qwen2.5-7B_n500_random/emotion_target_hidden_states.npy (200.7 MB)
+  Saved metadata: outputs/hidden_states/Qwen2.5-7B_n500_random/emotion_target_metadata.json
+
+  Extracting emotion_control: 500 samples, 63 batches
+    Batch 10/63 done
+    Batch 20/63 done
+    Batch 30/63 done
+    Batch 40/63 done
+    Batch 50/63 done
+    Batch 60/63 done
+    Batch 63/63 done
+  Final shape: (500, 28, 3584)
+  Saved hidden states: outputs/hidden_states/Qwen2.5-7B_n500_random/emotion_control_hidden_states.npy (200.7 MB)
+  Saved metadata: outputs/hidden_states/Qwen2.5-7B_n500_random/emotion_control_metadata.json
+
+  Extracting tom_target: 200 samples, 25 batches
+    Batch 10/25 done
+    Batch 20/25 done
+    Batch 25/25 done
+  Final shape: (200, 28, 3584)
+  Saved hidden states: outputs/hidden_states/Qwen2.5-7B_n500_random/tom_target_hidden_states.npy (80.3 MB)
+  Saved metadata: outputs/hidden_states/Qwen2.5-7B_n500_random/tom_target_metadata.json
+
+  Extracting tom_control: 200 samples, 25 batches
+    Batch 10/25 done
+    Batch 20/25 done
+    Batch 25/25 done
+  Final shape: (200, 28, 3584)
+  Saved hidden states: outputs/hidden_states/Qwen2.5-7B_n500_random/tom_control_hidden_states.npy (80.3 MB)
+  Saved metadata: outputs/hidden_states/Qwen2.5-7B_n500_random/tom_control_metadata.json
+============================================================
+Loading ANALYSIS data (FULL mode, target=500/category)
+============================================================
+
+[1/4] Language...
+  -> 240 samples
+
+[2/4] Reasoning...
+  -> 1100 samples
+
+[3/4] Emotion...
+  -> 500 samples
+
+[4/4] ToM / Social Cognition...
+  Loaded 250 ExploreToM samples
+  Loaded 250 Social IQa samples
+  -> 500 samples
+
+Total: 2340 samples across 4 categories
+
+  Extracting language: 240 samples, 30 batches
+    Batch 10/30 done
+    Batch 20/30 done
+    Batch 30/30 done
+  Final shape: (240, 28, 3584)
+  Saved hidden states: outputs/hidden_states/Qwen2.5-7B_n500_random/language_hidden_states.npy (96.3 MB)
+  Saved metadata: outputs/hidden_states/Qwen2.5-7B_n500_random/language_metadata.json
+
+  Extracting reasoning: 1100 samples, 138 batches
+    Batch 10/138 done
+    Batch 20/138 done
+    Batch 30/138 done
+    Batch 40/138 done
+    Batch 50/138 done
+    Batch 60/138 done
+    Batch 70/138 done
+    Batch 80/138 done
+    Batch 90/138 done
+    Batch 100/138 done
+    Batch 110/138 done
+    Batch 120/138 done
+    Batch 130/138 done
+    Batch 138/138 done
+  Final shape: (1100, 28, 3584)
+  Saved hidden states: outputs/hidden_states/Qwen2.5-7B_n500_random/reasoning_hidden_states.npy (441.5 MB)
+  Saved metadata: outputs/hidden_states/Qwen2.5-7B_n500_random/reasoning_metadata.json
+
+  Extracting emotion: 500 samples, 63 batches
+    Batch 10/63 done
+    Batch 20/63 done
+    Batch 30/63 done
+    Batch 40/63 done
+    Batch 50/63 done
+    Batch 60/63 done
+    Batch 63/63 done
+  Final shape: (500, 28, 3584)
+  Saved hidden states: outputs/hidden_states/Qwen2.5-7B_n500_random/emotion_hidden_states.npy (200.7 MB)
+  Saved metadata: outputs/hidden_states/Qwen2.5-7B_n500_random/emotion_metadata.json
+
+  Extracting tom: 500 samples, 63 batches
+    Batch 10/63 done
+    Batch 20/63 done
+    Batch 30/63 done
+    Batch 40/63 done
+    Batch 50/63 done
+    Batch 60/63 done
+    Batch 63/63 done
+  Final shape: (500, 28, 3584)
+  Saved hidden states: outputs/hidden_states/Qwen2.5-7B_n500_random/tom_hidden_states.npy (200.7 MB)
+  Saved metadata: outputs/hidden_states/Qwen2.5-7B_n500_random/tom_metadata.json
+Loaded language_target: shape=(240, 28, 3584)
+Loaded language_control: shape=(240, 28, 3584)
+Loaded reasoning_target: shape=(100, 28, 3584)
+Loaded reasoning_control: shape=(100, 28, 3584)
+Loaded emotion_target: shape=(500, 28, 3584)
+Loaded emotion_control: shape=(500, 28, 3584)
+Loaded tom_target: shape=(200, 28, 3584)
+Loaded tom_control: shape=(200, 28, 3584)
+Loaded language: shape=(240, 28, 3584)
+Loaded reasoning: shape=(1100, 28, 3584)
+Loaded emotion: shape=(500, 28, 3584)
+Loaded tom: shape=(500, 28, 3584)
+
+Localizer: 8 arrays, Analysis: 4 arrays
+============================================================
+Phase 2: Contrast-Based Functional Localization
+============================================================
+
+--- Selectivity (Welch's t-test, top 1.0%) ---
+  language: 36 dims selected, mean t = 4.603, max t = 5.866
+  reasoning: 36 dims selected, mean t = 3.600, max t = 4.462
+  emotion: 36 dims selected, mean t = 2.715, max t = 3.586
+  tom: 36 dims selected, mean t = 2.172, max t = 2.887
+
+--- Pairwise Overlap (IoU) ---
+  language vs reasoning: IoU = 0.0000
+  language vs emotion: IoU = 0.0141
+  language vs tom: IoU = 0.0141
+  reasoning vs emotion: IoU = 0.0000
+  reasoning vs tom: IoU = 0.0000
+  emotion vs tom: IoU = 0.0141
+
+--- Dimension Sharing ---
+  In no network: 3443 dims
+  In 1 network: 138 dims
+  In 2 networks: 3 dims
+
+--- Per-Layer Localization ---
+  language: peak at layer 0 (mean t = 12.753)
+  reasoning: peak at layer 0 (mean t = 4.902)
+  emotion: peak at layer 11 (mean t = 2.862)
+  tom: peak at layer 0 (mean t = 3.445)
+Results saved: outputs/results/Qwen2.5-7B_n500_random/phase2_localization.json
+
+============================================================
+Phase 1: Representation Geometry
+============================================================
+
+--- Compactness ---
+  language: 0.2137
+  reasoning: 0.1716
+  emotion: 0.2127
+  tom: 0.1608
+
+--- Pairwise CKA ---
+  language vs reasoning: CKA = 0.9179
+  language vs emotion: CKA = 0.9134
+  language vs tom: CKA = 0.6549
+  reasoning vs emotion: CKA = 0.8336
+  reasoning vs tom: CKA = 0.4997
+  emotion vs tom: CKA = 0.4959
+  -> 1/6 matched
+
+--- CKA Layer Evolution ---
+  language vs reasoning: min CKA at layer 0 (0.5926)
+  language vs emotion: min CKA at layer 0 (0.4937)
+  language vs tom: min CKA at layer 0 (0.3007)
+  reasoning vs emotion: min CKA at layer 0 (0.2936)
+  reasoning vs tom: min CKA at layer 0 (0.1641)
+  emotion vs tom: min CKA at layer 0 (0.1326)
+
+--- t-SNE ---
+  Computed: (2340, 2)
+
+============================================================
+Restricted Geometry Analysis (Phase 2 dimensions only)
+============================================================
+  Union of all network dims: 141 / 3584
+
+--- Restricted Centroid Difference ---
+  language vs reasoning: cos = -0.6265
+  language vs emotion: cos = 0.5515
+  language vs tom: cos = -0.2761
+  reasoning vs emotion: cos = -0.7464
+  reasoning vs tom: cos = -0.3114
+  emotion vs tom: cos = -0.3141
+  -> 0/6 matched
+
+--- Restricted LDA ---
+  language vs reasoning: cos = -0.4194
+  language vs emotion: cos = 0.0904
+  language vs tom: cos = -0.1828
+  reasoning vs emotion: cos = -0.5360
+  reasoning vs tom: cos = -0.4655
+  emotion vs tom: cos = -0.2656
+  -> 2/6 matched
+
+--- Restricted CKA ---
+  language vs reasoning: CKA = 0.3665
+  language vs emotion: CKA = 0.3704
+  language vs tom: CKA = 0.3131
+  reasoning vs emotion: CKA = 0.2195
+  reasoning vs tom: CKA = 0.1808
+  emotion vs tom: CKA = 0.1784
+  -> 4/6 matched
+Results saved: outputs/results/Qwen2.5-7B_n500_random/phase1_geometry.json
+
+Phase 1 figures saved to outputs/figures/Qwen2.5-7B_n500_random
+============================================================
+Phase 3: Functional Connectivity
+============================================================
+
+--- Building Activation Matrix ---
+  Activation matrix: (2340, 141)
+  Unique neurons: 141
+  Neurons per category: language=36, reasoning=36, emotion=36, tom=36
+  Multi-category neurons: 3/141
+
+--- Computing Connectivity Matrix ---
+  W shape: (141, 141)
+  W range: [-0.1149, 0.1122]
+  W mean (abs): 0.0231
+
+--- Within vs. Between Category Connectivity ---
+  Within-category mean:  0.0016
+  Between-category mean: 0.0004
+  Ratio: 3.79
+Results saved: outputs/results/Qwen2.5-7B_n500_random/phase3_connectivity.json
+============================================================
+Phase 4: Network Topology & Brain-likeness Score
+============================================================
+
+--- Building Sparse Graph ---
+  Threshold: 0.0482 (top 5%)
+  Nodes: 141, Edges: 494
+  Density: 0.0501
+
+--- Modularity Analysis ---
+  Modularity Q = 0.3874
+  N communities = 7
+  NMI with task labels = 0.0485
+
+--- Small-World Index (n_random=100) ---
+  C = 0.1099 (random: 0.0498)
+  L = 2.8302 (random: 2.7420)
+  σ = 2.1378 (small-world)
+
+--- Rich-Club Coefficient ---
+  Max degree: 17
+  Rich-club at k=1: 0.05326797385620915
+
+--- Brain-Likeness Score ---
+  specialization: 0.0485
+  small_world: 1.0000
+  brain_predictions: 0.1667
+  COMPOSITE: 0.3694
+Results saved: outputs/results/Qwen2.5-7B_n500_random/phase4_topology.json
+
+============================================================
+PIPELINE COMPLETE
+============================================================
+
+--- Scale 1: Dimension-Level Selectivity ---
+  language: 36 dims, mean t = 4.603
+  reasoning: 36 dims, mean t = 3.600
+  emotion: 36 dims, mean t = 2.715
+  tom: 36 dims, mean t = 2.172
+  Max IoU: 0.0141
+  Per-layer peaks:
+    language: layer 0 (mean t = 12.753)
+    reasoning: layer 0 (mean t = 4.902)
+    emotion: layer 11 (mean t = 2.862)
+    tom: layer 0 (mean t = 3.445)
+
+--- Scale 2: Representation Geometry ---
+  CKA brain predictions: 1/6
+  CKA restricted (141 dims): 4/6
+
+--- Scale 3: Network Topology ---
+  Brain-likeness composite: 0.36939477342873484
+
+Results: outputs/results/Qwen2.5-7B_n500_random
+Figures: outputs/figures/Qwen2.5-7B_n500_random

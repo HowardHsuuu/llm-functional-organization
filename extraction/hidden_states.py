@@ -54,11 +54,7 @@ def load_model_and_tokenizer(
     if random_init:
         config = AutoConfig.from_pretrained(model_name)
         config.output_hidden_states = True
-        model = AutoModelForCausalLM.from_config(config).to(torch_dtype)
-        if device == "auto":
-            model = model.to("cpu")
-        else:
-            model = model.to(device)
+        model = AutoModelForCausalLM.from_config(config).to(torch_dtype).to("cuda")
     else:
         model = AutoModelForCausalLM.from_pretrained(
             model_name,

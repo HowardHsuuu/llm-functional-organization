@@ -1,0 +1,220 @@
+============================================================
+D3: Brain-like Evaluation of LLM Functional Organization
+============================================================
+Mode: FULL
+Model: meta-llama/Llama-3.1-8B
+
+Loaded language_target: shape=(240, 32, 4096)
+Loaded language_control: shape=(240, 32, 4096)
+Loaded reasoning_target: shape=(100, 32, 4096)
+Loaded reasoning_control: shape=(100, 32, 4096)
+Loaded emotion_target: shape=(500, 32, 4096)
+Loaded emotion_control: shape=(500, 32, 4096)
+Loaded tom_target: shape=(200, 32, 4096)
+Loaded tom_control: shape=(200, 32, 4096)
+Loaded language: shape=(240, 32, 4096)
+Loaded reasoning: shape=(1100, 32, 4096)
+Loaded emotion: shape=(500, 32, 4096)
+Loaded tom: shape=(500, 32, 4096)
+
+Localizer: 8 arrays, Analysis: 4 arrays
+============================================================
+Phase 2: Contrast-Based Functional Localization
+============================================================
+
+--- Selectivity (Welch's t-test, top 1.0%) ---
+  language: 41 dims selected, mean t = 52.010, max t = 63.718
+  reasoning: 41 dims selected, mean t = 12.914, max t = 20.207
+  emotion: 41 dims selected, mean t = 4.998, max t = 6.287
+  tom: 41 dims selected, mean t = 9.379, max t = 11.878
+
+--- Pairwise Overlap (IoU) ---
+  language vs reasoning: IoU = 0.0000
+  language vs emotion: IoU = 0.0000
+  language vs tom: IoU = 0.0000
+  reasoning vs emotion: IoU = 0.0250
+  reasoning vs tom: IoU = 0.0000
+  emotion vs tom: IoU = 0.0000
+
+--- Dimension Sharing ---
+  In no network: 3934 dims
+  In 1 network: 160 dims
+  In 2 networks: 2 dims
+
+--- Per-Layer Localization ---
+  language: peak at layer 25 (mean t = 65.266)
+  reasoning: peak at layer 7 (mean t = 15.376)
+  emotion: peak at layer 7 (mean t = 6.802)
+  tom: peak at layer 12 (mean t = 25.418)
+Results saved: outputs/results/Llama-3.1-8B_n500/phase2_localization.json
+
+============================================================
+Phase 1: Representation Geometry
+============================================================
+
+--- Compactness ---
+  language: 0.9644
+  reasoning: 0.9355
+  emotion: 0.8518
+  tom: 0.8857
+
+--- Pairwise CKA ---
+  language vs reasoning: CKA = 0.1246
+  language vs emotion: CKA = 0.0640
+  language vs tom: CKA = 0.0517
+  reasoning vs emotion: CKA = 0.0449
+  reasoning vs tom: CKA = 0.0334
+  emotion vs tom: CKA = 0.0193
+  -> 5/6 matched
+
+--- CKA Layer Evolution ---
+  language vs reasoning: min CKA at layer 0 (0.0505)
+  language vs emotion: min CKA at layer 0 (0.0565)
+  language vs tom: min CKA at layer 22 (0.0300)
+  reasoning vs emotion: min CKA at layer 0 (0.0163)
+  reasoning vs tom: min CKA at layer 0 (0.0089)
+  emotion vs tom: min CKA at layer 0 (0.0171)
+
+--- t-SNE ---
+  Computed: (2340, 2)
+
+============================================================
+Restricted Geometry Analysis (Phase 2 dimensions only)
+============================================================
+  Union of all network dims: 162 / 4096
+
+--- Restricted Centroid Difference ---
+  language vs reasoning: cos = -0.8492
+  language vs emotion: cos = 0.7870
+  language vs tom: cos = -0.5883
+  reasoning vs emotion: cos = -0.9158
+  reasoning vs tom: cos = 0.3518
+  emotion vs tom: cos = -0.6363
+  -> 0/6 matched
+
+--- Restricted LDA ---
+  language vs reasoning: cos = -0.0152
+  language vs emotion: cos = -0.7468
+  language vs tom: cos = -0.0357
+  reasoning vs emotion: cos = -0.0912
+  reasoning vs tom: cos = -0.8106
+  emotion vs tom: cos = -0.1493
+  -> 3/6 matched
+
+--- Restricted CKA ---
+  language vs reasoning: CKA = 0.0871
+  language vs emotion: CKA = 0.0552
+  language vs tom: CKA = 0.0459
+  reasoning vs emotion: CKA = 0.0352
+  reasoning vs tom: CKA = 0.0262
+  emotion vs tom: CKA = 0.0171
+  -> 5/6 matched
+
+--- [SUPPLEMENTARY] Centroid Difference (format confound) ---
+  language vs reasoning: cos = -0.7678
+  language vs emotion: cos = 0.7137
+  language vs tom: cos = -0.5325
+  reasoning vs emotion: cos = -0.9063
+  reasoning vs tom: cos = 0.1319
+  emotion vs tom: cos = -0.4452
+  -> 1/6 matched
+
+--- [SUPPLEMENTARY] LDA One-vs-All (mathematical artifact) ---
+  language vs reasoning: cos = 0.0093
+  language vs emotion: cos = -0.9318
+  language vs tom: cos = -0.0011
+  reasoning vs emotion: cos = -0.0378
+  reasoning vs tom: cos = -0.9195
+  emotion vs tom: cos = -0.0968
+  -> 3/6 matched
+
+--- [SUPPLEMENTARY] LDA Permutation Test ---
+  Observed: 3/6, Null: 2.15 ± 0.65, p = 0.3000
+
+--- [SUPPLEMENTARY] Contrast Centroid Cosines (trivially orthogonal in high dims) ---
+  language vs reasoning: cos = 0.0227
+  language vs emotion: cos = -0.0430
+  language vs tom: cos = -0.0843
+  reasoning vs emotion: cos = 0.0879
+  reasoning vs tom: cos = 0.0481
+  emotion vs tom: cos = 0.0481
+  -> 5/6 matched
+Results saved: outputs/results/Llama-3.1-8B_n500/phase1_geometry.json
+
+Phase 1 figures saved to outputs/figures/Llama-3.1-8B_n500
+============================================================
+Phase 3: Functional Connectivity
+============================================================
+
+--- Building Activation Matrix ---
+  Activation matrix: (2340, 162)
+  Unique neurons: 162
+  Neurons per category: language=41, reasoning=41, emotion=41, tom=41
+  Multi-category neurons: 2/162
+
+--- Computing Connectivity Matrix ---
+  W shape: (162, 162)
+  W range: [-0.8880, 0.8703]
+  W mean (abs): 0.2799
+
+--- Within vs. Between Category Connectivity ---
+  Within-category mean:  0.0474
+  Between-category mean: 0.0117
+  Ratio: 4.06
+Results saved: outputs/results/Llama-3.1-8B_n500/phase3_connectivity.json
+============================================================
+Phase 4: Network Topology & Brain-likeness Score
+============================================================
+
+--- Building Sparse Graph ---
+  Threshold: 0.5804 (top 5%)
+  Nodes: 162, Edges: 653
+  Density: 0.0501
+
+--- Modularity Analysis ---
+  Modularity Q = 0.4096
+  N communities = 74
+  NMI with task labels = 0.2851
+
+--- Small-World Index (n_random=100) ---
+  Using largest connected component: 55 nodes
+  C = 0.6976 (random: 0.3140)
+  L = 1.8646 (random: 1.6887)
+  σ = 2.0122 (small-world)
+
+--- Rich-Club Coefficient ---
+  Max degree: 37
+  Rich-club at k=1: 0.18531267928858292
+
+--- Brain-Likeness Score ---
+  specialization: 0.2851
+  small_world: 1.0000
+  brain_predictions: 0.8333
+  COMPOSITE: 0.6640
+Results saved: outputs/results/Llama-3.1-8B_n500/phase4_topology.json
+
+============================================================
+PIPELINE COMPLETE
+============================================================
+
+--- Scale 1: Dimension-Level Selectivity ---
+  language: 41 dims, mean t = 52.010
+  reasoning: 41 dims, mean t = 12.914
+  emotion: 41 dims, mean t = 4.998
+  tom: 41 dims, mean t = 9.379
+  Max IoU: 0.0250
+  Per-layer peaks:
+    language: layer 25 (mean t = 65.266)
+    reasoning: layer 7 (mean t = 15.376)
+    emotion: layer 7 (mean t = 6.802)
+    tom: layer 12 (mean t = 25.418)
+
+--- Scale 2: Representation Geometry ---
+  CKA brain predictions: 5/6
+  CKA restricted (162 dims): 5/6
+
+--- Scale 3: Network Topology ---
+  Brain-likeness composite: 0.6640299540130683
+
+Results: outputs/results/Llama-3.1-8B_n500
+Figures: outputs/figures/Llama-3.1-8B_n500
