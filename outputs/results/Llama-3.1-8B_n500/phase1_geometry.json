@@ -11970,71 +11970,71 @@
     ]
   },
   "restricted": {
-    "n_dims_used": 162,
+    "n_dims_used": 1416,
     "centroid_diff_restricted": {
-      "('language', 'reasoning')": -0.8491701483726501,
-      "('language', 'emotion')": 0.7869621515274048,
-      "('language', 'tom')": -0.5882993340492249,
-      "('reasoning', 'emotion')": -0.9157750606536865,
-      "('reasoning', 'tom')": 0.3518112301826477,
-      "('emotion', 'tom')": -0.6363192200660706
+      "('language', 'reasoning')": -0.7747617363929749,
+      "('language', 'emotion')": 0.712066650390625,
+      "('language', 'tom')": -0.49390262365341187,
+      "('reasoning', 'emotion')": -0.9008050560951233,
+      "('reasoning', 'tom')": 0.11139724403619766,
+      "('emotion', 'tom')": -0.442748486995697
     },
     "lda_restricted": {
-      "('language', 'reasoning')": -0.015231467350012459,
-      "('language', 'emotion')": -0.7467587396422669,
-      "('language', 'tom')": -0.035670616640208944,
-      "('reasoning', 'emotion')": -0.09117479215970585,
-      "('reasoning', 'tom')": -0.8105772674824754,
-      "('emotion', 'tom')": -0.1492509606618228
+      "('language', 'reasoning')": 0.019246977186533253,
+      "('language', 'emotion')": -0.7878024682979118,
+      "('language', 'tom')": -0.040397540392556136,
+      "('reasoning', 'emotion')": -0.08688232217125819,
+      "('reasoning', 'tom')": -0.8534125194047432,
+      "('emotion', 'tom')": -0.09277962023311542
     },
     "cka_restricted": {
-      "('language', 'reasoning')": 0.08708852529525757,
-      "('language', 'emotion')": 0.05522824823856354,
-      "('language', 'tom')": 0.045853182673454285,
-      "('reasoning', 'emotion')": 0.03516971319913864,
-      "('reasoning', 'tom')": 0.026249611750245094,
-      "('emotion', 'tom')": 0.017116518691182137
+      "('language', 'reasoning')": 0.12115322053432465,
+      "('language', 'emotion')": 0.06450793147087097,
+      "('language', 'tom')": 0.051497992128133774,
+      "('reasoning', 'emotion')": 0.044533081352710724,
+      "('reasoning', 'tom')": 0.032759010791778564,
+      "('emotion', 'tom')": 0.019669797271490097
     },
     "brain_predictions_centroid_restricted": {
       "language_vs_reasoning": {
         "method": "centroid_diff_restricted",
         "predicted": 0.0,
-        "observed": -0.8492,
+        "observed": -0.7748,
         "match": false,
         "description": "Language \u22a5 Multiple Demand (MD) network"
       },
       "language_vs_tom": {
         "method": "centroid_diff_restricted",
         "predicted": 0.3,
-        "observed": -0.5883,
+        "observed": -0.4939,
         "match": false,
         "description": "Language ~ ToM (functional coupling during comprehension)"
       },
       "reasoning_vs_tom": {
         "method": "centroid_diff_restricted",
         "predicted": 0.0,
-        "observed": 0.3518,
-        "match": false,
+        "observed": 0.1114,
+        "match": true,
         "description": "Reasoning \u22a5 ToM network"
       },
       "emotion_vs_language": {
         "method": "centroid_diff_restricted",
         "predicted": 0.0,
-        "observed": 0.787,
+        "observed": 0.7121,
         "match": false,
         "description": "Emotion network separated from Language"
       },
       "emotion_vs_reasoning": {
         "method": "centroid_diff_restricted",
         "predicted": 0.0,
-        "observed": -0.9158,
+        "observed": -0.9008,
         "match": false,
         "description": "Emotion network separated from Reasoning"
       },
       "emotion_vs_tom": {
         "method": "centroid_diff_restricted",
         "predicted": 0.0,
-        "observed": -0.6363,
+        "observed": -0.4427,
         "match": false,
         "description": "Emotion network separated from ToM"
       }
@@ -12043,42 +12043,42 @@
       "language_vs_reasoning": {
         "method": "lda_restricted",
         "predicted": 0.0,
-        "observed": -0.0152,
+        "observed": 0.0192,
         "match": true,
         "description": "Language \u22a5 Multiple Demand (MD) network"
       },
       "language_vs_tom": {
         "method": "lda_restricted",
         "predicted": 0.3,
-        "observed": -0.0357,
+        "observed": -0.0404,
         "match": false,
         "description": "Language ~ ToM (functional coupling during comprehension)"
       },
       "reasoning_vs_tom": {
         "method": "lda_restricted",
         "predicted": 0.0,
-        "observed": -0.8106,
+        "observed": -0.8534,
         "match": false,
         "description": "Reasoning \u22a5 ToM network"
       },
       "emotion_vs_language": {
         "method": "lda_restricted",
         "predicted": 0.0,
-        "observed": -0.7468,
+        "observed": -0.7878,
         "match": false,
         "description": "Emotion network separated from Language"
       },
       "emotion_vs_reasoning": {
         "method": "lda_restricted",
         "predicted": 0.0,
-        "observed": -0.0912,
+        "observed": -0.0869,
         "match": true,
         "description": "Emotion network separated from Reasoning"
       },
       "emotion_vs_tom": {
         "method": "lda_restricted",
         "predicted": 0.0,
-        "observed": -0.1493,
+        "observed": -0.0928,
         "match": true,
         "description": "Emotion network separated from ToM"
       }
@@ -12087,42 +12087,42 @@
       "language_vs_reasoning": {
         "method": "cka",
         "predicted": "orthogonal",
-        "observed": 0.0871,
+        "observed": 0.1212,
         "match": true,
         "description": "Language \u22a5 Multiple Demand (MD) network"
       },
       "language_vs_tom": {
         "method": "cka",
         "predicted": "partial_overlap",
-        "observed": 0.0459,
+        "observed": 0.0515,
         "match": false,
         "description": "Language ~ ToM (functional coupling during comprehension)"
       },
       "reasoning_vs_tom": {
         "method": "cka",
         "predicted": "orthogonal",
-        "observed": 0.0262,
+        "observed": 0.0328,
         "match": true,
         "description": "Reasoning \u22a5 ToM network"
       },
       "emotion_vs_language": {
         "method": "cka",
         "predicted": "separated",
-        "observed": 0.0552,
+        "observed": 0.0645,
         "match": true,
         "description": "Emotion network separated from Language"
       },
       "emotion_vs_reasoning": {
         "method": "cka",
         "predicted": "separated",
-        "observed": 0.0352,
+        "observed": 0.0445,
         "match": true,
         "description": "Emotion network separated from Reasoning"
       },
       "emotion_vs_tom": {
         "method": "cka",
         "predicted": "separated",
-        "observed": 0.0171,
+        "observed": 0.0197,
         "match": true,
         "description": "Emotion network separated from ToM"
       }

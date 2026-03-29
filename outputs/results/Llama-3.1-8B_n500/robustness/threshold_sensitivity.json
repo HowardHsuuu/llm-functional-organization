@@ -1,0 +1,20 @@
+{
+  "pct_90": {
+    "threshold_percentile": 90,
+    "nmi": 0.11005014600385922,
+    "sigma": 3.4034382964947216,
+    "n_edges": 100182
+  },
+  "pct_95": {
+    "threshold_percentile": 95,
+    "nmi": 0.1969095724447483,
+    "sigma": 3.257784208837406,
+    "n_edges": 50091
+  },
+  "pct_99": {
+    "threshold_percentile": 99,
+    "nmi": 0.2659956683534915,
+    "sigma": 3.697769401705883,
+    "n_edges": 10019
+  }
+}

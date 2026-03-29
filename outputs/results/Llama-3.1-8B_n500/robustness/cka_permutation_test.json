@@ -1,0 +1,29 @@
+{
+  "n_permutations": 1000,
+  "observed": {
+    "mean_cka": 0.056330400486008535,
+    "spread": 0.1052279145744906,
+    "min_cka": 0.019347723099867875,
+    "max_pair": "language_vs_reasoning",
+    "min_pair": "emotion_vs_tom",
+    "all_pairs": {
+      "language_vs_reasoning": 0.12457563767435847,
+      "language_vs_emotion": 0.06400044182896887,
+      "language_vs_tom": 0.0517305688807945,
+      "reasoning_vs_emotion": 0.04494080811421705,
+      "reasoning_vs_tom": 0.033387223317844446,
+      "emotion_vs_tom": 0.019347723099867875
+    }
+  },
+  "null_distribution": {
+    "mean_cka_mean": 0.012173247287389485,
+    "mean_cka_std": 0.0018624890986867672,
+    "spread_mean": 0.015086309134695518,
+    "spread_std": 0.0067039571064357465
+  },
+  "p_values": {
+    "mean_cka_lower": 1.0,
+    "spread_larger": 0.0,
+    "min_cka_lower": 1.0
+  }
+}

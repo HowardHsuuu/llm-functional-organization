@@ -1,0 +1,116 @@
+{
+  "top_k_percent": 10.0,
+  "n_dims_per_network": {
+    "language": 410,
+    "reasoning": 410,
+    "emotion": 410,
+    "tom": 410
+  },
+  "baselines": {
+    "language": 1.0,
+    "reasoning": 1.0,
+    "emotion": 1.0,
+    "tom": 0.9979166666666666
+  },
+  "matrix": {
+    "language": {
+      "language": {
+        "baseline": 1.0,
+        "ablated": 1.0,
+        "drop": 0.0
+      },
+      "reasoning": {
+        "baseline": 1.0,
+        "ablated": 1.0,
+        "drop": 0.0
+      },
+      "emotion": {
+        "baseline": 1.0,
+        "ablated": 1.0,
+        "drop": 0.0
+      },
+      "tom": {
+        "baseline": 0.9979166666666666,
+        "ablated": 0.9979166666666666,
+        "drop": 0.0
+      }
+    },
+    "reasoning": {
+      "language": {
+        "baseline": 1.0,
+        "ablated": 1.0,
+        "drop": 0.0
+      },
+      "reasoning": {
+        "baseline": 1.0,
+        "ablated": 1.0,
+        "drop": 0.0
+      },
+      "emotion": {
+        "baseline": 1.0,
+        "ablated": 1.0,
+        "drop": 0.0
+      },
+      "tom": {
+        "baseline": 0.9979166666666666,
+        "ablated": 0.9979166666666666,
+        "drop": 0.0
+      }
+    },
+    "emotion": {
+      "language": {
+        "baseline": 1.0,
+        "ablated": 1.0,
+        "drop": 0.0
+      },
+      "reasoning": {
+        "baseline": 1.0,
+        "ablated": 1.0,
+        "drop": 0.0
+      },
+      "emotion": {
+        "baseline": 1.0,
+        "ablated": 1.0,
+        "drop": 0.0
+      },
+      "tom": {
+        "baseline": 0.9979166666666666,
+        "ablated": 0.9979166666666666,
+        "drop": 0.0
+      }
+    },
+    "tom": {
+      "language": {
+        "baseline": 1.0,
+        "ablated": 1.0,
+        "drop": 0.0
+      },
+      "reasoning": {
+        "baseline": 1.0,
+        "ablated": 1.0,
+        "drop": 0.0
+      },
+      "emotion": {
+        "baseline": 1.0,
+        "ablated": 1.0,
+        "drop": 0.0
+      },
+      "tom": {
+        "baseline": 0.9979166666666666,
+        "ablated": 0.9979166666666666,
+        "drop": 0.0
+      }
+    }
+  },
+  "summary": {
+    "diagonal_mean_drop": 0.0,
+    "off_diagonal_mean_drop": 0.0,
+    "selectivity_ratio": "inf",
+    "diagonal_drops": {
+      "language": 0.0,
+      "reasoning": 0.0,
+      "emotion": 0.0,
+      "tom": 0.0
+    }
+  }
+}

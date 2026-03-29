@@ -1,0 +1,35 @@
+{
+  "emotion_probe": {
+    "method": "probe_ablation",
+    "task": "6-class Ekman classification",
+    "n_samples": 500,
+    "n_selected_dims": 410,
+    "baseline_accuracy": 0.442,
+    "ablate_selected_accuracy": 0.45,
+    "ablate_random_accuracy": 0.4452,
+    "drop_selected": -0.008000000000000007,
+    "drop_random": -0.0031999999999999806
+  },
+  "tom_probe": {
+    "method": "probe_ablation",
+    "task": "ToM-vs-Language binary classification",
+    "n_samples_per_class": 240,
+    "n_selected_dims": 410,
+    "baseline_accuracy": 1.0,
+    "ablate_selected_accuracy": 1.0,
+    "ablate_random_accuracy": 1.0,
+    "drop_selected": 0.0,
+    "drop_random": 0.0
+  },
+  "tom_generation": {
+    "method": "generation_ablation",
+    "task": "BigToM false-belief QA",
+    "n_samples": 100,
+    "n_ablated_dims": 410,
+    "baseline_accuracy": 0.75,
+    "ablate_selected_accuracy": 0.71,
+    "ablate_random_accuracy": 0.6766666666666666,
+    "drop_selected": 0.040000000000000036,
+    "drop_random": 0.07333333333333336
+  }
+}

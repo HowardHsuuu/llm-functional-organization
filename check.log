@@ -1,0 +1,402 @@
+============================================================
+Robustness Experiments
+============================================================
+  Hidden states: outputs/hidden_states/Llama-3.1-8B_n500
+  Results: outputs/results/Llama-3.1-8B_n500
+  Output: outputs/results/Llama-3.1-8B_n500/robustness
+  Experiments: A, B, C, D, E, F, G
+
+  Loaded language: (240, 32, 4096)
+  Loaded reasoning: (1100, 32, 4096)
+  Loaded emotion: (500, 32, 4096)
+  Loaded tom: (500, 32, 4096)
+
+============================================================
+A. Split-half within-domain CKA
+============================================================
+  language: within-domain CKA = 0.1814 ± 0.0117
+  reasoning: within-domain CKA = 0.0856 ± 0.0019
+  emotion: within-domain CKA = 0.0433 ± 0.0056
+  tom: within-domain CKA = 0.0263 ± 0.0064
+
+  Between-domain CKA (for comparison):
+  language vs reasoning: CKA = 0.1246
+  language vs emotion: CKA = 0.0640
+  language vs tom: CKA = 0.0517
+  reasoning vs emotion: CKA = 0.0449
+  reasoning vs tom: CKA = 0.0334
+  emotion vs tom: CKA = 0.0193
+
+  Within-domain mean: 0.0842
+  Between-domain mean: 0.0563
+  Ratio: 1.5x
+  Saved: outputs/results/Llama-3.1-8B_n500/robustness/split_half_cka.json
+
+============================================================
+B. Cross-format / cross-function CKA
+============================================================
+
+  --- B1: Same function, different format (ToM) ---
+    CKA(ExploreToM, SocialIQa) = 0.0654
+    n = 250 per source
+    Expected: HIGH (same function, different format)
+
+  --- B2: Same format, different function ---
+    (Both ToM and Emotion stimuli are short narratives)
+    CKA(ToM, Emotion) = 0.0193
+    Expected: LOW (different function despite similar narrative format)
+    (This should match the between-domain CKA from Table 2)
+  Saved: outputs/results/Llama-3.1-8B_n500/robustness/cross_format_cka.json
+
+============================================================
+C. Causal ablation (Emotion + ToM)
+============================================================
+
+  --- C1a: Emotion probe-based ablation ---
+    Baseline:         0.4420
+    Ablate selected:  0.4500 (drop: -0.0080)
+    Ablate random:    0.4452 (drop: -0.0032)
+
+  --- C1b: ToM probe-based ablation ---
+    Baseline:         1.0000
+    Ablate selected:  1.0000 (drop: 0.0000)
+    Ablate random:    1.0000 (drop: 0.0000)
+
+  --- C2: Generation-level ablation (ToM) ---
+    Loading model for generation ablation...
+    Evaluating baseline...
+    Baseline accuracy: 0.7500
+    Evaluating with ToM dims ablated...
+    Ablated accuracy:  0.7100 (drop: 0.0400)
+    Evaluating with random dims ablated...
+    Random ablation:   0.6767 (drop: 0.0733)
+  Saved: outputs/results/Llama-3.1-8B_n500/robustness/ablation.json
+
+============================================================
+D. Mean-pooling robustness
+============================================================
+  Loading model: meta-llama/Llama-3.1-8B
+  Loading data...
+============================================================
+Loading LOCALIZER data (FULL mode)
+============================================================
+
+[1/4] Language localizer (sentences vs nonwords)...
+  -> 240 target, 240 control
+
+[2/4] Reasoning localizer (hard vs easy arithmetic)...
+  -> 100 target, 100 control
+
+[3/4] Emotion localizer (emotional vs neutral)...
+  -> 500 target, 500 control
+
+[4/4] ToM localizer (false-belief vs true-belief)...
+  -> 200 target, 200 control
+    language_target: (240, 32, 4096)
+    language_control: (240, 32, 4096)
+    reasoning_target: (100, 32, 4096)
+    reasoning_control: (100, 32, 4096)
+    emotion_target: (500, 32, 4096)
+    emotion_control: (500, 32, 4096)
+    tom_target: (200, 32, 4096)
+    tom_control: (200, 32, 4096)
+============================================================
+Loading ANALYSIS data (FULL mode, target=500/category)
+============================================================
+
+[1/4] Language...
+  -> 240 samples
+
+[2/4] Reasoning...
+  -> 1100 samples
+
+[3/4] Emotion...
+  -> 500 samples
+
+[4/4] ToM / Social Cognition...
+  Loaded 250 ExploreToM samples
+  Loaded 250 Social IQa samples
+  -> 500 samples
+
+Total: 2340 samples across 4 categories
+    language: (240, 32, 4096)
+    reasoning: (1100, 32, 4096)
+    emotion: (500, 32, 4096)
+    tom: (500, 32, 4096)
+
+  Running pipeline on mean-pooled data...
+============================================================
+Phase 2: Contrast-Based Functional Localization
+============================================================
+
+--- Selectivity (Welch's t-test, top 1.0%) ---
+  language: 41 dims selected, mean t = 61.833, max t = 118.166
+  reasoning: 41 dims selected, mean t = 24.674, max t = 36.610
+  emotion: 41 dims selected, mean t = 4.792, max t = 6.644
+  tom: 41 dims selected, mean t = 2.561, max t = 3.689
+
+--- Pairwise Overlap (IoU) ---
+  language vs reasoning: IoU = 0.0000
+  language vs emotion: IoU = 0.0123
+  language vs tom: IoU = 0.0250
+  reasoning vs emotion: IoU = 0.0000
+  reasoning vs tom: IoU = 0.0123
+  emotion vs tom: IoU = 0.0123
+
+--- Dimension Sharing ---
+  In no network: 3937 dims
+  In 1 network: 154 dims
+  In 2 networks: 5 dims
+
+  Mean-pooling CKA:
+    language vs reasoning: CKA = 0.1401
+    language vs emotion: CKA = 0.1290
+    language vs tom: CKA = 0.0517
+    reasoning vs emotion: CKA = 0.0560
+    reasoning vs tom: CKA = 0.0191
+    emotion vs tom: CKA = 0.0245
+  Saved: outputs/results/Llama-3.1-8B_n500_mean_pooling/mean_pooling_results.json
+
+============================================================
+E. Scale 3 threshold sensitivity
+============================================================
+
+  --- Threshold: 90th percentile ---
+============================================================
+Phase 3: Functional Connectivity
+============================================================
+
+--- Building Activation Matrix ---
+  Activation matrix: (2340, 1416)
+  Unique neurons: 1416
+  Neurons per category: language=410, reasoning=410, emotion=410, tom=410
+  Multi-category neurons: 211/1416
+
+--- Computing Connectivity Matrix ---
+  W shape: (1416, 1416)
+  W range: [-0.9224, 0.9552]
+  W mean (abs): 0.2872
+
+--- Within vs. Between Category Connectivity ---
+  Within-category mean:  0.0200
+  Between-category mean: -0.0023
+  Ratio: -8.51
+============================================================
+Phase 4: Network Topology & Brain-likeness Score
+============================================================
+
+--- Building Sparse Graph ---
+  Threshold: 0.4777 (top 10%)
+  Nodes: 1416, Edges: 100182
+  Density: 0.1000
+
+--- Modularity Analysis ---
+  Modularity Q = 0.4916
+  N communities = 182
+  NMI with task labels = 0.1101
+
+--- Small-World Index (n_random=50) ---
+  Using largest connected component: 1238 nodes
+  C = 0.7183 (random: 0.1308)
+  L = 3.0150 (random: 1.8692)
+  σ = 3.4034 (small-world)
+
+--- Rich-Club Coefficient ---
+  Max degree: 407
+  Rich-club at k=1: 0.14225213847030294
+
+--- Brain-Likeness Score ---
+  specialization: 0.1101
+  small_world: 1.0000
+  COMPOSITE: 0.4915
+    NMI = 0.1101, σ = 3.4034382964947216
+
+  --- Threshold: 95th percentile ---
+============================================================
+Phase 3: Functional Connectivity
+============================================================
+
+--- Building Activation Matrix ---
+  Activation matrix: (2340, 1416)
+  Unique neurons: 1416
+  Neurons per category: language=410, reasoning=410, emotion=410, tom=410
+  Multi-category neurons: 211/1416
+
+--- Computing Connectivity Matrix ---
+  W shape: (1416, 1416)
+  W range: [-0.9224, 0.9552]
+  W mean (abs): 0.2872
+
+--- Within vs. Between Category Connectivity ---
+  Within-category mean:  0.0200
+  Between-category mean: -0.0023
+  Ratio: -8.51
+============================================================
+Phase 4: Network Topology & Brain-likeness Score
+============================================================
+
+--- Building Sparse Graph ---
+  Threshold: 0.5861 (top 5%)
+  Nodes: 1416, Edges: 50091
+  Density: 0.0500
+
+--- Modularity Analysis ---
+  Modularity Q = 0.4890
+  N communities = 450
+  NMI with task labels = 0.1969
+
+--- Small-World Index (n_random=50) ---
+  Using largest connected component: 969 nodes
+  C = 0.7143 (random: 0.1068)
+  L = 3.8888 (random: 1.8932)
+  σ = 3.2578 (small-world)
+
+--- Rich-Club Coefficient ---
+  Max degree: 309
+  Rich-club at k=1: 0.12149022045859663
+
+--- Brain-Likeness Score ---
+  specialization: 0.1969
+  small_world: 1.0000
+  COMPOSITE: 0.5411
+    NMI = 0.1969, σ = 3.257784208837406
+
+  --- Threshold: 99th percentile ---
+============================================================
+Phase 3: Functional Connectivity
+============================================================
+
+--- Building Activation Matrix ---
+  Activation matrix: (2340, 1416)
+  Unique neurons: 1416
+  Neurons per category: language=410, reasoning=410, emotion=410, tom=410
+  Multi-category neurons: 211/1416
+
+--- Computing Connectivity Matrix ---
+  W shape: (1416, 1416)
+  W range: [-0.9224, 0.9552]
+  W mean (abs): 0.2872
+
+--- Within vs. Between Category Connectivity ---
+  Within-category mean:  0.0200
+  Between-category mean: -0.0023
+  Ratio: -8.51
+============================================================
+Phase 4: Network Topology & Brain-likeness Score
+============================================================
+
+--- Building Sparse Graph ---
+  Threshold: 0.7336 (top 1%)
+  Nodes: 1416, Edges: 10019
+  Density: 0.0100
+
+--- Modularity Analysis ---
+  Modularity Q = 0.4817
+  N communities = 909
+  NMI with task labels = 0.2660
+
+--- Small-World Index (n_random=50) ---
+  Using largest connected component: 278 nodes
+  C = 0.6881 (random: 0.1548)
+  L = 2.2186 (random: 1.8459)
+  σ = 3.6978 (small-world)
+
+--- Rich-Club Coefficient ---
+  Max degree: 159
+  Rich-club at k=1: 0.09563706860148183
+
+--- Brain-Likeness Score ---
+  specialization: 0.2660
+  small_world: 1.0000
+  COMPOSITE: 0.5806
+    NMI = 0.2660, σ = 3.697769401705883
+  Saved: outputs/results/Llama-3.1-8B_n500/robustness/threshold_sensitivity.json
+
+============================================================
+F. Downsample Scale 3 to 240 samples per domain
+============================================================
+  language: 240 (kept all)
+  reasoning: 1100 -> 240
+  emotion: 500 -> 240
+  tom: 500 -> 240
+============================================================
+Phase 3: Functional Connectivity
+============================================================
+
+--- Building Activation Matrix ---
+  Activation matrix: (960, 1416)
+  Unique neurons: 1416
+  Neurons per category: language=410, reasoning=410, emotion=410, tom=410
+  Multi-category neurons: 211/1416
+
+--- Computing Connectivity Matrix ---
+  W shape: (1416, 1416)
+  W range: [-0.9327, 0.9528]
+  W mean (abs): 0.3019
+
+--- Within vs. Between Category Connectivity ---
+  Within-category mean:  0.0223
+  Between-category mean: -0.0029
+  Ratio: -7.68
+============================================================
+Phase 4: Network Topology & Brain-likeness Score
+============================================================
+
+--- Building Sparse Graph ---
+  Threshold: 0.6029 (top 5%)
+  Nodes: 1416, Edges: 50093
+  Density: 0.0500
+
+--- Modularity Analysis ---
+  Modularity Q = 0.4954
+  N communities = 355
+  NMI with task labels = 0.1669
+
+--- Small-World Index (n_random=50) ---
+  Using largest connected component: 1066 nodes
+  C = 0.6820 (random: 0.0883)
+  L = 3.8005 (random: 1.9120)
+  σ = 3.8869 (small-world)
+
+--- Rich-Club Coefficient ---
+  Max degree: 302
+  Rich-club at k=1: 0.09877576645390813
+
+--- Brain-Likeness Score ---
+  specialization: 0.1669
+  small_world: 1.0000
+  COMPOSITE: 0.5239
+
+  NMI = 0.1669
+  σ = 3.886888587643053
+  Saved: outputs/results/Llama-3.1-8B_n500/robustness/downsample_scale3.json
+
+============================================================
+G. IoU chance baseline (hypergeometric)
+============================================================
+  D = 4096, k = 40 (top 1.0%)
+  Expected intersection: 0.39 dims
+  Expected IoU: 0.004907
+  P(IoU = 0): 0.6741
+  99th percentile IoU: 0.025641
+  Observed max IoU: 0.025 (>> chance = 0.004907)
+  But still near zero in absolute terms
+  Saved: outputs/results/Llama-3.1-8B_n500/robustness/iou_chance_baseline.json
+
+============================================================
+SUMMARY
+============================================================
+  A. Split-half: within=0.0842, between=0.0563, ratio=1.5x
+  B1. Same function diff format: CKA(ExploreToM, SocialIQa) = 0.0654
+  B2. Same format diff function: CKA(ToM, Emotion) = 0.0193
+  C1. emotion_probe: selected drop=-0.0080, random drop=-0.0032
+  C1. tom_probe: selected drop=0.0000, random drop=0.0000
+  C2. ToM generation: selected drop=0.0400, random drop=0.0733
+  D. Mean-pooling CKA range: 0.0191--0.1401
+  E. Threshold 90th: NMI=0.1101, σ=3.4034382964947216
+  E. Threshold 95th: NMI=0.1969, σ=3.257784208837406
+  E. Threshold 99th: NMI=0.2660, σ=3.697769401705883
+  F. Downsample to 240: NMI=0.1669, σ=3.886888587643053
+  G. IoU chance: expected=0.004907, observed max=0.025
+
+  All results saved to: outputs/results/Llama-3.1-8B_n500/robustness/

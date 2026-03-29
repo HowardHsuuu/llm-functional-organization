@@ -1,0 +1,30 @@
+{
+  "pooling": "mean",
+  "scale1": {
+    "language": {
+      "n_selected": 41,
+      "mean_t": 61.832554514815165
+    },
+    "reasoning": {
+      "n_selected": 41,
+      "mean_t": 24.673791187565502
+    },
+    "emotion": {
+      "n_selected": 41,
+      "mean_t": 4.792232897223496
+    },
+    "tom": {
+      "n_selected": 41,
+      "mean_t": 2.5607434075053144
+    }
+  },
+  "scale1_max_iou": 0.025,
+  "scale2_cka": {
+    "('language', 'reasoning')": 0.1400945782661438,
+    "('language', 'emotion')": 0.12904053926467896,
+    "('language', 'tom')": 0.05170544236898422,
+    "('reasoning', 'emotion')": 0.05599648877978325,
+    "('reasoning', 'tom')": 0.01909446343779564,
+    "('emotion', 'tom')": 0.024541981518268585
+  }
+}
