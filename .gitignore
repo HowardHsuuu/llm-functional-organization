@@ -1,4 +1,4 @@
 /__pycache__/
 */__pycache__/
 /outputs/hidden_states/
-/misc/
+/misc/outputs/results/Llama-3.1-8B_n500/causal_v4/control_means.json

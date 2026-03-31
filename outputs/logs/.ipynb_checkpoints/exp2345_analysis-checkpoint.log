@@ -1,0 +1,144 @@
+============================================================
+EXPERIMENTS 2-5: Analysis from Existing Data
+============================================================
+
+============================================================
+EXPERIMENT 2: Cross-Domain Ablation Control
+============================================================
+
+  Attn head ablation at k=5.0%
+
+  Raw damage (Δ accuracy) when ablating domain X's heads:
+       ablate↓ | n_heads n_layers | language reasonin  emotion      tom
+  -------------+------------------+-------------------------------------
+      language |      51      21 |  +0.0000  -0.0680  +0.0020  -0.2380
+     reasoning |      51      11 |  -0.0020  -0.1980  -0.0200  +0.1760
+       emotion |      51      18 |  +0.0080  -0.2920  -0.0080  -0.2360
+           tom |      51      13 |  +0.0080  -0.3360  -0.1140  -0.2000
+
+  Damage normalized by number of layers disrupted:
+       ablate↓ | language reasonin  emotion      tom
+  -------------+-------------------------------------
+      language | +0.00000 -0.00324 +0.00010 -0.01133
+     reasoning | -0.00018 -0.01800 -0.00182 +0.01600
+       emotion | +0.00044 -0.01622 -0.00044 -0.01311
+           tom | +0.00062 -0.02585 -0.00877 -0.01538
+
+  Key question: Which domain's heads hurt REASONING most?
+    Ablate   language heads → reasoning Δ = -0.0680 (per-layer: -0.00324)
+    Ablate  reasoning heads → reasoning Δ = -0.1980 (per-layer: -0.01800)
+    Ablate    emotion heads → reasoning Δ = -0.2920 (per-layer: -0.01622)
+    Ablate        tom heads → reasoning Δ = -0.3360 (per-layer: -0.02585)
+
+  Key question: Which domain's heads hurt TOM most?
+    Ablate   language heads → ToM Δ = -0.2380 (per-layer: -0.01133)
+    Ablate  reasoning heads → ToM Δ = +0.1760 (per-layer: +0.01600)
+    Ablate    emotion heads → ToM Δ = -0.2360 (per-layer: -0.01311)
+    Ablate        tom heads → ToM Δ = -0.2000 (per-layer: -0.01538)
+
+============================================================
+EXPERIMENT 3: ToM Impairment Artifact Check
+============================================================
+
+  From sanity check (reasoning MLP ablation):
+    Baseline accuracy: 0.210
+    Ablated accuracy:  0.572
+    Wrong→Right: 184
+    Right→Wrong: 3
+
+  ToM eval metric vulnerability analysis:
+    Metric: correct first token in top-5 predictions
+    Answer distribution: 50% in 3 tokens (yes/does/knows)
+    
+    For IMPAIRMENT (0.24 → 0.04):
+    If ablation shifts output distribution AWAY from
+    yes/does/knows, accuracy drops. This could be:
+      (a) Genuine: model can no longer reason about beliefs
+      (b) Artifact: model's output distribution shifts
+    
+    Key test: does the same ablation hurt REASONING (ARC)?
+    ARC uses 4-choice ABCD with uniform distribution.
+    If reasoning drops too, the heads are generally important.
+    If reasoning is preserved but ToM drops, it's more selective.
+
+  From v4 results (tom/attn_head k=5.0%):
+        language: Δspec=+0.0080  Δrand=+0.0036
+       reasoning: Δspec=-0.3360  Δrand=-0.1372
+         emotion: Δspec=-0.1140  Δrand=-0.0428
+             tom: Δspec=-0.2000  Δrand=-0.0020 <--
+
+  Interpretation:
+    Reasoning also drops -0.3360 → heads are
+    generally important, not ToM-selective
+
+============================================================
+EXPERIMENT 4: Selectivity Distribution Analysis
+============================================================
+
+  LANGUAGE attention head selectivity:
+    Total heads ranked: 1024
+    Max t-value:  420.14
+    Top 10 mean:  359.26
+    Top 51 mean:  307.99
+    Top 102 mean: 287.97
+    Median:       173.78
+    Min:          0.00
+    Concentration (top 5% / total): 0.092
+    Min t-value at k=5%: 280.04
+    IQR: [117.54, 220.62]
+    Skewness: -0.20
+
+  REASONING attention head selectivity:
+    Total heads ranked: 1024
+    Max t-value:  175.99
+    Top 10 mean:  155.69
+    Top 51 mean:  123.14
+    Top 102 mean: 111.58
+    Median:       62.47
+    Min:          0.00
+    Concentration (top 5% / total): 0.094
+    Min t-value at k=5%: 105.55
+    IQR: [52.65, 75.79]
+    Skewness: 0.53
+
+  EMOTION attention head selectivity:
+    Total heads ranked: 1024
+    Max t-value:  37.28
+    Top 10 mean:  34.34
+    Top 51 mean:  31.56
+    Top 102 mean: 29.64
+    Median:       19.53
+    Min:          0.00
+    Concentration (top 5% / total): 0.080
+    Min t-value at k=5%: 29.13
+    IQR: [16.20, 23.37]
+    Skewness: -0.48
+
+  TOM attention head selectivity:
+    Total heads ranked: 1024
+    Max t-value:  173.51
+    Top 10 mean:  146.95
+    Top 51 mean:  117.82
+    Top 102 mean: 102.93
+    Median:       37.38
+    Min:          0.00
+    Concentration (top 5% / total): 0.139
+    Min t-value at k=5%: 97.55
+    IQR: [23.88, 56.28]
+    Skewness: 1.10
+
+  Cross-domain comparison:
+        domain |   max_t   top51  median    conc    skew
+  -------------+-----------------------------------------
+      language |   420.1   308.0   173.8   0.092   -0.20
+     reasoning |   176.0   123.1    62.5   0.094    0.53
+       emotion |    37.3    31.6    19.5   0.080   -0.48
+           tom |   173.5   117.8    37.4   0.139    1.10
+
+============================================================
+EXPERIMENT 5: Per-Layer CKA Profile
+============================================================
+  Loaded language: (240, 32, 4096)
+  Loaded reasoning: (100, 32, 4096)
+  Loaded emotion: (500, 32, 4096)
+  Loaded tom: (200, 32, 4096)
