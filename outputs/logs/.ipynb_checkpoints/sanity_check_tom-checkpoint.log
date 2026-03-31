@@ -1,0 +1,78 @@
+Loading ToM eval data...
+  500 ExploreToM items
+
+Loading model...
+Loading model: meta-llama/Llama-3.1-8B
+  dtype: float16, device: auto, random_init: False
+`torch_dtype` is deprecated! Use `dtype` instead!
+The following generation flags are not valid and may be ignored: ['output_hidden_states']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   0%|          | 1/291 [00:00<01:22,  3.50it/s]Loading weights:   1%|          | 2/291 [00:00<00:53,  5.40it/s]Loading weights:   4%|▍         | 13/291 [00:00<00:07, 36.83it/s]Loading weights:   8%|▊         | 22/291 [00:00<00:05, 50.44it/s]Loading weights:  11%|█         | 32/291 [00:00<00:04, 62.80it/s]Loading weights:  14%|█▍        | 41/291 [00:00<00:03, 67.02it/s]Loading weights:  19%|█▉        | 55/291 [00:01<00:03, 78.05it/s]Loading weights:  22%|██▏       | 64/291 [00:01<00:02, 81.02it/s]Loading weights:  25%|██▌       | 73/291 [00:01<00:02, 79.87it/s]Loading weights:  28%|██▊       | 82/291 [00:01<00:03, 67.69it/s]Loading weights:  31%|███▏      | 91/291 [00:01<00:02, 72.63it/s]Loading weights:  34%|███▍      | 99/291 [00:01<00:02, 69.17it/s]Loading weights:  37%|███▋      | 107/291 [00:01<00:02, 63.14it/s]Loading weights:  40%|████      | 117/291 [00:01<00:02, 71.07it/s]Loading weights:  43%|████▎     | 126/291 [00:01<00:02, 75.33it/s]Loading weights:  46%|████▋     | 135/291 [00:02<00:02, 77.70it/s]Loading weights:  49%|████▉     | 144/291 [00:02<00:01, 80.95it/s]Loading weights:  53%|█████▎    | 153/291 [00:02<00:01, 81.75it/s]Loading weights:  56%|█████▌    | 162/291 [00:02<00:01, 77.32it/s]Loading weights:  58%|█████▊    | 170/291 [00:02<00:02, 60.48it/s]Loading weights:  61%|██████    | 178/291 [00:02<00:01, 64.95it/s]Loading weights:  64%|██████▍   | 186/291 [00:02<00:01, 67.57it/s]Loading weights:  68%|██████▊   | 197/291 [00:02<00:01, 76.74it/s]Loading weights:  71%|███████   | 206/291 [00:03<00:01, 63.17it/s]Loading weights:  74%|███████▍  | 216/291 [00:03<00:01, 66.24it/s]Loading weights:  77%|███████▋  | 224/291 [00:03<00:01, 66.70it/s]Loading weights:  80%|███████▉  | 232/291 [00:03<00:00, 65.44it/s]Loading weights:  84%|████████▎ | 243/291 [00:03<00:00, 67.54it/s]Loading weights:  87%|████████▋ | 252/291 [00:03<00:00, 72.27it/s]Loading weights:  91%|█████████ | 265/291 [00:03<00:00, 81.83it/s]Loading weights:  94%|█████████▍| 274/291 [00:04<00:00, 69.36it/s]Loading weights:  97%|█████████▋| 283/291 [00:04<00:00, 73.81it/s]Loading weights: 100%|██████████| 291/291 [00:04<00:00, 68.21it/s]
+  Loaded: 32 layers, hidden_size=4096
+  Parameters: 8030.3M
+
+============================================================
+CHECK 1: Answer Token Distribution
+============================================================
+
+  Total items: 500
+  Unique first tokens: 49
+
+  Top 20 most common first tokens:
+    ' yes' (id=[10035]): 118 (23.6%)
+    ' does' (id=[1587]): 107 (21.4%)
+    ' knows' (id=[8964]): 74 (14.8%)
+    ' no' (id=[912]): 18 (3.6%)
+    ' cardboard' (id=[55043]): 17 (3.4%)
+    ' metal' (id=[9501]): 14 (2.8%)
+    ' operations' (id=[7677]): 14 (2.8%)
+    ' leather' (id=[18012]): 10 (2.0%)
+    ' main' (id=[1925]): 9 (1.8%)
+    ' back' (id=[1203]): 9 (1.8%)
+    ' wooden' (id=[23162]): 9 (1.8%)
+    ' hospital' (id=[8952]): 8 (1.6%)
+    ' plastic' (id=[12466]): 8 (1.6%)
+    ' conservation' (id=[29711]): 6 (1.2%)
+    ' planning' (id=[9293]): 6 (1.2%)
+    ' canvas' (id=[10247]): 5 (1.0%)
+    ' consulate' (id=[99517]): 5 (1.0%)
+    ' visitor' (id=[20792]): 5 (1.0%)
+    ' crew' (id=[13941]): 5 (1.0%)
+    ' arrangement' (id=[27204]): 3 (0.6%)
+
+  25% of answers covered by top 2 tokens
+
+  50% of answers covered by top 3 tokens
+
+  75% of answers covered by top 9 tokens
+
+  90% of answers covered by top 20 tokens
+
+  Unique full answers: 69
+  Top 10 most common full answers:
+    'yes': 118 (23.6%)
+    'does not know about it': 107 (21.4%)
+    'knows about it': 74 (14.8%)
+    'no': 18 (3.6%)
+    'cardboard box': 13 (2.6%)
+    'metal toolbox': 10 (2.0%)
+    'plastic storage bin': 8 (1.6%)
+    'hospital staff lounge': 7 (1.4%)
+    'operations center': 7 (1.4%)
+    'operations room': 7 (1.4%)
+
+  Getting baseline predictions...
+    100/500
+    200/500
+    300/500
+    400/500
+    500/500
+
+  Loading localization from outputs/results/Llama-3.1-8B_n500/causal_v4/localization.json...
+  Ablation: reasoning/mlp_intermediate k=1.0%
+  4587 units across 32 layers
+Traceback (most recent call last):
+  File "/root/brain-like-eval/scripts/sanity_check_tom.py", line 312, in <module>
+    main()
+  File "/root/brain-like-eval/scripts/sanity_check_tom.py", line 272, in main
+    from causal_v4 import ComponentAblationHook
+ModuleNotFoundError: No module named 'causal_v4'

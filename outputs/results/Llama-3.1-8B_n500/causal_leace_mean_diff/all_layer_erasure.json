@@ -1,0 +1,64 @@
+{
+  "baseline": {
+    "language": 0.802,
+    "reasoning": 0.628,
+    "emotion": 0.264,
+    "tom": 0.24
+  },
+  "language": {
+    "erased": {
+      "language": 0.796,
+      "reasoning": 0.622,
+      "emotion": 0.236,
+      "tom": 0.388
+    },
+    "drops": {
+      "language": -0.006000000000000005,
+      "reasoning": -0.006000000000000005,
+      "emotion": -0.028000000000000025,
+      "tom": 0.14800000000000002
+    }
+  },
+  "reasoning": {
+    "erased": {
+      "language": 0.808,
+      "reasoning": 0.634,
+      "emotion": 0.278,
+      "tom": 0.202
+    },
+    "drops": {
+      "language": 0.006000000000000005,
+      "reasoning": 0.006000000000000005,
+      "emotion": 0.014000000000000012,
+      "tom": -0.03799999999999998
+    }
+  },
+  "emotion": {
+    "erased": {
+      "language": 0.802,
+      "reasoning": 0.648,
+      "emotion": 0.332,
+      "tom": 0.48
+    },
+    "drops": {
+      "language": 0.0,
+      "reasoning": 0.020000000000000018,
+      "emotion": 0.068,
+      "tom": 0.24
+    }
+  },
+  "tom": {
+    "erased": {
+      "language": 0.802,
+      "reasoning": 0.576,
+      "emotion": 0.296,
+      "tom": 0.268
+    },
+    "drops": {
+      "language": 0.0,
+      "reasoning": -0.052000000000000046,
+      "emotion": 0.03199999999999997,
+      "tom": 0.028000000000000025
+    }
+  }
+}

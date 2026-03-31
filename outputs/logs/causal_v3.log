@@ -1,0 +1,685 @@
+======================================================================
+D3 CAUSAL VALIDATION v4
+  Multi-Component Mean-Control Ablation
+  Components: ['hidden_state', 'attn_head', 'gate', 'mlp_intermediate']
+  k%%: [1.0, 5.0, 10.0]
+======================================================================
+
+  Loading model...
+Loading model: meta-llama/Llama-3.1-8B
+  dtype: float16, device: auto, random_init: False
+`torch_dtype` is deprecated! Use `dtype` instead!
+The following generation flags are not valid and may be ignored: ['output_hidden_states']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   0%|          | 1/291 [00:00<01:30,  3.22it/s]Loading weights:   1%|▏         | 4/291 [00:00<00:24, 11.55it/s]Loading weights:   4%|▍         | 13/291 [00:00<00:08, 33.84it/s]Loading weights:   8%|▊         | 22/291 [00:00<00:05, 49.16it/s]Loading weights:  10%|▉         | 28/291 [00:00<00:05, 44.18it/s]Loading weights:  13%|█▎        | 37/291 [00:00<00:04, 55.35it/s]Loading weights:  15%|█▌        | 45/291 [00:01<00:04, 49.34it/s]Loading weights:  19%|█▊        | 54/291 [00:01<00:04, 57.32it/s]Loading weights:  22%|██▏       | 63/291 [00:01<00:03, 65.12it/s]Loading weights:  24%|██▍       | 71/291 [00:01<00:04, 51.08it/s]Loading weights:  27%|██▋       | 78/291 [00:01<00:03, 53.79it/s]Loading weights:  29%|██▉       | 85/291 [00:01<00:03, 51.88it/s]Loading weights:  32%|███▏      | 94/291 [00:01<00:03, 58.19it/s]Loading weights:  35%|███▌      | 103/291 [00:02<00:02, 64.57it/s]Loading weights:  38%|███▊      | 110/291 [00:02<00:03, 55.52it/s]Loading weights:  41%|████      | 118/291 [00:02<00:02, 60.74it/s]Loading weights:  43%|████▎     | 125/291 [00:02<00:02, 60.44it/s]Loading weights:  45%|████▌     | 132/291 [00:02<00:02, 58.68it/s]Loading weights:  48%|████▊     | 139/291 [00:02<00:02, 52.12it/s]Loading weights:  50%|████▉     | 145/291 [00:02<00:03, 45.63it/s]Loading weights:  53%|█████▎    | 153/291 [00:03<00:03, 44.36it/s]Loading weights:  56%|█████▌    | 162/291 [00:03<00:02, 52.78it/s]Loading weights:  59%|█████▉    | 171/291 [00:03<00:02, 50.10it/s]Loading weights:  62%|██████▏   | 180/291 [00:03<00:02, 48.55it/s]Loading weights:  65%|██████▍   | 189/291 [00:03<00:01, 55.82it/s]Loading weights:  67%|██████▋   | 196/291 [00:03<00:01, 52.99it/s]Loading weights:  69%|██████▉   | 202/291 [00:04<00:01, 49.36it/s]Loading weights:  71%|███████▏  | 208/291 [00:04<00:01, 51.46it/s]Loading weights:  74%|███████▎  | 214/291 [00:04<00:01, 49.77it/s]Loading weights:  76%|███████▌  | 220/291 [00:04<00:01, 43.56it/s]Loading weights:  79%|███████▊  | 229/291 [00:04<00:01, 53.59it/s]Loading weights:  82%|████████▏ | 238/291 [00:04<00:01, 51.56it/s]Loading weights:  85%|████████▍ | 247/291 [00:04<00:00, 58.05it/s]Loading weights:  87%|████████▋ | 254/291 [00:05<00:00, 51.61it/s]Loading weights:  91%|█████████ | 265/291 [00:05<00:00, 59.95it/s]Loading weights:  93%|█████████▎| 272/291 [00:05<00:00, 46.10it/s]Loading weights:  96%|█████████▌| 279/291 [00:05<00:00, 49.45it/s]Loading weights:  98%|█████████▊| 285/291 [00:05<00:00, 51.37it/s]Loading weights: 100%|██████████| 291/291 [00:05<00:00, 51.71it/s]
+  Loaded: 32 layers, hidden_size=4096
+  Parameters: 8030.3M
+
+  Loading evaluation data...
+  Loading Language eval (BLiMP)...
+    500 BLiMP pairs
+  Loading Reasoning eval (ARC-Challenge)...
+    500 ARC items
+  Loading Emotion eval (GoEmotions)...
+    500 GoEmotions items
+  Loading ToM eval (ExploreToM)...
+    500 ExploreToM items
+
+  Loading localizer data...
+============================================================
+Loading LOCALIZER data (FULL mode)
+============================================================
+
+[1/4] Language localizer (sentences vs nonwords)...
+  -> 240 target, 240 control
+
+[2/4] Reasoning localizer (hard vs easy arithmetic)...
+  -> 100 target, 100 control
+
+[3/4] Emotion localizer (emotional vs neutral)...
+  -> 500 target, 500 control
+
+[4/4] ToM localizer (false-belief vs true-belief)...
+  -> 200 target, 200 control
+    language: 240 target, 240 control
+    reasoning: 100 target, 100 control
+    emotion: 500 target, 500 control
+    tom: 200 target, 200 control
+
+======================================================================
+MULTI-COMPONENT GLOBAL LOCALIZATION
+======================================================================
+
+  [LANGUAGE] Extracting all components...
+    target: 240, control: 240
+    Batch 20/30
+    Batch 20/30
+
+    Localizing hidden_state...
+/usr/local/lib/python3.12/dist-packages/scipy/stats/_stats_py.py:1171: RuntimeWarning: overflow encountered in divide
+  rel_diff = xp.max(xp.abs(a_zero_mean), axis=axis,
+      k=1.0%: 1310 units across 32 layers, min_t=51.84
+      k=5.0%: 6553 units across 32 layers, min_t=36.75
+      k=10.0%: 13107 units across 32 layers, min_t=28.56
+
+    Localizing attn_head...
+/usr/local/lib/python3.12/dist-packages/scipy/stats/_axis_nan_policy.py:592: RuntimeWarning: Precision loss occurred in moment calculation due to catastrophic cancellation. This occurs when the data are nearly identical. Results may be unreliable.
+  res = hypotest_fun_out(*samples, **kwds)
+      k=1.0%: 10 units across 7 layers, min_t=323.17
+      k=5.0%: 51 units across 21 layers, min_t=280.04
+      k=10.0%: 102 units across 25 layers, min_t=258.76
+
+    Localizing gate...
+      k=1.0%: 4587 units across 32 layers, min_t=50.38
+      k=5.0%: 22937 units across 32 layers, min_t=35.22
+      k=10.0%: 45875 units across 32 layers, min_t=27.20
+
+    Localizing mlp_intermediate...
+      k=1.0%: 4587 units across 32 layers, min_t=47.22
+      k=5.0%: 22937 units across 32 layers, min_t=32.06
+      k=10.0%: 45875 units across 32 layers, min_t=24.34
+
+  [REASONING] Extracting all components...
+    target: 100, control: 100
+
+    Localizing hidden_state...
+      k=1.0%: 1310 units across 32 layers, min_t=11.29
+      k=5.0%: 6553 units across 32 layers, min_t=7.96
+      k=10.0%: 13107 units across 32 layers, min_t=6.18
+
+    Localizing attn_head...
+      k=1.0%: 10 units across 6 layers, min_t=136.34
+      k=5.0%: 51 units across 11 layers, min_t=105.55
+      k=10.0%: 102 units across 15 layers, min_t=93.40
+
+    Localizing gate...
+      k=1.0%: 4587 units across 32 layers, min_t=11.68
+      k=5.0%: 22937 units across 32 layers, min_t=8.02
+      k=10.0%: 45875 units across 32 layers, min_t=6.15
+
+    Localizing mlp_intermediate...
+      k=1.0%: 4587 units across 32 layers, min_t=10.73
+      k=5.0%: 22937 units across 32 layers, min_t=7.43
+      k=10.0%: 45875 units across 32 layers, min_t=5.74
+
+  [EMOTION] Extracting all components...
+    target: 500, control: 500
+    Batch 20/63
+    Batch 40/63
+    Batch 60/63
+    Batch 20/63
+    Batch 40/63
+    Batch 60/63
+
+    Localizing hidden_state...
+      k=1.0%: 1310 units across 31 layers, min_t=4.81
+      k=5.0%: 6553 units across 32 layers, min_t=3.38
+      k=10.0%: 13107 units across 32 layers, min_t=2.63
+
+    Localizing attn_head...
+      k=1.0%: 10 units across 8 layers, min_t=33.40
+      k=5.0%: 51 units across 18 layers, min_t=29.13
+      k=10.0%: 102 units across 23 layers, min_t=26.80
+
+    Localizing gate...
+      k=1.0%: 4587 units across 32 layers, min_t=4.89
+      k=5.0%: 22937 units across 32 layers, min_t=3.23
+      k=10.0%: 45875 units across 32 layers, min_t=2.40
+
+    Localizing mlp_intermediate...
+/usr/local/lib/python3.12/dist-packages/numpy/_core/_methods.py:208: RuntimeWarning: overflow encountered in reduce
+  ret = umr_sum(x, axis, dtype, out, keepdims=keepdims, where=where)
+      k=1.0%: 4587 units across 32 layers, min_t=4.49
+      k=5.0%: 22937 units across 32 layers, min_t=3.09
+      k=10.0%: 45875 units across 32 layers, min_t=2.37
+
+  [TOM] Extracting all components...
+    target: 200, control: 200
+    Batch 20/25
+    Batch 20/25
+
+    Localizing hidden_state...
+      k=1.0%: 1310 units across 21 layers, min_t=16.53
+      k=5.0%: 6553 units across 29 layers, min_t=10.64
+      k=10.0%: 13107 units across 31 layers, min_t=7.88
+
+    Localizing attn_head...
+      k=1.0%: 10 units across 5 layers, min_t=133.96
+      k=5.0%: 51 units across 13 layers, min_t=97.55
+      k=10.0%: 102 units across 20 layers, min_t=78.49
+
+    Localizing gate...
+      k=1.0%: 4587 units across 29 layers, min_t=15.88
+      k=5.0%: 22937 units across 31 layers, min_t=9.81
+      k=10.0%: 45875 units across 32 layers, min_t=7.28
+
+    Localizing mlp_intermediate...
+      k=1.0%: 4587 units across 29 layers, min_t=14.81
+      k=5.0%: 22937 units across 31 layers, min_t=9.38
+      k=10.0%: 45875 units across 31 layers, min_t=6.88
+  Saved: outputs/results/Llama-3.1-8B_n500/causal_v4/localization.json
+  Saved: outputs/results/Llama-3.1-8B_n500/causal_v4/control_means.json
+
+======================================================================
+MULTI-COMPONENT ABLATION SWEEP (mean-control)
+======================================================================
+
+  Computing baseline...
+  Baseline (52s):
+    language: 0.8020
+    reasoning: 0.6280
+    emotion: 0.2640
+    tom: 0.2400
+
+  Total evals: 288, est: ~4.2 hours
+
+======================================================================
+  COMPONENT: HIDDEN_STATE
+======================================================================
+
+  language/hidden_state k=1.0% (1310 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8120  0.8072 +0.0100 +0.0052    no <--
+     reasoning |  0.6280  0.5420  0.5420 -0.0860 -0.0860    no
+       emotion |  0.2640  0.2300  0.2180 -0.0340 -0.0460    no
+           tom |  0.2400  0.3440  0.2052 +0.1040 -0.0348    no
+
+  language/hidden_state k=5.0% (6553 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.7980  0.6164 -0.0040 -0.1856    no <--
+     reasoning |  0.6280  0.2320  0.2300 -0.3960 -0.3980    no
+       emotion |  0.2640  0.1020  0.0620 -0.1620 -0.2020    no
+           tom |  0.2400  0.0000  0.0000 -0.2400 -0.2400    no
+
+  language/hidden_state k=10.0% (13107 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.6200  0.4832 -0.1820 -0.3188    no <--
+     reasoning |  0.6280  0.2300  0.2300 -0.3980 -0.3980    no
+       emotion |  0.2640  0.0500  0.0760 -0.2140 -0.1880   YES
+           tom |  0.2400  0.0000  0.0000 -0.2400 -0.2400    no
+
+  reasoning/hidden_state k=1.0% (1310 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8340  0.8120 +0.0320 +0.0100    no
+     reasoning |  0.6280  0.5600  0.5924 -0.0680 -0.0356   YES <--
+       emotion |  0.2640  0.2260  0.2424 -0.0380 -0.0216   YES
+           tom |  0.2400  0.1960  0.2680 -0.0440 +0.0280   YES
+
+  reasoning/hidden_state k=5.0% (6553 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.7880  0.6204 -0.0140 -0.1816    no
+     reasoning |  0.6280  0.2500  0.2476 -0.3780 -0.3804    no <--
+       emotion |  0.2640  0.1680  0.0904 -0.0960 -0.1736    no
+           tom |  0.2400  0.1520  0.0036 -0.0880 -0.2364    no
+
+  reasoning/hidden_state k=10.0% (13107 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.5560  0.5224 -0.2460 -0.2796    no
+     reasoning |  0.6280  0.2300  0.2616 -0.3980 -0.3664   YES <--
+       emotion |  0.2640  0.0760  0.0444 -0.1880 -0.2196    no
+           tom |  0.2400  0.0000  0.0000 -0.2400 -0.2400    no
+
+  emotion/hidden_state k=1.0% (1310 units, 31 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8160  0.8224 +0.0140 +0.0204   YES
+     reasoning |  0.6280  0.6040  0.5876 -0.0240 -0.0404    no
+       emotion |  0.2640  0.2400  0.2384 -0.0240 -0.0256    no <--
+           tom |  0.2400  0.0800  0.1936 -0.1600 -0.0464   YES
+
+  emotion/hidden_state k=5.0% (6553 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.7820  0.6004 -0.0200 -0.2016    no
+     reasoning |  0.6280  0.2340  0.2300 -0.3940 -0.3980    no
+       emotion |  0.2640  0.1620  0.0796 -0.1020 -0.1844    no <--
+           tom |  0.2400  0.0000  0.0000 -0.2400 -0.2400    no
+
+  emotion/hidden_state k=10.0% (13107 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.7420  0.4204 -0.0600 -0.3816    no
+     reasoning |  0.6280  0.2300  0.2300 -0.3980 -0.3980    no
+       emotion |  0.2640  0.1240  0.0748 -0.1400 -0.1892    no <--
+           tom |  0.2400  0.0000  0.0000 -0.2400 -0.2400    no
+
+  tom/hidden_state k=1.0% (1310 units, 21 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8320  0.8100 +0.0300 +0.0080    no
+     reasoning |  0.6280  0.5580  0.5692 -0.0700 -0.0588   YES
+       emotion |  0.2640  0.2780  0.2292 +0.0140 -0.0348    no
+           tom |  0.2400  0.0360  0.0724 -0.2040 -0.1676   YES <--
+
+  tom/hidden_state k=5.0% (6553 units, 29 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8060  0.5888 +0.0040 -0.2132    no
+     reasoning |  0.6280  0.3520  0.2300 -0.2760 -0.3980    no
+       emotion |  0.2640  0.1600  0.0720 -0.1040 -0.1920    no
+           tom |  0.2400  0.0000  0.0000 -0.2400 -0.2400    no <--
+
+  tom/hidden_state k=10.0% (13107 units, 31 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.6780  0.4928 -0.1240 -0.3092    no
+     reasoning |  0.6280  0.2320  0.2300 -0.3960 -0.3980    no
+       emotion |  0.2640  0.0740  0.0440 -0.1900 -0.2200    no
+           tom |  0.2400  0.0000  0.0000 -0.2400 -0.2400    no <--
+
+======================================================================
+  COMPONENT: ATTN_HEAD
+======================================================================
+
+  language/attn_head k=1.0% (10 units, 7 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.7960  0.8004 -0.0060 -0.0016    no <--
+     reasoning |  0.6280  0.6020  0.6256 -0.0260 -0.0024   YES
+       emotion |  0.2640  0.2880  0.2568 +0.0240 -0.0072    no
+           tom |  0.2400  0.0140  0.2012 -0.2260 -0.0388   YES
+
+  language/attn_head k=5.0% (51 units, 21 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8020  0.7960 +0.0000 -0.0060    no <--
+     reasoning |  0.6280  0.5600  0.4904 -0.0680 -0.1376    no
+       emotion |  0.2640  0.2660  0.2284 +0.0020 -0.0356    no
+           tom |  0.2400  0.0020  0.3264 -0.2380 +0.0864   YES
+
+  language/attn_head k=10.0% (102 units, 25 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.7980  0.7908 -0.0040 -0.0112    no <--
+     reasoning |  0.6280  0.4060  0.3872 -0.2220 -0.2408    no
+       emotion |  0.2640  0.1500  0.1644 -0.1140 -0.0996   YES
+           tom |  0.2400  0.0000  0.2172 -0.2400 -0.0228   YES
+
+  reasoning/attn_head k=1.0% (10 units, 6 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8020  0.8044 +0.0000 +0.0024    no
+     reasoning |  0.6280  0.6380  0.6036 +0.0100 -0.0244    no <--
+       emotion |  0.2640  0.2560  0.2640 -0.0080 +0.0000   YES
+           tom |  0.2400  0.2760  0.1964 +0.0360 -0.0436    no
+
+  reasoning/attn_head k=5.0% (51 units, 11 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8000  0.8068 -0.0020 +0.0048   YES
+     reasoning |  0.6280  0.4300  0.5968 -0.1980 -0.0312   YES <--
+       emotion |  0.2640  0.2440  0.2640 -0.0200 +0.0000   YES
+           tom |  0.2400  0.4160  0.3892 +0.1760 +0.1492    no
+
+  reasoning/attn_head k=10.0% (102 units, 15 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.7880  0.7968 -0.0140 -0.0052   YES
+     reasoning |  0.6280  0.2380  0.3688 -0.3900 -0.2592   YES <--
+       emotion |  0.2640  0.1600  0.2228 -0.1040 -0.0412   YES
+           tom |  0.2400  0.0080  0.1752 -0.2320 -0.0648   YES
+
+  emotion/attn_head k=1.0% (10 units, 8 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8120  0.7992 +0.0100 -0.0028    no
+     reasoning |  0.6280  0.5680  0.6184 -0.0600 -0.0096   YES
+       emotion |  0.2640  0.2760  0.2572 +0.0120 -0.0068    no <--
+           tom |  0.2400  0.1460  0.2816 -0.0940 +0.0416   YES
+
+  emotion/attn_head k=5.0% (51 units, 18 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8100  0.8048 +0.0080 +0.0028    no
+     reasoning |  0.6280  0.3360  0.5588 -0.2920 -0.0692   YES
+       emotion |  0.2640  0.2560  0.2396 -0.0080 -0.0244    no <--
+           tom |  0.2400  0.0040  0.2716 -0.2360 +0.0316   YES
+
+  emotion/attn_head k=10.0% (102 units, 23 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.7780  0.7940 -0.0240 -0.0080   YES
+     reasoning |  0.6280  0.2380  0.3416 -0.3900 -0.2864   YES
+       emotion |  0.2640  0.1460  0.1884 -0.1180 -0.0756   YES <--
+           tom |  0.2400  0.0140  0.1856 -0.2260 -0.0544   YES
+
+  tom/attn_head k=1.0% (10 units, 5 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8000  0.8076 -0.0020 +0.0056   YES
+     reasoning |  0.6280  0.6140  0.5848 -0.0140 -0.0432    no
+       emotion |  0.2640  0.2360  0.2592 -0.0280 -0.0048   YES
+           tom |  0.2400  0.2100  0.1652 -0.0300 -0.0748    no <--
+
+  tom/attn_head k=5.0% (51 units, 13 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8100  0.8056 +0.0080 +0.0036    no
+     reasoning |  0.6280  0.2920  0.4908 -0.3360 -0.1372   YES
+       emotion |  0.2640  0.1500  0.2212 -0.1140 -0.0428   YES
+           tom |  0.2400  0.0400  0.2380 -0.2000 -0.0020   YES <--
+
+  tom/attn_head k=10.0% (102 units, 20 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8000  0.8056 -0.0020 +0.0036   YES
+     reasoning |  0.6280  0.2320  0.2996 -0.3960 -0.3284   YES
+       emotion |  0.2640  0.1040  0.2152 -0.1600 -0.0488   YES
+           tom |  0.2400  0.0300  0.1408 -0.2100 -0.0992   YES <--
+
+======================================================================
+  COMPONENT: GATE
+======================================================================
+
+  language/gate k=1.0% (4587 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8000  0.8064 -0.0020 +0.0044   YES <--
+     reasoning |  0.6280  0.5900  0.6148 -0.0380 -0.0132   YES
+       emotion |  0.2640  0.2240  0.2580 -0.0400 -0.0060   YES
+           tom |  0.2400  0.1660  0.2592 -0.0740 +0.0192   YES
+
+  language/gate k=5.0% (22937 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8340  0.8028 +0.0320 +0.0008    no <--
+     reasoning |  0.6280  0.5800  0.5280 -0.0480 -0.1000    no
+       emotion |  0.2640  0.1860  0.2504 -0.0780 -0.0136   YES
+           tom |  0.2400  0.1400  0.2852 -0.1000 +0.0452   YES
+
+  language/gate k=10.0% (45875 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8280  0.7944 +0.0260 -0.0076    no <--
+     reasoning |  0.6280  0.5560  0.4628 -0.0720 -0.1652    no
+       emotion |  0.2640  0.1540  0.1652 -0.1100 -0.0988   YES
+           tom |  0.2400  0.2880  0.2496 +0.0480 +0.0096    no
+
+  reasoning/gate k=1.0% (4587 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8220  0.8060 +0.0200 +0.0040    no
+     reasoning |  0.6280  0.6400  0.6200 +0.0120 -0.0080    no <--
+       emotion |  0.2640  0.2640  0.2656 +0.0000 +0.0016    no
+           tom |  0.2400  0.2520  0.2648 +0.0120 +0.0248   YES
+
+  reasoning/gate k=5.0% (22937 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8360  0.8004 +0.0340 -0.0016    no
+     reasoning |  0.6280  0.5580  0.5924 -0.0700 -0.0356   YES <--
+       emotion |  0.2640  0.2360  0.2488 -0.0280 -0.0152   YES
+           tom |  0.2400  0.0340  0.4780 -0.2060 +0.2380   YES
+
+  reasoning/gate k=10.0% (45875 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8280  0.8024 +0.0260 +0.0004    no
+     reasoning |  0.6280  0.5080  0.4652 -0.1200 -0.1628    no <--
+       emotion |  0.2640  0.2400  0.2164 -0.0240 -0.0476    no
+           tom |  0.2400  0.2600  0.4676 +0.0200 +0.2276   YES
+
+  emotion/gate k=1.0% (4587 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8080  0.8028 +0.0060 +0.0008    no
+     reasoning |  0.6280  0.6460  0.6248 +0.0180 -0.0032    no
+       emotion |  0.2640  0.3020  0.2540 +0.0380 -0.0100    no <--
+           tom |  0.2400  0.3200  0.2384 +0.0800 -0.0016    no
+
+  emotion/gate k=5.0% (22937 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8040  0.8020 +0.0020 -0.0000    no
+     reasoning |  0.6280  0.5520  0.5580 -0.0760 -0.0700   YES
+       emotion |  0.2640  0.2940  0.2564 +0.0300 -0.0076    no <--
+           tom |  0.2400  0.2940  0.2280 +0.0540 -0.0120    no
+
+  emotion/gate k=10.0% (45875 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.7900  0.8148 -0.0120 +0.0128   YES
+     reasoning |  0.6280  0.4840  0.4888 -0.1440 -0.1392    no
+       emotion |  0.2640  0.2280  0.2380 -0.0360 -0.0260   YES <--
+           tom |  0.2400  0.0240  0.2564 -0.2160 +0.0164   YES
+
+  tom/gate k=1.0% (4587 units, 29 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8040  0.8000 +0.0020 -0.0020    no
+     reasoning |  0.6280  0.5840  0.6124 -0.0440 -0.0156   YES
+       emotion |  0.2640  0.2620  0.2632 -0.0020 -0.0008    no
+           tom |  0.2400  0.1540  0.2140 -0.0860 -0.0260   YES <--
+
+  tom/gate k=5.0% (22937 units, 31 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8100  0.8068 +0.0080 +0.0048    no
+     reasoning |  0.6280  0.5800  0.5308 -0.0480 -0.0972    no
+       emotion |  0.2640  0.2660  0.2532 +0.0020 -0.0108    no
+           tom |  0.2400  0.1220  0.1760 -0.1180 -0.0640   YES <--
+
+  tom/gate k=10.0% (45875 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.7780  0.7812 -0.0240 -0.0208    no
+     reasoning |  0.6280  0.5260  0.5220 -0.1020 -0.1060    no
+       emotion |  0.2640  0.2240  0.2108 -0.0400 -0.0532    no
+           tom |  0.2400  0.1660  0.0972 -0.0740 -0.1428    no <--
+
+======================================================================
+  COMPONENT: MLP_INTERMEDIATE
+======================================================================
+
+  language/mlp_intermediate k=1.0% (4587 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8040  0.8016 +0.0020 -0.0004    no <--
+     reasoning |  0.6280  0.4020  0.6164 -0.2260 -0.0116   YES
+       emotion |  0.2640  0.2180  0.2696 -0.0460 +0.0056   YES
+           tom |  0.2400  0.0000  0.2144 -0.2400 -0.0256   YES
+
+  language/mlp_intermediate k=5.0% (22937 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.7960  0.8040 -0.0060 +0.0020   YES <--
+     reasoning |  0.6280  0.3420  0.4728 -0.2860 -0.1552   YES
+       emotion |  0.2640  0.2200  0.2156 -0.0440 -0.0484    no
+           tom |  0.2400  0.0060  0.1500 -0.2340 -0.0900   YES
+
+  language/mlp_intermediate k=10.0% (45875 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8040  0.7556 +0.0020 -0.0464    no <--
+     reasoning |  0.6280  0.2300  0.3276 -0.3980 -0.3004   YES
+       emotion |  0.2640  0.1140  0.1784 -0.1500 -0.0856   YES
+           tom |  0.2400  0.0000  0.0188 -0.2400 -0.2212   YES
+
+  reasoning/mlp_intermediate k=1.0% (4587 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8360  0.8048 +0.0340 +0.0028    no
+     reasoning |  0.6280  0.5900  0.6184 -0.0380 -0.0096   YES <--
+       emotion |  0.2640  0.2680  0.2592 +0.0040 -0.0048    no
+           tom |  0.2400  0.6140  0.2396 +0.3740 -0.0004    no
+
+  reasoning/mlp_intermediate k=5.0% (22937 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8140  0.8064 +0.0120 +0.0044    no
+     reasoning |  0.6280  0.5560  0.5588 -0.0720 -0.0692    no <--
+       emotion |  0.2640  0.2340  0.2160 -0.0300 -0.0480    no
+           tom |  0.2400  0.6460  0.3308 +0.4060 +0.0908    no
+
+  reasoning/mlp_intermediate k=10.0% (45875 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8240  0.8148 +0.0220 +0.0128    no
+     reasoning |  0.6280  0.2920  0.4732 -0.3360 -0.1548   YES <--
+       emotion |  0.2640  0.1780  0.1984 -0.0860 -0.0656   YES
+           tom |  0.2400  0.3540  0.2676 +0.1140 +0.0276    no
+
+  emotion/mlp_intermediate k=1.0% (4587 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8160  0.8044 +0.0140 +0.0024    no
+     reasoning |  0.6280  0.6340  0.5840 +0.0060 -0.0440    no
+       emotion |  0.2640  0.2440  0.2584 -0.0200 -0.0056   YES <--
+           tom |  0.2400  0.2520  0.2400 +0.0120 +0.0000    no
+
+  emotion/mlp_intermediate k=5.0% (22937 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8120  0.7924 +0.0100 -0.0096    no
+     reasoning |  0.6280  0.5820  0.5540 -0.0460 -0.0740    no
+       emotion |  0.2640  0.2920  0.2144 +0.0280 -0.0496    no <--
+           tom |  0.2400  0.1040  0.1472 -0.1360 -0.0928   YES
+
+  emotion/mlp_intermediate k=10.0% (45875 units, 32 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8260  0.8052 +0.0240 +0.0032    no
+     reasoning |  0.6280  0.4800  0.4364 -0.1480 -0.1916    no
+       emotion |  0.2640  0.2560  0.2240 -0.0080 -0.0400    no <--
+           tom |  0.2400  0.2460  0.0472 +0.0060 -0.1928    no
+
+  tom/mlp_intermediate k=1.0% (4587 units, 29 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.8100  0.8008 +0.0080 -0.0012    no
+     reasoning |  0.6280  0.5980  0.6116 -0.0300 -0.0164   YES
+       emotion |  0.2640  0.2760  0.2628 +0.0120 -0.0012    no
+           tom |  0.2400  0.2080  0.1684 -0.0320 -0.0716    no <--
+
+  tom/mlp_intermediate k=5.0% (22937 units, 31 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.7880  0.8052 -0.0140 +0.0032   YES
+     reasoning |  0.6280  0.5480  0.5264 -0.0800 -0.1016    no
+       emotion |  0.2640  0.2500  0.2336 -0.0140 -0.0304    no
+           tom |  0.2400  0.0540  0.1016 -0.1860 -0.1384   YES <--
+
+  tom/mlp_intermediate k=10.0% (45875 units, 31 layers)
+               |    base    spec    rand   Δspec   Δrand  sel?
+  -------------+-------------------------------------------------
+      language |  0.8020  0.7940  0.7980 -0.0080 -0.0040    no
+     reasoning |  0.6280  0.4020  0.3828 -0.2260 -0.2452    no
+       emotion |  0.2640  0.2460  0.2228 -0.0180 -0.0412    no
+           tom |  0.2400  0.0000  0.0420 -0.2400 -0.1980   YES <--
+
+======================================================================
+CROSS-COMPONENT SUMMARY
+======================================================================
+
+  === k=1.0% ===
+
+  hidden_state — Selectivity (Δ_specific - Δ_random on diagonal):
+       ablate↓ | language reasonin  emotion      tom | sel_ratio
+  -------------+------------------------------------------+-----------
+      language |  +0.0100  -0.0860  -0.0340  +0.1040 |     1.92x
+     reasoning |  +0.0320  -0.0680  -0.0380  -0.0440 |     1.91x
+       emotion |  +0.0140  -0.0240  -0.0240  -0.1600 |     0.94x
+           tom |  +0.0300  -0.0700  +0.0140  -0.2040 |     1.22x
+
+  attn_head — Selectivity (Δ_specific - Δ_random on diagonal):
+       ablate↓ | language reasonin  emotion      tom | sel_ratio
+  -------------+------------------------------------------+-----------
+      language |  -0.0060  -0.0260  +0.0240  -0.2260 |     3.75x
+     reasoning |  +0.0000  +0.0100  -0.0080  +0.0360 |    -0.41x
+       emotion |  +0.0100  -0.0600  +0.0120  -0.0940 |    -1.76x
+           tom |  -0.0020  -0.0140  -0.0280  -0.0300 |     0.40x
+
+  gate — Selectivity (Δ_specific - Δ_random on diagonal):
+       ablate↓ | language reasonin  emotion      tom | sel_ratio
+  -------------+------------------------------------------+-----------
+      language |  -0.0020  -0.0380  -0.0400  -0.0740 |    -0.45x
+     reasoning |  +0.0200  +0.0120  +0.0000  +0.0120 |    -1.50x
+       emotion |  +0.0060  +0.0180  +0.0380  +0.0800 |    -3.80x
+           tom |  +0.0020  -0.0440  -0.0020  -0.0860 |     3.31x
+
+  mlp_intermediate — Selectivity (Δ_specific - Δ_random on diagonal):
+       ablate↓ | language reasonin  emotion      tom | sel_ratio
+  -------------+------------------------------------------+-----------
+      language |  +0.0020  -0.2260  -0.0460  -0.2400 |      infx
+     reasoning |  +0.0340  -0.0380  +0.0040  +0.3740 |     3.96x
+       emotion |  +0.0140  +0.0060  -0.0200  +0.0120 |     3.57x
+           tom |  +0.0080  -0.0300  +0.0120  -0.0320 |     0.45x
+
+  === k=5.0% ===
+
+  hidden_state — Selectivity (Δ_specific - Δ_random on diagonal):
+       ablate↓ | language reasonin  emotion      tom | sel_ratio
+  -------------+------------------------------------------+-----------
+      language |  -0.0040  -0.3960  -0.1620  -0.2400 |     0.02x
+     reasoning |  -0.0140  -0.3780  -0.0960  -0.0880 |     0.99x
+       emotion |  -0.0200  -0.3940  -0.1020  -0.2400 |     0.55x
+           tom |  +0.0040  -0.2760  -0.1040  -0.2400 |     1.00x
+
+  attn_head — Selectivity (Δ_specific - Δ_random on diagonal):
+       ablate↓ | language reasonin  emotion      tom | sel_ratio
+  -------------+------------------------------------------+-----------
+      language |  +0.0000  -0.0680  +0.0020  -0.2380 |    -0.00x
+     reasoning |  -0.0020  -0.1980  -0.0200  +0.1760 |     6.35x
+       emotion |  +0.0080  -0.2920  -0.0080  -0.2360 |     0.33x
+           tom |  +0.0080  -0.3360  -0.1140  -0.2000 |   100.00x
+
+  gate — Selectivity (Δ_specific - Δ_random on diagonal):
+       ablate↓ | language reasonin  emotion      tom | sel_ratio
+  -------------+------------------------------------------+-----------
+      language |  +0.0320  -0.0480  -0.0780  -0.1000 |      infx
+     reasoning |  +0.0340  -0.0700  -0.0280  -0.2060 |     1.97x
+       emotion |  +0.0020  -0.0760  +0.0300  +0.0540 |    -3.95x
+           tom |  +0.0080  -0.0480  +0.0020  -0.1180 |     1.84x
+
+  mlp_intermediate — Selectivity (Δ_specific - Δ_random on diagonal):
+       ablate↓ | language reasonin  emotion      tom | sel_ratio
+  -------------+------------------------------------------+-----------
+      language |  -0.0060  -0.2860  -0.0440  -0.2340 |    -3.00x
+     reasoning |  +0.0120  -0.0720  -0.0300  +0.4060 |     1.04x
+       emotion |  +0.0100  -0.0460  +0.0280  -0.1360 |    -0.56x
+           tom |  -0.0140  -0.0800  -0.0140  -0.1860 |     1.34x
+
+  === k=10.0% ===
+
+  hidden_state — Selectivity (Δ_specific - Δ_random on diagonal):
+       ablate↓ | language reasonin  emotion      tom | sel_ratio
+  -------------+------------------------------------------+-----------
+      language |  -0.1820  -0.3980  -0.2140  -0.2400 |     0.57x
+     reasoning |  -0.2460  -0.3980  -0.1880  -0.2400 |     1.09x
+       emotion |  -0.0600  -0.3980  -0.1400  -0.2400 |     0.74x
+           tom |  -0.1240  -0.3960  -0.1900  -0.2400 |     1.00x
+
+  attn_head — Selectivity (Δ_specific - Δ_random on diagonal):
+       ablate↓ | language reasonin  emotion      tom | sel_ratio
+  -------------+------------------------------------------+-----------
+      language |  -0.0040  -0.2220  -0.1140  -0.2400 |     0.36x
+     reasoning |  -0.0140  -0.3900  -0.1040  -0.2320 |     1.50x
+       emotion |  -0.0240  -0.3900  -0.1180  -0.2260 |     1.56x
+           tom |  -0.0020  -0.3960  -0.1600  -0.2100 |     2.12x
+
+  gate — Selectivity (Δ_specific - Δ_random on diagonal):
+       ablate↓ | language reasonin  emotion      tom | sel_ratio
+  -------------+------------------------------------------+-----------
+      language |  +0.0260  -0.0720  -0.1100  +0.0480 |    -3.42x
+     reasoning |  +0.0260  -0.1200  -0.0240  +0.0200 |     0.74x
+       emotion |  -0.0120  -0.1440  -0.0360  -0.2160 |     1.38x
+           tom |  -0.0240  -0.1020  -0.0400  -0.0740 |     0.52x
+
+  mlp_intermediate — Selectivity (Δ_specific - Δ_random on diagonal):
+       ablate↓ | language reasonin  emotion      tom | sel_ratio
+  -------------+------------------------------------------+-----------
+      language |  +0.0020  -0.3980  -0.1500  -0.2400 |    -0.04x
+     reasoning |  +0.0220  -0.3360  -0.0860  +0.1140 |     2.17x
+       emotion |  +0.0240  -0.1480  -0.0080  +0.0060 |     0.20x
+           tom |  -0.0080  -0.2260  -0.0180  -0.2400 |     1.21x
+  Saved: outputs/results/Llama-3.1-8B_n500/causal_v4/ablation_sweep.json
+
+======================================================================
+CAUSAL VALIDATION v4 COMPLETE
+  Results: outputs/results/Llama-3.1-8B_n500/causal_v4
+======================================================================
