@@ -1,0 +1,355 @@
+======================================================================
+D3 Causal Validation
+======================================================================
+  Model: meta-llama/Llama-3.1-8B
+  Hidden states: outputs/hidden_states/Llama-3.1-8B_n500
+  Results: outputs/results/Llama-3.1-8B_n500/causal_validation
+  Experiments: [1, 2, 3, 5, 6]
+  Max eval samples: 100
+  Loaded language_target: (240, 32, 4096)
+  Loaded language_control: (240, 32, 4096)
+  Loaded language: (240, 32, 4096)
+  Loaded reasoning_target: (100, 32, 4096)
+  Loaded reasoning_control: (100, 32, 4096)
+  Loaded reasoning: (1100, 32, 4096)
+  Loaded emotion_target: (500, 32, 4096)
+  Loaded emotion_control: (500, 32, 4096)
+  Loaded emotion: (500, 32, 4096)
+  Loaded tom_target: (200, 32, 4096)
+  Loaded tom_control: (200, 32, 4096)
+  Loaded tom: (500, 32, 4096)
+  Loaded neuron sets: language(41), reasoning(41), emotion(41), tom(41)
+
+  Loading model...
+Loading model: meta-llama/Llama-3.1-8B
+  dtype: float16, device: auto, random_init: False
+`torch_dtype` is deprecated! Use `dtype` instead!
+The following generation flags are not valid and may be ignored: ['output_hidden_states']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   0%|          | 1/291 [00:00<01:39,  2.92it/s]Loading weights:   2%|▏         | 5/291 [00:00<00:22, 12.84it/s]Loading weights:   6%|▌         | 18/291 [00:00<00:06, 45.42it/s]Loading weights:   9%|▊         | 25/291 [00:00<00:05, 50.34it/s]Loading weights:  12%|█▏        | 34/291 [00:00<00:04, 61.14it/s]Loading weights:  14%|█▍        | 42/291 [00:00<00:04, 60.26it/s]Loading weights:  17%|█▋        | 49/291 [00:01<00:04, 59.63it/s]Loading weights:  20%|█▉        | 58/291 [00:01<00:03, 66.68it/s]Loading weights:  23%|██▎       | 67/291 [00:01<00:03, 62.50it/s]Loading weights:  26%|██▌       | 76/291 [00:01<00:03, 68.51it/s]Loading weights:  29%|██▉       | 85/291 [00:01<00:03, 68.19it/s]Loading weights:  32%|███▏      | 94/291 [00:01<00:03, 62.28it/s]Loading weights:  35%|███▌      | 103/291 [00:01<00:02, 65.24it/s]Loading weights:  38%|███▊      | 112/291 [00:01<00:02, 65.33it/s]Loading weights:  42%|████▏     | 122/291 [00:02<00:02, 72.99it/s]Loading weights:  45%|████▍     | 130/291 [00:02<00:02, 62.03it/s]Loading weights:  48%|████▊     | 139/291 [00:02<00:02, 67.34it/s]Loading weights:  51%|█████     | 149/291 [00:02<00:01, 72.24it/s]Loading weights:  54%|█████▍    | 157/291 [00:02<00:01, 73.55it/s]Loading weights:  57%|█████▋    | 167/291 [00:02<00:01, 77.11it/s]Loading weights:  60%|██████    | 175/291 [00:02<00:01, 72.63it/s]Loading weights:  63%|██████▎   | 184/291 [00:02<00:01, 71.08it/s]Loading weights:  66%|██████▋   | 193/291 [00:03<00:01, 66.72it/s]Loading weights:  69%|██████▉   | 202/291 [00:03<00:01, 69.67it/s]Loading weights:  73%|███████▎  | 211/291 [00:03<00:01, 73.18it/s]Loading weights:  76%|███████▌  | 220/291 [00:03<00:01, 64.54it/s]Loading weights:  79%|███████▊  | 229/291 [00:03<00:00, 67.71it/s]Loading weights:  82%|████████▏ | 238/291 [00:03<00:00, 72.89it/s]Loading weights:  85%|████████▍ | 247/291 [00:03<00:00, 76.28it/s]Loading weights:  88%|████████▊ | 256/291 [00:03<00:00, 78.09it/s]Loading weights:  91%|█████████ | 265/291 [00:04<00:00, 70.60it/s]Loading weights:  94%|█████████▍| 273/291 [00:04<00:00, 72.21it/s]Loading weights:  97%|█████████▋| 281/291 [00:04<00:00, 73.45it/s]Loading weights: 100%|██████████| 291/291 [00:04<00:00, 65.99it/s]
+  Loaded: 32 layers, hidden_size=4096
+  Parameters: 8030.3M
+
+  Loading evaluation data...
+  Loading Language eval data...
+    100 samples
+  Loading Reasoning eval data...
+    100 samples
+  Loading Emotion eval data...
+    100 samples
+  Loading ToM eval data...
+    [SKIP] Unknown split "test". Should be one of ['train'].
+
+======================================================================
+EXPERIMENT 1: Ablation Sweep Curves
+======================================================================
+
+--- Ablating language dims ---
+  Computing baseline...
+  k=1...
+    test=language: baseline=4.0853, specific=4.0933 (Δ=+0.0080), random=4.0935 (Δ=+0.0082)
+    test=reasoning: baseline=2.1729, specific=2.1802 (Δ=+0.0073), random=2.1707 (Δ=-0.0022)
+    test=emotion: baseline=4.3307, specific=4.3412 (Δ=+0.0106), random=4.3402 (Δ=+0.0096)
+  k=2...
+    test=language: baseline=4.0853, specific=4.0886 (Δ=+0.0033), random=4.0895 (Δ=+0.0042)
+    test=reasoning: baseline=2.1729, specific=2.1808 (Δ=+0.0079), random=2.1720 (Δ=-0.0009)
+    test=emotion: baseline=4.3307, specific=4.3398 (Δ=+0.0091), random=4.3322 (Δ=+0.0015)
+  k=5...
+    test=language: baseline=4.0853, specific=4.0817 (Δ=-0.0036), random=4.0785 (Δ=-0.0068)
+    test=reasoning: baseline=2.1729, specific=2.1732 (Δ=+0.0003), random=2.1729 (Δ=-0.0001)
+    test=emotion: baseline=4.3307, specific=4.3316 (Δ=+0.0010), random=4.3265 (Δ=-0.0042)
+  k=10...
+    test=language: baseline=4.0853, specific=4.0985 (Δ=+0.0132), random=4.0840 (Δ=-0.0013)
+    test=reasoning: baseline=2.1729, specific=2.1666 (Δ=-0.0063), random=2.1730 (Δ=+0.0001)
+    test=emotion: baseline=4.3307, specific=4.3347 (Δ=+0.0040), random=4.3106 (Δ=-0.0200)
+  k=20...
+    test=language: baseline=4.0853, specific=4.1318 (Δ=+0.0465), random=4.0889 (Δ=+0.0036)
+    test=reasoning: baseline=2.1729, specific=2.1788 (Δ=+0.0059), random=2.1611 (Δ=-0.0118)
+    test=emotion: baseline=4.3307, specific=4.3694 (Δ=+0.0387), random=4.3004 (Δ=-0.0303)
+  k=50...
+    test=language: baseline=4.0853, specific=4.1034 (Δ=+0.0181), random=4.1477 (Δ=+0.0624)
+    test=reasoning: baseline=2.1729, specific=2.2006 (Δ=+0.0277), random=2.2006 (Δ=+0.0277)
+    test=emotion: baseline=4.3307, specific=4.3570 (Δ=+0.0263), random=4.2847 (Δ=-0.0459)
+  k=100...
+    test=language: baseline=4.0853, specific=4.2081 (Δ=+0.1228), random=4.1330 (Δ=+0.0477)
+    test=reasoning: baseline=2.1729, specific=2.2848 (Δ=+0.1118), random=2.2346 (Δ=+0.0617)
+    test=emotion: baseline=4.3307, specific=4.4297 (Δ=+0.0991), random=4.3437 (Δ=+0.0130)
+  k=200...
+    test=language: baseline=4.0853, specific=4.4700 (Δ=+0.3847), random=4.2749 (Δ=+0.1896)
+    test=reasoning: baseline=2.1729, specific=2.8346 (Δ=+0.6616), random=2.2809 (Δ=+0.1080)
+    test=emotion: baseline=4.3307, specific=4.6114 (Δ=+0.2807), random=4.5102 (Δ=+0.1796)
+  k=500...
+    test=language: baseline=4.0853, specific=5.2655 (Δ=+1.1802), random=5.2258 (Δ=+1.1405)
+    test=reasoning: baseline=2.1729, specific=3.5188 (Δ=+1.3459), random=3.0951 (Δ=+0.9222)
+    test=emotion: baseline=4.3307, specific=5.1820 (Δ=+0.8513), random=5.1126 (Δ=+0.7819)
+  k=1000...
+    test=language: baseline=4.0853, specific=7.5735 (Δ=+3.4882), random=8.3286 (Δ=+4.2433)
+    test=reasoning: baseline=2.1729, specific=7.3408 (Δ=+5.1678), random=7.6310 (Δ=+5.4581)
+    test=emotion: baseline=4.3307, specific=7.3244 (Δ=+2.9937), random=7.9913 (Δ=+3.6606)
+
+--- Ablating reasoning dims ---
+  Computing baseline...
+  k=1...
+    test=language: baseline=4.0853, specific=4.0847 (Δ=-0.0006), random=4.0805 (Δ=-0.0048)
+    test=reasoning: baseline=2.1729, specific=2.1622 (Δ=-0.0107), random=2.1701 (Δ=-0.0028)
+    test=emotion: baseline=4.3307, specific=4.3248 (Δ=-0.0058), random=4.3296 (Δ=-0.0011)
+  k=2...
+    test=language: baseline=4.0853, specific=4.0940 (Δ=+0.0087), random=4.0926 (Δ=+0.0073)
+    test=reasoning: baseline=2.1729, specific=2.1585 (Δ=-0.0145), random=2.1686 (Δ=-0.0044)
+    test=emotion: baseline=4.3307, specific=4.3082 (Δ=-0.0225), random=4.3290 (Δ=-0.0017)
+  k=5...
+    test=language: baseline=4.0853, specific=4.1019 (Δ=+0.0166), random=4.0707 (Δ=-0.0146)
+    test=reasoning: baseline=2.1729, specific=2.1612 (Δ=-0.0117), random=2.1713 (Δ=-0.0016)
+    test=emotion: baseline=4.3307, specific=4.2679 (Δ=-0.0627), random=4.3315 (Δ=+0.0008)
+  k=10...
+    test=language: baseline=4.0853, specific=4.1094 (Δ=+0.0241), random=4.0871 (Δ=+0.0018)
+    test=reasoning: baseline=2.1729, specific=2.1804 (Δ=+0.0075), random=2.1701 (Δ=-0.0029)
+    test=emotion: baseline=4.3307, specific=4.3020 (Δ=-0.0287), random=4.3275 (Δ=-0.0032)
+  k=20...
+    test=language: baseline=4.0853, specific=4.1332 (Δ=+0.0479), random=4.0608 (Δ=-0.0245)
+    test=reasoning: baseline=2.1729, specific=2.1852 (Δ=+0.0123), random=2.1746 (Δ=+0.0017)
+    test=emotion: baseline=4.3307, specific=4.3322 (Δ=+0.0015), random=4.2962 (Δ=-0.0344)
+  k=50...
+    test=language: baseline=4.0853, specific=4.1715 (Δ=+0.0862), random=4.1471 (Δ=+0.0618)
+    test=reasoning: baseline=2.1729, specific=2.1979 (Δ=+0.0249), random=2.2247 (Δ=+0.0517)
+    test=emotion: baseline=4.3307, specific=4.3194 (Δ=-0.0112), random=4.3699 (Δ=+0.0392)
+  k=100...
+    test=language: baseline=4.0853, specific=4.1964 (Δ=+0.1111), random=4.1115 (Δ=+0.0262)
+    test=reasoning: baseline=2.1729, specific=2.1621 (Δ=-0.0108), random=2.2220 (Δ=+0.0490)
+    test=emotion: baseline=4.3307, specific=4.3311 (Δ=+0.0004), random=4.3442 (Δ=+0.0136)
+  k=200...
+    test=language: baseline=4.0853, specific=4.3021 (Δ=+0.2168), random=4.3360 (Δ=+0.2507)
+    test=reasoning: baseline=2.1729, specific=2.2870 (Δ=+0.1141), random=2.3029 (Δ=+0.1300)
+    test=emotion: baseline=4.3307, specific=4.3556 (Δ=+0.0249), random=4.4806 (Δ=+0.1499)
+  k=500...
+    test=language: baseline=4.0853, specific=5.5296 (Δ=+1.4443), random=5.2262 (Δ=+1.1409)
+    test=reasoning: baseline=2.1729, specific=3.6122 (Δ=+1.4392), random=3.1088 (Δ=+0.9359)
+    test=emotion: baseline=4.3307, specific=5.4522 (Δ=+1.1216), random=5.1562 (Δ=+0.8256)
+  k=1000...
+    test=language: baseline=4.0853, specific=11.0416 (Δ=+6.9563), random=9.0896 (Δ=+5.0043)
+    test=reasoning: baseline=2.1729, specific=9.7687 (Δ=+7.5957), random=8.7078 (Δ=+6.5348)
+    test=emotion: baseline=4.3307, specific=10.7547 (Δ=+6.4240), random=8.8686 (Δ=+4.5379)
+
+--- Ablating emotion dims ---
+  Computing baseline...
+  k=1...
+    test=language: baseline=4.0853, specific=4.0904 (Δ=+0.0051), random=4.0816 (Δ=-0.0037)
+    test=reasoning: baseline=2.1729, specific=2.1697 (Δ=-0.0032), random=2.1726 (Δ=-0.0003)
+    test=emotion: baseline=4.3307, specific=4.3186 (Δ=-0.0121), random=4.3323 (Δ=+0.0017)
+  k=2...
+    test=language: baseline=4.0853, specific=4.0858 (Δ=+0.0005), random=4.0829 (Δ=-0.0024)
+    test=reasoning: baseline=2.1729, specific=2.1742 (Δ=+0.0013), random=2.1692 (Δ=-0.0038)
+    test=emotion: baseline=4.3307, specific=4.3132 (Δ=-0.0174), random=4.3253 (Δ=-0.0054)
+  k=5...
+    test=language: baseline=4.0853, specific=4.0916 (Δ=+0.0063), random=4.0941 (Δ=+0.0088)
+    test=reasoning: baseline=2.1729, specific=2.1626 (Δ=-0.0103), random=2.1693 (Δ=-0.0037)
+    test=emotion: baseline=4.3307, specific=4.3235 (Δ=-0.0071), random=4.3255 (Δ=-0.0052)
+  k=10...
+    test=language: baseline=4.0853, specific=4.0506 (Δ=-0.0347), random=4.0712 (Δ=-0.0141)
+    test=reasoning: baseline=2.1729, specific=2.1651 (Δ=-0.0078), random=2.1726 (Δ=-0.0004)
+    test=emotion: baseline=4.3307, specific=4.2853 (Δ=-0.0453), random=4.2998 (Δ=-0.0309)
+  k=20...
+    test=language: baseline=4.0853, specific=4.0734 (Δ=-0.0119), random=4.0804 (Δ=-0.0049)
+    test=reasoning: baseline=2.1729, specific=2.1691 (Δ=-0.0039), random=2.1795 (Δ=+0.0065)
+    test=emotion: baseline=4.3307, specific=4.2588 (Δ=-0.0719), random=4.2954 (Δ=-0.0353)
+  k=50...
+    test=language: baseline=4.0853, specific=4.1529 (Δ=+0.0676), random=4.0752 (Δ=-0.0101)
+    test=reasoning: baseline=2.1729, specific=2.1895 (Δ=+0.0166), random=2.1885 (Δ=+0.0155)
+    test=emotion: baseline=4.3307, specific=4.1943 (Δ=-0.1364), random=4.2917 (Δ=-0.0390)
+  k=100...
+    test=language: baseline=4.0853, specific=4.1812 (Δ=+0.0959), random=4.0870 (Δ=+0.0017)
+    test=reasoning: baseline=2.1729, specific=2.1916 (Δ=+0.0186), random=2.2185 (Δ=+0.0456)
+    test=emotion: baseline=4.3307, specific=4.3816 (Δ=+0.0509), random=4.3318 (Δ=+0.0012)
+  k=200...
+    test=language: baseline=4.0853, specific=4.2412 (Δ=+0.1559), random=4.4260 (Δ=+0.3407)
+    test=reasoning: baseline=2.1729, specific=2.2534 (Δ=+0.0805), random=2.3910 (Δ=+0.2180)
+    test=emotion: baseline=4.3307, specific=4.4507 (Δ=+0.1200), random=4.6149 (Δ=+0.2842)
+  k=500...
+    test=language: baseline=4.0853, specific=4.9936 (Δ=+0.9083), random=5.2608 (Δ=+1.1755)
+    test=reasoning: baseline=2.1729, specific=3.0488 (Δ=+0.8759), random=3.1689 (Δ=+0.9960)
+    test=emotion: baseline=4.3307, specific=4.8807 (Δ=+0.5501), random=5.1751 (Δ=+0.8444)
+  k=1000...
+    test=language: baseline=4.0853, specific=7.3365 (Δ=+3.2512), random=9.4122 (Δ=+5.3269)
+    test=reasoning: baseline=2.1729, specific=6.6534 (Δ=+4.4804), random=8.4818 (Δ=+6.3089)
+    test=emotion: baseline=4.3307, specific=6.9516 (Δ=+2.6209), random=9.1880 (Δ=+4.8573)
+
+--- Ablating tom dims ---
+  Computing baseline...
+  k=1...
+    test=language: baseline=4.0853, specific=4.0901 (Δ=+0.0048), random=4.0856 (Δ=+0.0003)
+    test=reasoning: baseline=2.1729, specific=2.1671 (Δ=-0.0059), random=2.1744 (Δ=+0.0015)
+    test=emotion: baseline=4.3307, specific=4.3217 (Δ=-0.0089), random=4.3271 (Δ=-0.0036)
+  k=2...
+    test=language: baseline=4.0853, specific=4.0898 (Δ=+0.0045), random=4.0896 (Δ=+0.0043)
+    test=reasoning: baseline=2.1729, specific=2.1675 (Δ=-0.0054), random=2.1762 (Δ=+0.0032)
+    test=emotion: baseline=4.3307, specific=4.3185 (Δ=-0.0121), random=4.3308 (Δ=+0.0001)
+  k=5...
+    test=language: baseline=4.0853, specific=4.0652 (Δ=-0.0201), random=4.0732 (Δ=-0.0121)
+    test=reasoning: baseline=2.1729, specific=2.1713 (Δ=-0.0016), random=2.1687 (Δ=-0.0042)
+    test=emotion: baseline=4.3307, specific=4.3072 (Δ=-0.0235), random=4.3385 (Δ=+0.0079)
+  k=10...
+    test=language: baseline=4.0853, specific=4.0408 (Δ=-0.0445), random=4.0997 (Δ=+0.0144)
+    test=reasoning: baseline=2.1729, specific=2.1654 (Δ=-0.0076), random=2.1996 (Δ=+0.0266)
+    test=emotion: baseline=4.3307, specific=4.3149 (Δ=-0.0158), random=4.3202 (Δ=-0.0105)
+  k=20...
+    test=language: baseline=4.0853, specific=3.9976 (Δ=-0.0877), random=4.1051 (Δ=+0.0198)
+    test=reasoning: baseline=2.1729, specific=2.1846 (Δ=+0.0117), random=2.1868 (Δ=+0.0139)
+    test=emotion: baseline=4.3307, specific=4.2711 (Δ=-0.0595), random=4.3487 (Δ=+0.0180)
+  k=50...
+    test=language: baseline=4.0853, specific=4.0167 (Δ=-0.0686), random=4.0926 (Δ=+0.0073)
+    test=reasoning: baseline=2.1729, specific=2.2058 (Δ=+0.0328), random=2.1805 (Δ=+0.0076)
+    test=emotion: baseline=4.3307, specific=4.2385 (Δ=-0.0922), random=4.2782 (Δ=-0.0525)
+  k=100...
+    test=language: baseline=4.0853, specific=4.1108 (Δ=+0.0255), random=4.1162 (Δ=+0.0309)
+    test=reasoning: baseline=2.1729, specific=2.2231 (Δ=+0.0501), random=2.1969 (Δ=+0.0240)
+    test=emotion: baseline=4.3307, specific=4.3612 (Δ=+0.0305), random=4.3663 (Δ=+0.0356)
+  k=200...
+    test=language: baseline=4.0853, specific=4.2259 (Δ=+0.1406), random=4.2532 (Δ=+0.1679)
+    test=reasoning: baseline=2.1729, specific=2.2819 (Δ=+0.1090), random=2.2376 (Δ=+0.0647)
+    test=emotion: baseline=4.3307, specific=4.4054 (Δ=+0.0747), random=4.4535 (Δ=+0.1228)
+  k=500...
+    test=language: baseline=4.0853, specific=5.2521 (Δ=+1.1668), random=5.2454 (Δ=+1.1601)
+    test=reasoning: baseline=2.1729, specific=3.0561 (Δ=+0.8832), random=3.2023 (Δ=+1.0294)
+    test=emotion: baseline=4.3307, specific=5.2390 (Δ=+0.9083), random=5.0928 (Δ=+0.7622)
+  k=1000...
+    test=language: baseline=4.0853, specific=10.1473 (Δ=+6.0620), random=10.0147 (Δ=+5.9294)
+    test=reasoning: baseline=2.1729, specific=9.1539 (Δ=+6.9810), random=9.2119 (Δ=+7.0390)
+    test=emotion: baseline=4.3307, specific=9.7596 (Δ=+5.4289), random=9.5236 (Δ=+5.1930)
+  Saved: outputs/results/Llama-3.1-8B_n500/causal_validation/exp1_sweep.json
+
+======================================================================
+EXPERIMENT 2: 4×4 Cross-Domain Ablation Matrix
+======================================================================
+  Computing baselines...
+
+  Ablating language (top 200 dims)...
+    → test language: Δloss = +0.3847 ←
+    → test reasoning: Δloss = +0.6616
+    → test emotion: Δloss = +0.2807
+
+  Ablating reasoning (top 200 dims)...
+    → test language: Δloss = +0.2168
+    → test reasoning: Δloss = +0.1141 ←
+    → test emotion: Δloss = +0.0249
+
+  Ablating emotion (top 200 dims)...
+    → test language: Δloss = +0.1559
+    → test reasoning: Δloss = +0.0805
+    → test emotion: Δloss = +0.1200 ←
+
+  Ablating tom (top 200 dims)...
+    → test language: Δloss = +0.1406
+    → test reasoning: Δloss = +0.1090
+    → test emotion: Δloss = +0.0747
+
+  Computing null distribution (50 random ablations)...
+    20/50 done
+    40/50 done
+
+  4×4 Matrix (loss increase):
+               |   langua   reason   emotio      tom
+  -------------+-----------------------------------------
+  abl_langua | +0.3847  +0.6616* +0.2807       N/A
+  abl_reason | +0.2168  +0.1141  +0.0249       N/A
+  abl_emotio | +0.1559  +0.0805  +0.1200       N/A
+  abl_   tom | +0.1406  +0.1090  +0.0747       N/A
+  Saved: outputs/results/Llama-3.1-8B_n500/causal_validation/exp2_matrix.json
+
+======================================================================
+EXPERIMENT 3: Layer-Specific Causal Tracing
+======================================================================
+
+  language: tracing across 32 layers...
+    layer  0: Δloss(language)=-0.0261
+    layer  8: Δloss(language)=+0.0292
+    layer 16: Δloss(language)=+0.0022
+    layer 24: Δloss(language)=-0.0066
+    layer 31: Δloss(language)=+0.0761
+
+  reasoning: tracing across 32 layers...
+    layer  0: Δloss(reasoning)=+0.0105
+    layer  8: Δloss(reasoning)=-0.0124
+    layer 16: Δloss(reasoning)=-0.0107
+    layer 24: Δloss(reasoning)=+0.0134
+    layer 31: Δloss(reasoning)=+0.0254
+
+  emotion: tracing across 32 layers...
+    layer  0: Δloss(emotion)=-0.0019
+    layer  8: Δloss(emotion)=-0.0229
+    layer 16: Δloss(emotion)=+0.0013
+    layer 24: Δloss(emotion)=+0.0034
+    layer 31: Δloss(emotion)=-0.0291
+
+  tom: tracing across 32 layers...
+    layer  0: Δloss(tom)=+0.0000
+    layer  8: Δloss(tom)=+0.0000
+    layer 16: Δloss(tom)=+0.0000
+    layer 24: Δloss(tom)=+0.0000
+    layer 31: Δloss(tom)=+0.0000
+  Saved: outputs/results/Llama-3.1-8B_n500/causal_validation/exp3_layer_tracing.json
+
+======================================================================
+EXPERIMENT 5: Representation Steering
+======================================================================
+
+  Steering with language direction...
+    α=-2.0: loss(language)=7.6309
+    α=-1.0: loss(language)=4.6856
+    α=-0.5: loss(language)=4.1866
+    α=+0.0: loss(language)=4.0853
+    α=+0.5: loss(language)=4.1511
+    α=+1.0: loss(language)=4.5596
+    α=+2.0: loss(language)=8.0808
+
+  Steering with reasoning direction...
+    α=-2.0: loss(reasoning)=2.3210
+    α=-1.0: loss(reasoning)=2.1727
+    α=-0.5: loss(reasoning)=2.1572
+    α=+0.0: loss(reasoning)=2.1729
+    α=+0.5: loss(reasoning)=2.2102
+    α=+1.0: loss(reasoning)=2.2741
+    α=+2.0: loss(reasoning)=2.5777
+
+  Steering with emotion direction...
+    α=-2.0: loss(emotion)=4.2703
+    α=-1.0: loss(emotion)=4.2995
+    α=-0.5: loss(emotion)=4.3150
+    α=+0.0: loss(emotion)=4.3307
+    α=+0.5: loss(emotion)=4.3446
+    α=+1.0: loss(emotion)=4.3570
+    α=+2.0: loss(emotion)=4.3783
+
+  Steering with tom direction...
+    α=-2.0: loss(tom)=0.0000
+    α=-1.0: loss(tom)=0.0000
+    α=-0.5: loss(tom)=0.0000
+    α=+0.0: loss(tom)=0.0000
+    α=+0.5: loss(tom)=0.0000
+    α=+1.0: loss(tom)=0.0000
+    α=+2.0: loss(tom)=0.0000
+  Saved: outputs/results/Llama-3.1-8B_n500/causal_validation/exp5_steering.json
+
+======================================================================
+EXPERIMENT 6: Probe-Direction Ablation (Convergent Validity)
+======================================================================
+
+  language: training probe...
+    Probe accuracy: 1.0000
+    IoU(ttest, probe top-41): 0.0123
+
+  reasoning: training probe...
+    Probe accuracy: 1.0000
+    IoU(ttest, probe top-41): 0.0000
+
+  emotion: training probe...
+    Probe accuracy: 1.0000
+    IoU(ttest, probe top-41): 0.0250
+
+  tom: training probe...
+    Probe accuracy: 1.0000
+    IoU(ttest, probe top-41): 0.0000
+  Saved: outputs/results/Llama-3.1-8B_n500/causal_validation/exp6_probe_ablation.json
+
+======================================================================
+CAUSAL VALIDATION COMPLETE
+======================================================================
+  Results saved to: outputs/results/Llama-3.1-8B_n500/causal_validation/
