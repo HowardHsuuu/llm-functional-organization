@@ -1,79 +1,1 @@
-Loading model...
-Loading model: meta-llama/Llama-3.1-8B
-  dtype: float16, device: auto, random_init: False
-`torch_dtype` is deprecated! Use `dtype` instead!
-The following generation flags are not valid and may be ignored: ['output_hidden_states']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   0%|          | 1/291 [00:00<02:18,  2.10it/s]Loading weights:   2%|▏         | 5/291 [00:00<00:30,  9.29it/s]Loading weights:   9%|▉         | 27/291 [00:00<00:04, 53.82it/s]Loading weights:  14%|█▎        | 40/291 [00:00<00:03, 63.07it/s]Loading weights:  17%|█▋        | 49/291 [00:01<00:03, 67.30it/s]Loading weights:  20%|█▉        | 58/291 [00:01<00:03, 59.88it/s]Loading weights:  23%|██▎       | 67/291 [00:01<00:03, 64.31it/s]Loading weights:  26%|██▌       | 76/291 [00:01<00:03, 57.76it/s]Loading weights:  29%|██▉       | 85/291 [00:01<00:03, 64.49it/s]Loading weights:  32%|███▏      | 94/291 [00:01<00:03, 57.57it/s]Loading weights:  35%|███▌      | 103/291 [00:01<00:03, 59.21it/s]Loading weights:  38%|███▊      | 112/291 [00:02<00:02, 60.72it/s]Loading weights:  42%|████▏     | 121/291 [00:02<00:02, 65.58it/s]Loading weights:  44%|████▍     | 128/291 [00:02<00:02, 65.62it/s]Loading weights:  46%|████▋     | 135/291 [00:02<00:03, 49.11it/s]Loading weights:  48%|████▊     | 141/291 [00:02<00:03, 48.67it/s]Loading weights:  51%|█████     | 147/291 [00:02<00:02, 49.90it/s]Loading weights:  53%|█████▎    | 153/291 [00:02<00:02, 50.89it/s]Loading weights:  55%|█████▍    | 159/291 [00:03<00:02, 49.28it/s]Loading weights:  57%|█████▋    | 167/291 [00:03<00:02, 49.45it/s]Loading weights:  59%|█████▉    | 173/291 [00:03<00:02, 51.21it/s]Loading weights:  62%|██████▏   | 180/291 [00:03<00:02, 45.82it/s]Loading weights:  65%|██████▍   | 189/291 [00:03<00:02, 45.11it/s]Loading weights:  68%|██████▊   | 199/291 [00:03<00:01, 47.36it/s]Loading weights:  73%|███████▎  | 211/291 [00:04<00:01, 50.05it/s]Loading weights:  75%|███████▍  | 217/291 [00:04<00:01, 44.99it/s]Loading weights:  77%|███████▋  | 225/291 [00:04<00:01, 50.78it/s]Loading weights:  79%|███████▉  | 231/291 [00:04<00:01, 50.40it/s]Loading weights:  82%|████████▏ | 239/291 [00:04<00:00, 53.19it/s]Loading weights:  85%|████████▍ | 247/291 [00:04<00:00, 53.18it/s]Loading weights:  88%|████████▊ | 256/291 [00:04<00:00, 59.66it/s]Loading weights:  90%|█████████ | 263/291 [00:05<00:00, 51.55it/s]Loading weights:  93%|█████████▎| 270/291 [00:05<00:00, 55.11it/s]Loading weights:  95%|█████████▍| 276/291 [00:05<00:00, 42.27it/s]Loading weights:  97%|█████████▋| 283/291 [00:05<00:00, 43.21it/s]Loading weights: 100%|██████████| 291/291 [00:05<00:00, 51.38it/s]
-  Loaded: 32 layers, hidden_size=4096
-  Parameters: 8030.3M
-Loading eval data...
-  Loading BLiMP...
-  Loading ARC...
-  Loading GoEmotions...
-  Loading ExploreToM...
-
-============================================================
-  reasoning/attn_head k=5.0%
-  51 heads across 11 layers
-  Layers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 13, 19]
-============================================================
-
-  [A] Specific ablation...
-
-  [B] Layer-matched random (10 runs)...
-    run 5/10
-    run 10/10
-
-  [C] Global random (10 runs)...
-    run 5/10
-    run 10/10
-
-  Results for reasoning/attn_head k=5.0%:
-               |    base    spec LM_rand  G_rand |   Δspec     ΔLM      ΔG
-  -------------+----------------------------------+-------------------------
-      language |  0.8020  0.8000  0.7968  0.8056 | -0.0020 -0.0052 +0.0036
-     reasoning |  0.6280  0.4300  0.4596  0.5556 | -0.1980 -0.1684 -0.0724 <--
-       emotion |  0.2640  0.2440  0.2304  0.2398 | -0.0200 -0.0336 -0.0242
-           tom |  0.2400  0.4160  0.1834  0.2850 | +0.1760 -0.0566 +0.0450
-
-  Key comparison on reasoning:
-    Δ specific:          -0.1980
-    Δ layer-matched rand:-0.1684 (±0.0460)
-    Δ global rand:       -0.0724 (±0.0387)
-    Ratio spec/LM_rand:  1.18x
-    Ratio spec/G_rand:   2.73x
-    → HEAD-LEVEL selectivity (specific > layer-matched)
-
-============================================================
-  tom/attn_head k=5.0%
-  51 heads across 13 layers
-  Layers: [5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 21]
-============================================================
-
-  [A] Specific ablation...
-
-  [B] Layer-matched random (10 runs)...
-    run 5/10
-    run 10/10
-
-  [C] Global random (10 runs)...
-    run 5/10
-    run 10/10
-
-  Results for tom/attn_head k=5.0%:
-               |    base    spec LM_rand  G_rand |   Δspec     ΔLM      ΔG
-  -------------+----------------------------------+-------------------------
-      language |  0.8020  0.8100  0.8144  0.8064 | +0.0080 +0.0124 +0.0044
-     reasoning |  0.6280  0.2920  0.3746  0.5062 | -0.3360 -0.2534 -0.1218
-       emotion |  0.2640  0.1500  0.2026  0.2154 | -0.1140 -0.0614 -0.0486
-           tom |  0.2400  0.0400  0.0464  0.1498 | -0.2000 -0.1936 -0.0902 <--
-
-  Key comparison on tom:
-    Δ specific:          -0.2000
-    Δ layer-matched rand:-0.1936 (±0.0652)
-    Δ global rand:       -0.0902 (±0.1243)
-    Ratio spec/LM_rand:  1.03x
-    Ratio spec/G_rand:   2.22x
-    → LAYER-LEVEL effect (layer-matched > global)
-
-Saved: outputs/results/Llama-3.1-8B_n500/causal_v4/layer_matched_control.json
+Loading model...Loading model: meta-llama/Llama-3.1-8B  dtype: float16, device: auto, random_init: False`torch_dtype` is deprecated! Use `dtype` instead!The following generation flags are not valid and may be ignored: ['output_hidden_states']. Set `TRANSFORMERS_VERBOSITY=info` for more details.Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   0%|          | 1/291 [00:00<02:18,  2.10it/s]Loading weights:   2%|▏         | 5/291 [00:00<00:30,  9.29it/s]Loading weights:   9%|▉         | 27/291 [00:00<00:04, 53.82it/s]Loading weights:  14%|█▎        | 40/291 [00:00<00:03, 63.07it/s]Loading weights:  17%|█▋        | 49/291 [00:01<00:03, 67.30it/s]Loading weights:  20%|█▉        | 58/291 [00:01<00:03, 59.88it/s]Loading weights:  23%|██▎       | 67/291 [00:01<00:03, 64.31it/s]Loading weights:  26%|██▌       | 76/291 [00:01<00:03, 57.76it/s]Loading weights:  29%|██▉       | 85/291 [00:01<00:03, 64.49it/s]Loading weights:  32%|███▏      | 94/291 [00:01<00:03, 57.57it/s]Loading weights:  35%|███▌      | 103/291 [00:01<00:03, 59.21it/s]Loading weights:  38%|███▊      | 112/291 [00:02<00:02, 60.72it/s]Loading weights:  42%|████▏     | 121/291 [00:02<00:02, 65.58it/s]Loading weights:  44%|████▍     | 128/291 [00:02<00:02, 65.62it/s]Loading weights:  46%|████▋     | 135/291 [00:02<00:03, 49.11it/s]Loading weights:  48%|████▊     | 141/291 [00:02<00:03, 48.67it/s]Loading weights:  51%|█████     | 147/291 [00:02<00:02, 49.90it/s]Loading weights:  53%|█████▎    | 153/291 [00:02<00:02, 50.89it/s]Loading weights:  55%|█████▍    | 159/291 [00:03<00:02, 49.28it/s]Loading weights:  57%|█████▋    | 167/291 [00:03<00:02, 49.45it/s]Loading weights:  59%|█████▉    | 173/291 [00:03<00:02, 51.21it/s]Loading weights:  62%|██████▏   | 180/291 [00:03<00:02, 45.82it/s]Loading weights:  65%|██████▍   | 189/291 [00:03<00:02, 45.11it/s]Loading weights:  68%|██████▊   | 199/291 [00:03<00:01, 47.36it/s]Loading weights:  73%|███████▎  | 211/291 [00:04<00:01, 50.05it/s]Loading weights:  75%|███████▍  | 217/291 [00:04<00:01, 44.99it/s]Loading weights:  77%|███████▋  | 225/291 [00:04<00:01, 50.78it/s]Loading weights:  79%|███████▉  | 231/291 [00:04<00:01, 50.40it/s]Loading weights:  82%|████████▏ | 239/291 [00:04<00:00, 53.19it/s]Loading weights:  85%|████████▍ | 247/291 [00:04<00:00, 53.18it/s]Loading weights:  88%|████████▊ | 256/291 [00:04<00:00, 59.66it/s]Loading weights:  90%|█████████ | 263/291 [00:05<00:00, 51.55it/s]Loading weights:  93%|█████████▎| 270/291 [00:05<00:00, 55.11it/s]Loading weights:  95%|█████████▍| 276/291 [00:05<00:00, 42.27it/s]Loading weights:  97%|█████████▋| 283/291 [00:05<00:00, 43.21it/s]Loading weights: 100%|██████████| 291/291 [00:05<00:00, 51.38it/s]  Loaded: 32 layers, hidden_size=4096  Parameters: 8030.3MLoading eval data...  Loading BLiMP...  Loading ARC...  Loading GoEmotions...  Loading ExploreToM...============================================================  reasoning/attn_head k=5.0%  51 heads across 11 layers  Layers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 13, 19]============================================================  [A] Specific ablation...  [B] Layer-matched random (10 runs)...    run 5/10    run 10/10  [C] Global random (10 runs)...    run 5/10    run 10/10  Results for reasoning/attn_head k=5.0%:               |    base    spec LM_rand  G_rand |   Δspec     ΔLM      ΔG  -------------+----------------------------------+-------------------------      language |  0.8020  0.8000  0.7968  0.8056 | -0.0020 -0.0052 +0.0036     reasoning |  0.6280  0.4300  0.4596  0.5556 | -0.1980 -0.1684 -0.0724 <--       emotion |  0.2640  0.2440  0.2304  0.2398 | -0.0200 -0.0336 -0.0242           tom |  0.2400  0.4160  0.1834  0.2850 | +0.1760 -0.0566 +0.0450  Key comparison on reasoning:    Δ specific:          -0.1980    Δ layer-matched rand:-0.1684 (±0.0460)    Δ global rand:       -0.0724 (±0.0387)    Ratio spec/LM_rand:  1.18x    Ratio spec/G_rand:   2.73x    → HEAD-LEVEL selectivity (specific > layer-matched)============================================================  tom/attn_head k=5.0%  51 heads across 13 layers  Layers: [5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 21]============================================================  [A] Specific ablation...  [B] Layer-matched random (10 runs)...    run 5/10    run 10/10  [C] Global random (10 runs)...    run 5/10    run 10/10  Results for tom/attn_head k=5.0%:               |    base    spec LM_rand  G_rand |   Δspec     ΔLM      ΔG  -------------+----------------------------------+-------------------------      language |  0.8020  0.8100  0.8144  0.8064 | +0.0080 +0.0124 +0.0044     reasoning |  0.6280  0.2920  0.3746  0.5062 | -0.3360 -0.2534 -0.1218g       emotion |  0.2640  0.1500  0.2026  0.2154 | -0.1140 -0.0614 -0.0486           tom |  0.2400  0.0400  0.0464  0.1498 | -0.2000 -0.1936 -0.0902 <--  Key comparison on tom:    Δ specific:          -0.2000    Δ layer-matched rand:-0.1936 (±0.0652)    Δ global rand:       -0.0902 (±0.1243)    Ratio spec/LM_rand:  1.03x    Ratio spec/G_rand:   2.22x    → LAYER-LEVEL effect (layer-matched > global)Saved: outputs/results/Llama-3.1-8B_n500/causal_v4/layer_matched_control.json
