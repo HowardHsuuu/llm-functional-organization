@@ -1,0 +1,326 @@
+{
+  "reasoning": {
+    "baseline": {
+      "language": 0.802,
+      "reasoning": 0.628,
+      "emotion": 0.264,
+      "tom": 0.24
+    },
+    "specific": {
+      "language": 0.8,
+      "reasoning": 0.43,
+      "emotion": 0.244,
+      "tom": 0.416
+    },
+    "layer_matched_mean": {
+      "language": 0.7968,
+      "reasoning": 0.4596,
+      "emotion": 0.2304,
+      "tom": 0.1834
+    },
+    "layer_matched_std": {
+      "language": 0.008494704232638128,
+      "reasoning": 0.045954760362774176,
+      "emotion": 0.03613087322498586,
+      "tom": 0.13496088322176913
+    },
+    "layer_matched_all": [
+      {
+        "language": 0.81,
+        "reasoning": 0.398,
+        "emotion": 0.228,
+        "tom": 0.048
+      },
+      {
+        "language": 0.808,
+        "reasoning": 0.472,
+        "emotion": 0.23,
+        "tom": 0.154
+      },
+      {
+        "language": 0.804,
+        "reasoning": 0.432,
+        "emotion": 0.236,
+        "tom": 0.002
+      },
+      {
+        "language": 0.792,
+        "reasoning": 0.49,
+        "emotion": 0.234,
+        "tom": 0.196
+      },
+      {
+        "language": 0.79,
+        "reasoning": 0.424,
+        "emotion": 0.226,
+        "tom": 0.314
+      },
+      {
+        "language": 0.79,
+        "reasoning": 0.512,
+        "emotion": 0.264,
+        "tom": 0.4
+      },
+      {
+        "language": 0.796,
+        "reasoning": 0.462,
+        "emotion": 0.138,
+        "tom": 0.126
+      },
+      {
+        "language": 0.794,
+        "reasoning": 0.386,
+        "emotion": 0.23,
+        "tom": 0.012
+      },
+      {
+        "language": 0.802,
+        "reasoning": 0.532,
+        "emotion": 0.288,
+        "tom": 0.22
+      },
+      {
+        "language": 0.782,
+        "reasoning": 0.488,
+        "emotion": 0.23,
+        "tom": 0.362
+      }
+    ],
+    "global_random_mean": {
+      "language": 0.8055999999999999,
+      "reasoning": 0.5556,
+      "emotion": 0.2398,
+      "tom": 0.285
+    },
+    "global_random_std": {
+      "language": 0.012547509713086465,
+      "reasoning": 0.03868643173000063,
+      "emotion": 0.03483044645134484,
+      "tom": 0.1582864491989128
+    },
+    "global_random_all": [
+      {
+        "language": 0.79,
+        "reasoning": 0.576,
+        "emotion": 0.25,
+        "tom": 0.11
+      },
+      {
+        "language": 0.81,
+        "reasoning": 0.486,
+        "emotion": 0.182,
+        "tom": 0.162
+      },
+      {
+        "language": 0.82,
+        "reasoning": 0.53,
+        "emotion": 0.236,
+        "tom": 0.124
+      },
+      {
+        "language": 0.806,
+        "reasoning": 0.604,
+        "emotion": 0.26,
+        "tom": 0.504
+      },
+      {
+        "language": 0.828,
+        "reasoning": 0.554,
+        "emotion": 0.196,
+        "tom": 0.012
+      },
+      {
+        "language": 0.798,
+        "reasoning": 0.562,
+        "emotion": 0.296,
+        "tom": 0.434
+      },
+      {
+        "language": 0.794,
+        "reasoning": 0.596,
+        "emotion": 0.2,
+        "tom": 0.384
+      },
+      {
+        "language": 0.79,
+        "reasoning": 0.496,
+        "emotion": 0.266,
+        "tom": 0.396
+      },
+      {
+        "language": 0.802,
+        "reasoning": 0.594,
+        "emotion": 0.242,
+        "tom": 0.372
+      },
+      {
+        "language": 0.818,
+        "reasoning": 0.558,
+        "emotion": 0.27,
+        "tom": 0.352
+      }
+    ]
+  },
+  "tom": {
+    "baseline": {
+      "language": 0.802,
+      "reasoning": 0.628,
+      "emotion": 0.264,
+      "tom": 0.24
+    },
+    "specific": {
+      "language": 0.81,
+      "reasoning": 0.292,
+      "emotion": 0.15,
+      "tom": 0.04
+    },
+    "layer_matched_mean": {
+      "language": 0.8144,
+      "reasoning": 0.3746,
+      "emotion": 0.20259999999999997,
+      "tom": 0.0464
+    },
+    "layer_matched_std": {
+      "language": 0.005351635264103816,
+      "reasoning": 0.11192872732234561,
+      "emotion": 0.024609754163745726,
+      "tom": 0.06517545550281946
+    },
+    "layer_matched_all": [
+      {
+        "language": 0.812,
+        "reasoning": 0.23,
+        "emotion": 0.232,
+        "tom": 0.0
+      },
+      {
+        "language": 0.82,
+        "reasoning": 0.38,
+        "emotion": 0.206,
+        "tom": 0.078
+      },
+      {
+        "language": 0.816,
+        "reasoning": 0.512,
+        "emotion": 0.214,
+        "tom": 0.21
+      },
+      {
+        "language": 0.808,
+        "reasoning": 0.234,
+        "emotion": 0.226,
+        "tom": 0.002
+      },
+      {
+        "language": 0.818,
+        "reasoning": 0.516,
+        "emotion": 0.24,
+        "tom": 0.058
+      },
+      {
+        "language": 0.808,
+        "reasoning": 0.484,
+        "emotion": 0.206,
+        "tom": 0.004
+      },
+      {
+        "language": 0.824,
+        "reasoning": 0.298,
+        "emotion": 0.174,
+        "tom": 0.004
+      },
+      {
+        "language": 0.812,
+        "reasoning": 0.234,
+        "emotion": 0.186,
+        "tom": 0.004
+      },
+      {
+        "language": 0.808,
+        "reasoning": 0.396,
+        "emotion": 0.17,
+        "tom": 0.002
+      },
+      {
+        "language": 0.818,
+        "reasoning": 0.462,
+        "emotion": 0.172,
+        "tom": 0.102
+      }
+    ],
+    "global_random_mean": {
+      "language": 0.8064,
+      "reasoning": 0.5062,
+      "emotion": 0.21539999999999998,
+      "tom": 0.14980000000000002
+    },
+    "global_random_std": {
+      "language": 0.010650821564555456,
+      "reasoning": 0.0799522357410973,
+      "emotion": 0.041569700504093116,
+      "tom": 0.12431717500007793
+    },
+    "global_random_all": [
+      {
+        "language": 0.83,
+        "reasoning": 0.466,
+        "emotion": 0.17,
+        "tom": 0.084
+      },
+      {
+        "language": 0.802,
+        "reasoning": 0.39,
+        "emotion": 0.142,
+        "tom": 0.034
+      },
+      {
+        "language": 0.81,
+        "reasoning": 0.604,
+        "emotion": 0.23,
+        "tom": 0.0
+      },
+      {
+        "language": 0.798,
+        "reasoning": 0.492,
+        "emotion": 0.274,
+        "tom": 0.0
+      },
+      {
+        "language": 0.808,
+        "reasoning": 0.514,
+        "emotion": 0.236,
+        "tom": 0.264
+      },
+      {
+        "language": 0.812,
+        "reasoning": 0.57,
+        "emotion": 0.204,
+        "tom": 0.042
+      },
+      {
+        "language": 0.796,
+        "reasoning": 0.59,
+        "emotion": 0.224,
+        "tom": 0.25
+      },
+      {
+        "language": 0.79,
+        "reasoning": 0.376,
+        "emotion": 0.198,
+        "tom": 0.306
+      },
+      {
+        "language": 0.804,
+        "reasoning": 0.6,
+        "emotion": 0.192,
+        "tom": 0.192
+      },
+      {
+        "language": 0.814,
+        "reasoning": 0.46,
+        "emotion": 0.284,
+        "tom": 0.326
+      }
+    ]
+  }
+}
