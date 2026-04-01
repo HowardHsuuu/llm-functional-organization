@@ -4,6 +4,7 @@ transformers>=4.40
 datasets==3.5.1
 numpy>=1.24
 pyyaml
+accelerate
 
 # Analysis
 scipy>=1.11
