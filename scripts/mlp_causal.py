@@ -90,10 +90,11 @@ def mlp_neuron_localization(target_intermediates, control_intermediates, top_k_p
             t_val, _ = ttest_ind(T[:, d], C[:, d], equal_var=False)
             t_vals[d] = t_val
         t_vals = np.nan_to_num(t_vals, nan=0.0, posinf=0.0, neginf=0.0)
-        threshold = np.percentile(t_vals, 100 - top_k_percent)
-        selected = np.where(t_vals >= threshold)[0].tolist()
-        mean_t = float(t_vals[selected].mean()) if selected else 0.0
-        max_t = float(t_vals.max())
+        abs_t = np.abs(t_vals)  # # [FIX-ABS-T 2025-04]
+        threshold = np.percentile(abs_t, 100 - top_k_percent)
+        selected = np.where(abs_t >= threshold)[0].tolist()
+        mean_t = float(abs_t[selected].mean()) if selected else 0.0
+        max_t = float(abs_t.max())
         results[layer] = {"t_values": t_vals, "selected_neurons": selected,
                           "n_selected": len(selected), "mean_t": mean_t, "max_t": max_t}
     return results

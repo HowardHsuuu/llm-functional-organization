@@ -213,18 +213,19 @@ def localize_component(target_acts, control_acts, component_name, top_k_percents
                 t_val, _ = ttest_ind(T[:, d], C[:, d], equal_var=False)
                 t_vals[d] = t_val
             t_vals = np.nan_to_num(t_vals, nan=0.0, posinf=0.0, neginf=0.0)
+            abs_t = np.abs(t_vals)  # # [FIX-ABS-T 2025-04]
 
             for d in range(D):
-                all_t_tuples.append((layer, d, float(t_vals[d])))
+                all_t_tuples.append((layer, d, float(abs_t[d])))
 
             top_n = max(1, int(D * 0.01))
             per_layer_stats[layer] = {
                 "n_units": D,
-                "mean_top1pct": float(np.mean(np.sort(t_vals)[-top_n:])),
-                "max_t": float(t_vals.max()),
+                "mean_top1pct_abs": float(np.mean(np.sort(abs_t)[-top_n:])),
+                "max_abs_t": float(abs_t.max()),
             }
 
-    # Sort globally by t-value (descending)
+    # Sort globally by |t| (descending) — # [FIX-ABS-T 2025-04]
     all_t_tuples.sort(key=lambda x: x[2], reverse=True)
 
     # Total units

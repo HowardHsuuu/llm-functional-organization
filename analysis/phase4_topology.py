@@ -34,7 +34,10 @@ def build_sparse_graph(
 
     W_pos = W.copy()
     np.fill_diagonal(W_pos, 0)
-    W_pos[W_pos < 0] = 0
+    # [FIX-ABS-CORR 2025-04] use |W| so anti-correlated neurons
+    # (target-preferring vs control-preferring in the same domain
+    # under abs-t selection) still form within-network edges.
+    W_pos = np.abs(W_pos)
 
     upper_tri = W_pos[np.triu_indices_from(W_pos, k=1)]
     threshold_value = np.percentile(upper_tri, threshold_percentile)

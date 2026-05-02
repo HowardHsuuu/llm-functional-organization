@@ -363,8 +363,10 @@ def get_per_layer_neuron_sets(
             for d in range(T.shape[1]):
                 t_val, _ = ttest_ind(T[:, d], C[:, d], equal_var=False)
                 t_vals[d] = t_val
-            threshold = np.percentile(t_vals, 100 - top_k_percent)
-            dims = np.where(t_vals >= threshold)[0].tolist()
+            # # [FIX-ABS-T 2025-04]: select by |t|, not signed t
+            abs_t = np.abs(np.nan_to_num(t_vals, nan=0.0, posinf=0.0, neginf=0.0))
+            threshold = np.percentile(abs_t, 100 - top_k_percent)
+            dims = np.where(abs_t >= threshold)[0].tolist()
             result[cat][layer] = dims
     return result
 
@@ -401,8 +403,11 @@ def run_experiment_1_sweep(
         for d in range(D):
             t_val, _ = ttest_ind(T[:, d], C[:, d], equal_var=False)
             t_vals[d] = t_val
-        sorted_desc = np.argsort(t_vals)[::-1]
-        sorted_asc = np.argsort(t_vals)
+        t_vals = np.nan_to_num(t_vals, nan=0.0, posinf=0.0, neginf=0.0)
+        abs_t = np.abs(t_vals)
+        # # [FIX-ABS-T 2025-04]: rank by |t|; anti-selective = lowest |t|
+        sorted_desc = np.argsort(abs_t)[::-1]
+        sorted_asc = np.argsort(abs_t)
 
         results[ablate_domain] = {}
         print(f"  Computing baseline...")
@@ -496,7 +501,10 @@ def run_experiment_2_matrix(
         for d in range(D):
             t_val, _ = ttest_ind(T[:, d], C[:, d], equal_var=False)
             t_vals[d] = t_val
-        sorted_desc = np.argsort(t_vals)[::-1]
+        t_vals = np.nan_to_num(t_vals, nan=0.0, posinf=0.0, neginf=0.0)
+        abs_t = np.abs(t_vals)
+        # # [FIX-ABS-T 2025-04]: rank by |t|
+        sorted_desc = np.argsort(abs_t)[::-1]
         domain_dims[cat] = sorted_desc[:top_k].tolist()
 
     print("  Computing baselines...")
