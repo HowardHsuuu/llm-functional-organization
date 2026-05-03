@@ -1,0 +1,295 @@
+import numpy as np
+
+from brainlike_eval.config import run_tag
+from brainlike_eval.data.loaders import (
+    load_bigtom_analysis,
+    load_emotion_analysis,
+    load_envent_appraisal_localizer,
+    prontoqa_sample_from_item,
+)
+from brainlike_eval.phases.geometry import linear_cka
+from brainlike_eval.phases.localization import iou, topk_mask
+from brainlike_eval.phases.directions import dim_select, mean_diff_direction
+from brainlike_eval.phases.dissociation import extract_cross_task_matrix
+from brainlike_eval.phases.robustness import iou_chance_baseline
+from brainlike_eval.phases.rsa import run_domain_rsa
+from brainlike_eval.plotting.paper import _pair_matrix, generate_standard_figures
+from brainlike_eval.summary import format_summary, summarize_run
+
+
+def test_topk_mask_selects_expected_fraction():
+    t = np.arange(100)
+    mask = topk_mask(t, 10.0)
+    assert mask.sum() == 10
+
+
+def test_iou():
+    a = np.array([True, True, False])
+    b = np.array([False, True, True])
+    assert iou(a, b) == 1 / 3
+
+
+def test_linear_cka_identity_is_high():
+    rng = np.random.RandomState(0)
+    x = rng.randn(20, 8)
+    assert linear_cka(x, x) > 0.99
+
+
+def test_pair_matrix_accepts_clean_keys():
+    matrix = _pair_matrix({"language_vs_reasoning": 0.25, "tom_vs_emotion": 0.5})
+    assert matrix[0, 1] == 0.25
+    assert matrix[2, 3] == 0.5
+
+
+def test_generate_standard_figures_smoke(tmp_path):
+    results = tmp_path / "results"
+    figures = tmp_path / "figures"
+    results.mkdir()
+    (results / "phase1_localization.json").write_text(
+        """{
+          "per_layer": {
+            "language": {"layers": [{"mean_abs_t": 1.0}, {"mean_abs_t": 2.0}]},
+            "reasoning": {"layers": [{"mean_abs_t": 0.5}, {"mean_abs_t": 1.5}]},
+            "emotion": {"layers": [{"mean_abs_t": 0.2}, {"mean_abs_t": 0.4}]},
+            "tom": {"layers": [{"mean_abs_t": 0.3}, {"mean_abs_t": 0.7}]}
+          }
+        }""",
+        encoding="utf-8",
+    )
+    (results / "phase2_geometry.json").write_text(
+        """{
+          "pairwise_cka": {
+            "language_vs_reasoning": 0.2,
+            "language_vs_emotion": 0.1,
+            "language_vs_tom": 0.3,
+            "reasoning_vs_emotion": 0.15,
+            "reasoning_vs_tom": 0.25,
+            "emotion_vs_tom": 0.12
+          },
+          "layerwise_cka": {
+            "language_vs_reasoning": [0.1, 0.2],
+            "language_vs_emotion": [0.1, 0.1],
+            "language_vs_tom": [0.2, 0.3],
+            "reasoning_vs_emotion": [0.1, 0.15],
+            "reasoning_vs_tom": [0.2, 0.25],
+            "emotion_vs_tom": [0.1, 0.12]
+          }
+        }""",
+        encoding="utf-8",
+    )
+    np.save(results / "connectivity_matrix.npy", np.eye(4, dtype=np.float32))
+    (results / "phase3_connectivity.json").write_text(
+        """{"neuron_labels": [["language", 0], ["reasoning", 1], ["emotion", 2], ["tom", 3]]}""",
+        encoding="utf-8",
+    )
+    (results / "phase3_topology.json").write_text(
+        """{"brain_likeness": {"component_scores": {"specialization": 0.5, "small_world": 0.4}, "composite_score": 0.45}}""",
+        encoding="utf-8",
+    )
+
+    written = generate_standard_figures(results, figures, formats=("png",))
+    stems = {path.stem for path in written}
+    assert "fig1_per_layer_selectivity" in stems
+    assert "fig2_cka_heatmap" in stems
+    assert "fig4_cka_layer_evolution" in stems
+    assert "fig_connectivity_matrix" in stems
+    assert "fig_topology_summary" in stems
+
+
+def test_dim_direction_and_select():
+    target = np.zeros((8, 6))
+    control = np.zeros((8, 6))
+    target[:, 2] = 3.0
+    control[:, 4] = 4.0
+    selected = dim_select(target, control, k_count=2)
+    assert set(selected.tolist()) == {2, 4}
+    direction = mean_diff_direction(target, control, normalize=False)
+    assert direction[2] == 3.0
+    assert direction[4] == -4.0
+
+
+def test_cross_task_matrix_sigma_ic_smoke():
+    domains = ["language", "reasoning", "emotion", "tom"]
+    exp1 = {}
+    for ablate in domains:
+        baseline = {domain: {"loss": 1.0} for domain in domains}
+        specific = {
+            domain: {"loss": 1.5 if domain == ablate else 1.1}
+            for domain in domains
+        }
+        random_runs = [
+            {domain: {"loss": 1.05} for domain in domains},
+            {domain: {"loss": 1.06} for domain in domains},
+        ]
+        exp1[ablate] = {
+            "baseline": baseline,
+            "sweep": {
+                "10": {
+                    "domain_specific": specific,
+                    "anti_selective": {domain: {"loss": 1.02} for domain in domains},
+                    "random_runs": random_runs,
+                }
+            },
+        }
+    matrix = extract_cross_task_matrix(exp1, 10, n_permutations=10, n_bootstrap=10)
+    assert matrix["IC"]["language"] > 0
+    assert matrix["IC_pvalue_permutation"]["language"] > 0
+    assert matrix["sigma_matrix"]["language"]["language"] is not None
+
+
+def test_iou_chance_baseline():
+    chance = iou_chance_baseline(1000, 1.0)
+    assert chance["k"] == 10
+    assert chance["expected_iou"] > 0
+
+
+def test_run_tag_includes_analysis_suffix():
+    config = {
+        "model": {"name": "meta-llama/Llama-3.2-1B", "pooling": "last_token"},
+        "data": {"samples_per_category": 500, "debug_samples": 50},
+        "paths": {"tag_suffix": "prontoqa_bigtom"},
+    }
+    assert run_tag(config) == "Llama-3.2-1B_n500_prontoqa_bigtom"
+
+
+def test_prontoqa_sample_formatter():
+    sample = prontoqa_sample_from_item(
+        {
+            "id": "example1",
+            "context": "Every cat is a mammal. Max is a cat.",
+            "question": "Is Max a mammal?",
+            "options": ["A) True", "B) False"],
+            "answer": "A",
+        },
+        "Facts: {context}\nQuestion: {question}\nA) {A} B) {B}\nAnswer:",
+    )
+    assert sample is not None
+    assert sample.category == "reasoning"
+    assert sample.meta["source"] == "prontoqa"
+    assert "Every cat is a mammal" in sample.text
+    assert "A) True" in sample.text
+
+
+def test_bigtom_analysis_loader_uses_local_conditions(tmp_path):
+    cond = tmp_path / "conditions" / "0_forward_belief_false_belief"
+    cond.mkdir(parents=True)
+    (cond / "stories.csv").write_text(
+        "Ava put the book in the box.;Where does Ava think the book is?;in the box;on the shelf\n",
+        encoding="utf-8",
+    )
+    config = {
+        "data": {"tom": {"bigtom_dir": str(tmp_path / "conditions")}},
+        "prompts": {"tom_tomi": "{story}\nQuestion: {question}\nYour answer is:"},
+    }
+    samples = load_bigtom_analysis(config, n=10, seed=0)
+    assert len(samples) == 1
+    assert samples[0].meta["source"] == "bigtom_analysis"
+    assert samples[0].meta["condition"] == "0_forward_belief_false_belief"
+    assert "Ava put the book" in samples[0].text
+
+
+def test_domain_rsa_detects_domain_structure():
+    rng = np.random.RandomState(0)
+    hidden = {}
+    for idx, domain in enumerate(["language", "reasoning", "emotion", "tom"]):
+        base = np.zeros(6)
+        base[idx] = 5.0
+        hidden[domain] = (base + 0.05 * rng.randn(10, 3, 6)).astype(np.float32)
+    result = run_domain_rsa(
+        hidden,
+        layer=-1,
+        n_per_domain=8,
+        n_permutations=5,
+        layerwise=True,
+        seed=0,
+    )
+    target = result["target_layer"]
+    assert target["rsa_spearman"] > 0.5
+    assert target["between_minus_within"] > 0
+    assert len(result["layerwise"]) == 3
+
+
+def test_envent_loader_uses_released_csv_schema(tmp_path):
+    stim_dir = tmp_path / "emotion_appraisal"
+    stim_dir.mkdir()
+    header = (
+        "round_number,emotion,text_id,hidden_emo_text,predict_event,pleasantness,"
+        "other_responsblt,chance_control\n"
+    )
+    train_rows = [
+        "round-2,joy,1,I got the job I wanted.,5,5,1,1\n",
+        "round-2,sadness,2,My friend moved away.,3,1,1,2\n",
+        "round-2,anger,3,Someone scratched my car.,4,1,5,1\n",
+    ]
+    val_rows = ["round-2,guilt,4,I forgot my sister's birthday.,4,1,1,1\n"]
+    (stim_dir / "enVent_gen_Data.csv").write_text(header + "".join(train_rows), encoding="utf-8")
+    (stim_dir / "enVent_val_Data.csv").write_text(header + "".join(val_rows), encoding="utf-8")
+    (stim_dir / "enVent_val_NoText.csv").write_text(
+        "round_number,emotion,text_id,pleasantness\nround-2,guilt,4,1\n",
+        encoding="utf-8",
+    )
+    config = {
+        "data": {
+            "emotion": {
+                "localizer": "envent_appraisal",
+                "envent_dir": str(stim_dir),
+                "envent_localizer_files": ["enVent_gen_Data.csv"],
+                "envent_analysis_files": ["enVent_val_Data.csv"],
+                "envent_prompt_index": 0,
+                "envent_shots": ["joy", "sadness"],
+            }
+        }
+    }
+
+    target, control = load_envent_appraisal_localizer(config, "{text}", n=3, seed=0)
+    assert len(target) == len(control) == 3
+    assert "What are the inferred emotions" in target[0].text
+    assert "What is the first word" in control[0].text
+    assert target[0].meta["raw_text"] == control[0].meta["raw_text"]
+    assert target[0].meta["source"] == "envent_appraisal"
+    assert "pleasantness" in target[0].meta["appraisals"]
+
+    analysis = load_emotion_analysis(config, "{text}", n=1, seed=0)
+    assert analysis[0].meta["source_file"] == "enVent_val_Data.csv"
+    assert analysis[0].meta["condition"] == "emotion_analysis"
+
+    config["data"]["emotion"]["envent_analysis_files"] = ["enVent_val_NoText.csv"]
+    analysis = load_emotion_analysis(config, "{text}", n=1, seed=0)
+    assert analysis[0].meta["source_file"] == "enVent_gen_Data.csv"
+
+
+def test_summarize_run_smoke(tmp_path):
+    results = tmp_path / "results"
+    causal = results / "causal_validation"
+    causal.mkdir(parents=True)
+    (results / "phase1_localization.json").write_text(
+        """{"per_layer": {"language": {"layers": [{"mean_abs_t": 1.0}, {"mean_abs_t": 3.0}]}}}""",
+        encoding="utf-8",
+    )
+    (results / "phase2_geometry.json").write_text(
+        """{"pairwise_cka": {"language_vs_reasoning": 0.2}, "compactness": {"language": 0.9}}""",
+        encoding="utf-8",
+    )
+    (results / "phase3_rsa.json").write_text(
+        """{"target_layer": {"layer": 1, "rsa_spearman": 0.3, "p_value_greater": 0.01, "between_minus_within": 0.2},
+            "layerwise": [{"layer": 0, "rsa_spearman": 0.1, "between_minus_within": 0.05},
+                          {"layer": 1, "rsa_spearman": 0.3, "between_minus_within": 0.2}]}""",
+        encoding="utf-8",
+    )
+    (causal / "exp1_sweep.json").write_text(
+        """{"language": {"baseline": {"language": {"loss": 1.0}},
+            "sweep": {"10": {"domain_specific": {"language": {"loss": 1.4}},
+                             "random_runs": [{"language": {"loss": 1.1}}]}}}}""",
+        encoding="utf-8",
+    )
+    (causal / "cross_task_matrix.json").write_text(
+        """{"available_k": [10], "matrices": {"10": {"IC": {"language": 0.2},
+            "IC_pvalue_permutation": {"language": 0.01},
+            "IC_ci95": {"language": [0.1, 0.3]}}}}""",
+        encoding="utf-8",
+    )
+    summary = summarize_run(results)
+    text = format_summary(summary)
+    assert summary["phase1_peaks"]["language"]["peak_layer"] == 1
+    assert "Phase 3 RSA Target" in text
+    assert "self-random=0.3000" in text

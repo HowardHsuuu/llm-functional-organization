@@ -1,22 +1,13 @@
-# Core
 torch>=2.0
 transformers>=4.40
 datasets==3.5.1
-numpy>=1.24
-pyyaml
 accelerate
-
-# Analysis
+numpy>=1.24
 scipy>=1.11
 scikit-learn>=1.3
-
-# Graph analysis (Phase 4)
+pyyaml
 networkx>=3.0
 python-louvain>=0.16
-
-# Visualization
 matplotlib>=3.7
 seaborn>=0.12
 
-# Optional: dimensionality reduction for visualization
-# umap-learn>=0.5

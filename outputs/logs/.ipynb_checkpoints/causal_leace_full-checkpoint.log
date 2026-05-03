@@ -1,47 +1,0 @@
-======================================================================
-CAUSAL VALIDATION VIA CONCEPT ERASURE
-  Direction method: leace
-======================================================================
-
-  Computing erasure directions...
-  language: target=(240, 32, 4096), control=(240, 32, 4096)
-  reasoning: target=(100, 32, 4096), control=(100, 32, 4096)
-  emotion: target=(500, 32, 4096), control=(500, 32, 4096)
-  tom: target=(200, 32, 4096), control=(200, 32, 4096)
-    language: 32 layers, norm range [1.0000, 1.0000]
-    reasoning: 32 layers, norm range [1.0000, 1.0000]
-    emotion: 32 layers, norm range [1.0000, 1.0000]
-    tom: 32 layers, norm range [1.0000, 1.0000]
-  Saved: outputs/results/Llama-3.1-8B_n500/causal_leace_leace/directions.json
-
-  Loading model...
-Loading model: meta-llama/Llama-3.1-8B
-  dtype: float16, device: auto, random_init: False
-`torch_dtype` is deprecated! Use `dtype` instead!
-The following generation flags are not valid and may be ignored: ['output_hidden_states']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   0%|          | 1/291 [00:00<01:36,  3.01it/s]Loading weights:   1%|          | 2/291 [00:00<00:57,  5.02it/s]Loading weights:   5%|▍         | 14/291 [00:00<00:07, 38.38it/s]Loading weights:   8%|▊         | 23/291 [00:00<00:05, 48.71it/s]Loading weights:  13%|█▎        | 37/291 [00:00<00:03, 73.47it/s]Loading weights:  17%|█▋        | 49/291 [00:00<00:03, 66.98it/s]Loading weights:  22%|██▏       | 63/291 [00:01<00:03, 75.29it/s]Loading weights:  25%|██▍       | 72/291 [00:01<00:03, 66.03it/s]Loading weights:  28%|██▊       | 81/291 [00:01<00:02, 70.93it/s]Loading weights:  31%|███       | 90/291 [00:01<00:02, 73.56it/s]Loading weights:  34%|███▎      | 98/291 [00:01<00:02, 67.78it/s]Loading weights:  36%|███▋      | 106/291 [00:01<00:02, 66.78it/s]Loading weights:  40%|████      | 117/291 [00:01<00:02, 71.98it/s]Loading weights:  43%|████▎     | 125/291 [00:02<00:02, 65.65it/s]Loading weights:  45%|████▌     | 132/291 [00:02<00:02, 66.57it/s]Loading weights:  48%|████▊     | 141/291 [00:02<00:02, 70.94it/s]Loading weights:  51%|█████     | 149/291 [00:02<00:02, 59.53it/s]Loading weights:  55%|█████▍    | 159/291 [00:02<00:01, 68.49it/s]Loading weights:  58%|█████▊    | 168/291 [00:02<00:01, 70.58it/s]Loading weights:  62%|██████▏   | 181/291 [00:02<00:01, 81.30it/s]Loading weights:  66%|██████▋   | 193/291 [00:02<00:01, 88.95it/s]Loading weights:  70%|██████▉   | 203/291 [00:03<00:01, 73.00it/s]Loading weights:  73%|███████▎  | 211/291 [00:03<00:01, 69.69it/s]Loading weights:  76%|███████▌  | 220/291 [00:03<00:01, 62.68it/s]Loading weights:  79%|███████▊  | 229/291 [00:03<00:00, 68.05it/s]Loading weights:  82%|████████▏ | 238/291 [00:03<00:00, 69.30it/s]Loading weights:  85%|████████▌ | 248/291 [00:03<00:00, 64.05it/s]Loading weights:  88%|████████▊ | 257/291 [00:03<00:00, 64.19it/s]Loading weights:  93%|█████████▎| 270/291 [00:04<00:00, 72.34it/s]Loading weights:  97%|█████████▋| 283/291 [00:04<00:00, 82.06it/s]Loading weights: 100%|██████████| 291/291 [00:04<00:00, 67.22it/s]
-  Loaded: 32 layers, hidden_size=4096
-  Parameters: 8030.3M
-
-  Loading evaluation data...
-  Loading Language eval (BLiMP)...
-    500 BLiMP pairs
-  Loading Reasoning eval (ARC-Challenge)...
-    500 ARC items
-  Loading Emotion eval (GoEmotions)...
-    500 GoEmotions items
-  Loading ToM eval (ExploreToM)...
-    500 ExploreToM items
-
-  Computing baseline...
-  Baseline (52s):
-    language: 0.8020
-    reasoning: 0.6280
-    emotion: 0.2640
-    tom: 0.2400
-
-======================================================================
-EXPERIMENT 1: All-Layer Concept Erasure (4×4 matrix)
-======================================================================
-
-  Erasing: language

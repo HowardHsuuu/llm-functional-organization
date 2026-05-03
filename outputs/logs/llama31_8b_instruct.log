@@ -1,353 +1,0 @@
-`torch_dtype` is deprecated! Use `dtype` instead!
-============================================================
-D3: Brain-like Evaluation of LLM Functional Organization
-============================================================
-Mode: FULL
-Model: meta-llama/Llama-3.1-8B-Instruct
-
-Loading model: meta-llama/Llama-3.1-8B-Instruct
-  dtype: float16, device: auto, random_init: False
-Fetching 4 files:   0%|          | 0/4 [00:00<?, ?it/s]Fetching 4 files:  25%|██▌       | 1/4 [00:07<00:22,  7.38s/it]Fetching 4 files: 100%|██████████| 4/4 [00:07<00:00,  1.84s/it]
-The following generation flags are not valid and may be ignored: ['output_hidden_states']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   2%|▏         | 5/291 [00:00<00:07, 37.07it/s]Loading weights:   4%|▍         | 13/291 [00:00<00:05, 48.74it/s]Loading weights:   8%|▊         | 22/291 [00:00<00:04, 63.33it/s]Loading weights:  11%|█         | 31/291 [00:00<00:04, 56.48it/s]Loading weights:  14%|█▎        | 40/291 [00:00<00:04, 52.23it/s]Loading weights:  17%|█▋        | 49/291 [00:00<00:04, 58.30it/s]Loading weights:  19%|█▉        | 56/291 [00:00<00:03, 59.28it/s]Loading weights:  22%|██▏       | 63/291 [00:01<00:04, 55.68it/s]Loading weights:  24%|██▎       | 69/291 [00:01<00:04, 47.96it/s]Loading weights:  26%|██▌       | 76/291 [00:01<00:04, 48.05it/s]Loading weights:  29%|██▉       | 85/291 [00:01<00:04, 46.12it/s]Loading weights:  33%|███▎      | 95/291 [00:01<00:04, 48.28it/s]Loading weights:  35%|███▌      | 103/291 [00:01<00:03, 52.80it/s]Loading weights:  39%|███▉      | 113/291 [00:02<00:03, 53.02it/s]Loading weights:  42%|████▏     | 121/291 [00:02<00:03, 49.97it/s]Loading weights:  45%|████▍     | 130/291 [00:02<00:02, 54.85it/s]Loading weights:  48%|████▊     | 139/291 [00:02<00:02, 51.25it/s]Loading weights:  50%|████▉     | 145/291 [00:02<00:02, 50.66it/s]Loading weights:  54%|█████▍    | 157/291 [00:03<00:02, 46.70it/s]Loading weights:  56%|█████▌    | 163/291 [00:03<00:02, 48.35it/s]Loading weights:  59%|█████▉    | 171/291 [00:03<00:02, 53.81it/s]Loading weights:  61%|██████    | 177/291 [00:03<00:02, 49.71it/s]Loading weights:  63%|██████▎   | 184/291 [00:03<00:02, 49.62it/s]Loading weights:  66%|██████▋   | 193/291 [00:03<00:01, 49.93it/s]Loading weights:  69%|██████▉   | 202/291 [00:03<00:01, 49.80it/s]Loading weights:  73%|███████▎  | 211/291 [00:04<00:01, 46.26it/s]Loading weights:  76%|███████▌  | 220/291 [00:04<00:01, 46.48it/s]Loading weights:  79%|███████▊  | 229/291 [00:04<00:01, 52.11it/s]Loading weights:  82%|████████▏ | 238/291 [00:04<00:01, 51.21it/s]Loading weights:  85%|████████▍ | 247/291 [00:04<00:00, 54.60it/s]Loading weights:  88%|████████▊ | 256/291 [00:05<00:00, 46.57it/s]Loading weights:  90%|█████████ | 262/291 [00:05<00:00, 47.71it/s]Loading weights:  93%|█████████▎| 270/291 [00:05<00:00, 53.55it/s]Loading weights:  95%|█████████▍| 276/291 [00:05<00:00, 48.52it/s]Loading weights:  98%|█████████▊| 284/291 [00:05<00:00, 53.24it/s]Loading weights: 100%|██████████| 291/291 [00:05<00:00, 52.09it/s]
-  Loaded: 32 layers, hidden_size=4096
-  Parameters: 8030.3M
-============================================================
-Loading LOCALIZER data (FULL mode)
-============================================================
-
-[1/4] Language localizer (sentences vs nonwords)...
-  -> 240 target, 240 control
-
-[2/4] Reasoning localizer (hard vs easy arithmetic)...
-  -> 100 target, 100 control
-
-[3/4] Emotion localizer (emotional vs neutral)...
-  -> 500 target, 500 control
-
-[4/4] ToM localizer (false-belief vs true-belief)...
-  -> 200 target, 200 control
-
-  Extracting language_target: 240 samples, 30 batches
-    Batch 10/30 done
-    Batch 20/30 done
-    Batch 30/30 done
-  Final shape: (240, 32, 4096)
-  Saved hidden states: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/language_target_hidden_states.npy (125.8 MB)
-  Saved metadata: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/language_target_metadata.json
-
-  Extracting language_control: 240 samples, 30 batches
-    Batch 10/30 done
-    Batch 20/30 done
-    Batch 30/30 done
-  Final shape: (240, 32, 4096)
-  Saved hidden states: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/language_control_hidden_states.npy (125.8 MB)
-  Saved metadata: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/language_control_metadata.json
-
-  Extracting reasoning_target: 100 samples, 13 batches
-    Batch 10/13 done
-    Batch 13/13 done
-  Final shape: (100, 32, 4096)
-  Saved hidden states: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/reasoning_target_hidden_states.npy (52.4 MB)
-  Saved metadata: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/reasoning_target_metadata.json
-
-  Extracting reasoning_control: 100 samples, 13 batches
-    Batch 10/13 done
-    Batch 13/13 done
-  Final shape: (100, 32, 4096)
-  Saved hidden states: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/reasoning_control_hidden_states.npy (52.4 MB)
-  Saved metadata: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/reasoning_control_metadata.json
-
-  Extracting emotion_target: 500 samples, 63 batches
-    Batch 10/63 done
-    Batch 20/63 done
-    Batch 30/63 done
-    Batch 40/63 done
-    Batch 50/63 done
-    Batch 60/63 done
-    Batch 63/63 done
-  Final shape: (500, 32, 4096)
-  Saved hidden states: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/emotion_target_hidden_states.npy (262.1 MB)
-  Saved metadata: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/emotion_target_metadata.json
-
-  Extracting emotion_control: 500 samples, 63 batches
-    Batch 10/63 done
-    Batch 20/63 done
-    Batch 30/63 done
-    Batch 40/63 done
-    Batch 50/63 done
-    Batch 60/63 done
-    Batch 63/63 done
-  Final shape: (500, 32, 4096)
-  Saved hidden states: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/emotion_control_hidden_states.npy (262.1 MB)
-  Saved metadata: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/emotion_control_metadata.json
-
-  Extracting tom_target: 200 samples, 25 batches
-    Batch 10/25 done
-    Batch 20/25 done
-    Batch 25/25 done
-  Final shape: (200, 32, 4096)
-  Saved hidden states: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/tom_target_hidden_states.npy (104.9 MB)
-  Saved metadata: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/tom_target_metadata.json
-
-  Extracting tom_control: 200 samples, 25 batches
-    Batch 10/25 done
-    Batch 20/25 done
-    Batch 25/25 done
-  Final shape: (200, 32, 4096)
-  Saved hidden states: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/tom_control_hidden_states.npy (104.9 MB)
-  Saved metadata: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/tom_control_metadata.json
-============================================================
-Loading ANALYSIS data (FULL mode, target=500/category)
-============================================================
-
-[1/4] Language...
-  -> 240 samples
-
-[2/4] Reasoning...
-  -> 1100 samples
-
-[3/4] Emotion...
-  -> 500 samples
-
-[4/4] ToM / Social Cognition...
-  Loaded 250 ExploreToM samples
-  Loaded 250 Social IQa samples
-  -> 500 samples
-
-Total: 2340 samples across 4 categories
-
-  Extracting language: 240 samples, 30 batches
-    Batch 10/30 done
-    Batch 20/30 done
-    Batch 30/30 done
-  Final shape: (240, 32, 4096)
-  Saved hidden states: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/language_hidden_states.npy (125.8 MB)
-  Saved metadata: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/language_metadata.json
-
-  Extracting reasoning: 1100 samples, 138 batches
-    Batch 10/138 done
-    Batch 20/138 done
-    Batch 30/138 done
-    Batch 40/138 done
-    Batch 50/138 done
-    Batch 60/138 done
-    Batch 70/138 done
-    Batch 80/138 done
-    Batch 90/138 done
-    Batch 100/138 done
-    Batch 110/138 done
-    Batch 120/138 done
-    Batch 130/138 done
-    Batch 138/138 done
-  Final shape: (1100, 32, 4096)
-  Saved hidden states: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/reasoning_hidden_states.npy (576.7 MB)
-  Saved metadata: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/reasoning_metadata.json
-
-  Extracting emotion: 500 samples, 63 batches
-    Batch 10/63 done
-    Batch 20/63 done
-    Batch 30/63 done
-    Batch 40/63 done
-    Batch 50/63 done
-    Batch 60/63 done
-    Batch 63/63 done
-  Final shape: (500, 32, 4096)
-  Saved hidden states: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/emotion_hidden_states.npy (262.1 MB)
-  Saved metadata: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/emotion_metadata.json
-
-  Extracting tom: 500 samples, 63 batches
-    Batch 10/63 done
-    Batch 20/63 done
-    Batch 30/63 done
-    Batch 40/63 done
-    Batch 50/63 done
-    Batch 60/63 done
-    Batch 63/63 done
-  Final shape: (500, 32, 4096)
-  Saved hidden states: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/tom_hidden_states.npy (262.1 MB)
-  Saved metadata: outputs/hidden_states/Llama-3.1-8B-Instruct_n500/tom_metadata.json
-Loaded language_target: shape=(240, 32, 4096)
-Loaded language_control: shape=(240, 32, 4096)
-Loaded reasoning_target: shape=(100, 32, 4096)
-Loaded reasoning_control: shape=(100, 32, 4096)
-Loaded emotion_target: shape=(500, 32, 4096)
-Loaded emotion_control: shape=(500, 32, 4096)
-Loaded tom_target: shape=(200, 32, 4096)
-Loaded tom_control: shape=(200, 32, 4096)
-Loaded language: shape=(240, 32, 4096)
-Loaded reasoning: shape=(1100, 32, 4096)
-Loaded emotion: shape=(500, 32, 4096)
-Loaded tom: shape=(500, 32, 4096)
-
-Localizer: 8 arrays, Analysis: 4 arrays
-============================================================
-Phase 2: Contrast-Based Functional Localization
-============================================================
-
---- Selectivity (Welch's t-test, top 1.0%) ---
-  language: 41 dims selected, mean t = 52.234, max t = 65.734
-  reasoning: 41 dims selected, mean t = 15.129, max t = 19.240
-  emotion: 41 dims selected, mean t = 6.001, max t = 8.072
-  tom: 41 dims selected, mean t = 14.110, max t = 18.837
-
---- Pairwise Overlap (IoU) ---
-  language vs reasoning: IoU = 0.0000
-  language vs emotion: IoU = 0.0123
-  language vs tom: IoU = 0.0000
-  reasoning vs emotion: IoU = 0.0000
-  reasoning vs tom: IoU = 0.0000
-  emotion vs tom: IoU = 0.0123
-
---- Dimension Sharing ---
-  In no network: 3934 dims
-  In 1 network: 160 dims
-  In 2 networks: 2 dims
-
---- Per-Layer Localization ---
-  language: peak at layer 10 (mean t = 64.349)
-  reasoning: peak at layer 31 (mean t = 15.129)
-  emotion: peak at layer 7 (mean t = 6.665)
-  tom: peak at layer 13 (mean t = 31.685)
-Results saved: outputs/results/Llama-3.1-8B-Instruct_n500/phase2_localization.json
-
-============================================================
-Phase 1: Representation Geometry
-============================================================
-
---- Compactness ---
-  language: 0.9358
-  reasoning: 0.8961
-  emotion: 0.8669
-  tom: 0.8353
-
---- Pairwise CKA ---
-  language vs reasoning: CKA = 0.1277
-  language vs emotion: CKA = 0.1032
-  language vs tom: CKA = 0.0681
-  reasoning vs emotion: CKA = 0.0511
-  reasoning vs tom: CKA = 0.0278
-  emotion vs tom: CKA = 0.0282
-  -> 5/6 matched
-
---- CKA Layer Evolution ---
-  language vs reasoning: min CKA at layer 0 (0.0469)
-  language vs emotion: min CKA at layer 0 (0.0563)
-  language vs tom: min CKA at layer 0 (0.0361)
-  reasoning vs emotion: min CKA at layer 0 (0.0145)
-  reasoning vs tom: min CKA at layer 3 (0.0078)
-  emotion vs tom: min CKA at layer 0 (0.0157)
-
---- t-SNE ---
-  Computed: (2340, 2)
-
-============================================================
-Restricted Geometry Analysis (Phase 2 dimensions only)
-============================================================
-  Union of all network dims: 162 / 4096
-
---- Restricted Centroid Difference ---
-  language vs reasoning: cos = -0.8799
-  language vs emotion: cos = 0.8487
-  language vs tom: cos = -0.5673
-  reasoning vs emotion: cos = -0.8925
-  reasoning vs tom: cos = 0.3156
-  emotion vs tom: cos = -0.6763
-  -> 0/6 matched
-
---- Restricted LDA ---
-  language vs reasoning: cos = 0.0400
-  language vs emotion: cos = -0.7018
-  language vs tom: cos = -0.1023
-  reasoning vs emotion: cos = -0.1082
-  reasoning vs tom: cos = -0.8369
-  emotion vs tom: cos = -0.0613
-  -> 3/6 matched
-
---- Restricted CKA ---
-  language vs reasoning: CKA = 0.0799
-  language vs emotion: CKA = 0.0760
-  language vs tom: CKA = 0.0449
-  reasoning vs emotion: CKA = 0.0341
-  reasoning vs tom: CKA = 0.0166
-  emotion vs tom: CKA = 0.0184
-  -> 5/6 matched
-Results saved: outputs/results/Llama-3.1-8B-Instruct_n500/phase1_geometry.json
-
-Phase 1 figures saved to outputs/figures/Llama-3.1-8B-Instruct_n500
-============================================================
-Phase 3: Functional Connectivity
-============================================================
-
---- Building Activation Matrix ---
-  Activation matrix: (2340, 162)
-  Unique neurons: 162
-  Neurons per category: language=41, reasoning=41, emotion=41, tom=41
-  Multi-category neurons: 2/162
-
---- Computing Connectivity Matrix ---
-  W shape: (162, 162)
-  W range: [-0.8823, 0.8645]
-  W mean (abs): 0.2611
-
---- Within vs. Between Category Connectivity ---
-  Within-category mean:  0.0466
-  Between-category mean: -0.0046
-  Ratio: -10.17
-Results saved: outputs/results/Llama-3.1-8B-Instruct_n500/phase3_connectivity.json
-============================================================
-Phase 4: Network Topology & Brain-likeness Score
-============================================================
-
---- Building Sparse Graph ---
-  Threshold: 0.5529 (top 5%)
-  Nodes: 162, Edges: 653
-  Density: 0.0501
-
---- Modularity Analysis ---
-  Modularity Q = 0.4555
-  N communities = 70
-  NMI with task labels = 0.2883
-
---- Small-World Index (n_random=100) ---
-  Using largest connected component: 57 nodes
-  C = 0.5844 (random: 0.2730)
-  L = 2.1942 (random: 1.7372)
-  σ = 1.6949 (small-world)
-
---- Rich-Club Coefficient ---
-  Max degree: 37
-  Rich-club at k=1: 0.19241192411924118
-
---- Brain-Likeness Score ---
-  specialization: 0.2883
-  small_world: 0.6949
-  brain_predictions: 0.8333
-  COMPOSITE: 0.5738
-Results saved: outputs/results/Llama-3.1-8B-Instruct_n500/phase4_topology.json
-
-============================================================
-PIPELINE COMPLETE
-============================================================
-
---- Scale 1: Dimension-Level Selectivity ---
-  language: 41 dims, mean t = 52.234
-  reasoning: 41 dims, mean t = 15.129
-  emotion: 41 dims, mean t = 6.001
-  tom: 41 dims, mean t = 14.110
-  Max IoU: 0.0123
-  Per-layer peaks:
-    language: layer 10 (mean t = 64.349)
-    reasoning: layer 31 (mean t = 15.129)
-    emotion: layer 7 (mean t = 6.665)
-    tom: layer 13 (mean t = 31.685)
-
---- Scale 2: Representation Geometry ---
-  CKA brain predictions: 5/6
-  CKA restricted (162 dims): 5/6
-
---- Scale 3: Network Topology ---
-  Brain-likeness composite: 0.5737863625251913
-
-Results: outputs/results/Llama-3.1-8B-Instruct_n500
-Figures: outputs/figures/Llama-3.1-8B-Instruct_n500

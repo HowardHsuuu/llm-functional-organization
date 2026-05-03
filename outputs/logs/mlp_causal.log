@@ -1,341 +1,0 @@
-======================================================================
-D3 MLP Neuron-Level Causal Validation
-======================================================================
-  Model: meta-llama/Llama-3.1-8B
-  Experiments: ['M1', 'M2', 'M3', 'M4']
-
-  Loading model...
-Loading model: meta-llama/Llama-3.1-8B
-  dtype: float16, device: auto, random_init: False
-`torch_dtype` is deprecated! Use `dtype` instead!
-The following generation flags are not valid and may be ignored: ['output_hidden_states']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   0%|          | 1/291 [00:00<02:36,  1.86it/s]Loading weights:   2%|▏         | 5/291 [00:00<00:29,  9.76it/s]Loading weights:   4%|▍         | 13/291 [00:00<00:12, 22.04it/s]Loading weights:   8%|▊         | 22/291 [00:01<00:08, 31.14it/s]Loading weights:  11%|█         | 31/291 [00:01<00:06, 39.47it/s]Loading weights:  13%|█▎        | 37/291 [00:01<00:06, 38.79it/s]Loading weights:  15%|█▌        | 45/291 [00:01<00:05, 46.97it/s]Loading weights:  18%|█▊        | 51/291 [00:01<00:05, 47.14it/s]Loading weights:  20%|█▉        | 58/291 [00:01<00:05, 45.38it/s]Loading weights:  22%|██▏       | 64/291 [00:01<00:05, 40.19it/s]Loading weights:  25%|██▌       | 73/291 [00:02<00:05, 41.94it/s]Loading weights:  29%|██▉       | 85/291 [00:02<00:05, 40.23it/s]Loading weights:  32%|███▏      | 94/291 [00:02<00:04, 47.74it/s]Loading weights:  34%|███▍      | 100/291 [00:02<00:04, 43.04it/s]Loading weights:  37%|███▋      | 109/291 [00:02<00:04, 44.40it/s]Loading weights:  42%|████▏     | 121/291 [00:03<00:03, 47.72it/s]Loading weights:  45%|████▍     | 130/291 [00:03<00:03, 46.57it/s]Loading weights:  48%|████▊     | 139/291 [00:03<00:03, 46.14it/s]Loading weights:  51%|█████     | 148/291 [00:03<00:02, 53.71it/s]Loading weights:  54%|█████▍    | 157/291 [00:03<00:02, 59.37it/s]Loading weights:  57%|█████▋    | 167/291 [00:03<00:01, 65.90it/s]Loading weights:  60%|██████    | 175/291 [00:04<00:01, 59.61it/s]Loading weights:  64%|██████▎   | 185/291 [00:04<00:01, 67.01it/s]Loading weights:  66%|██████▋   | 193/291 [00:04<00:01, 58.59it/s]Loading weights:  69%|██████▉   | 202/291 [00:04<00:01, 53.48it/s]Loading weights:  73%|███████▎  | 211/291 [00:04<00:01, 59.41it/s]Loading weights:  75%|███████▍  | 218/291 [00:04<00:01, 52.88it/s]Loading weights:  77%|███████▋  | 225/291 [00:05<00:01, 47.08it/s]Loading weights:  80%|████████  | 234/291 [00:05<00:01, 46.11it/s]Loading weights:  84%|████████▍ | 244/291 [00:05<00:00, 54.93it/s]Loading weights:  86%|████████▋ | 251/291 [00:05<00:00, 57.24it/s]Loading weights:  89%|████████▊ | 258/291 [00:05<00:00, 58.38it/s]Loading weights:  91%|█████████ | 265/291 [00:05<00:00, 50.19it/s]Loading weights:  93%|█████████▎| 271/291 [00:05<00:00, 44.56it/s]Loading weights:  96%|█████████▌| 279/291 [00:06<00:00, 43.18it/s]Loading weights: 100%|██████████| 291/291 [00:06<00:00, 47.06it/s]
-  Loaded: 32 layers, hidden_size=4096
-  Parameters: 8030.3M
-  intermediate_size: 14336
-
-  Loading localizer data...
-============================================================
-Loading LOCALIZER data (FULL mode)
-============================================================
-
-[1/4] Language localizer (sentences vs nonwords)...
-  -> 240 target, 240 control
-
-[2/4] Reasoning localizer (hard vs easy arithmetic)...
-  -> 100 target, 100 control
-
-[3/4] Emotion localizer (emotional vs neutral)...
-Using the latest cached version of the dataset since google-research-datasets/go_emotions couldn't be found on the Hugging Face Hub
-Found the latest cached dataset configuration 'simplified' at /tmp/fresh_cache/google-research-datasets___go_emotions/simplified/0.0.0/add492243ff905527e67aeb8b80c082af02207c3 (last modified on Mon Mar 30 07:57:03 2026).
-  -> 500 target, 500 control
-
-[4/4] ToM localizer (false-belief vs true-belief)...
-  -> 200 target, 200 control
-    language: 240 target, 240 control
-    reasoning: 100 target, 100 control
-    emotion: 500 target, 500 control
-    tom: 200 target, 200 control
-
-  Loading evaluation data...
-  Loading Language eval data...
-    100 samples
-  Loading Reasoning eval data...
-    100 samples
-  Loading Emotion eval data...
-    100 samples
-  Loading ToM eval data...
-    100 samples
-
-======================================================================
-EXP M1: MLP Neuron Localization
-======================================================================
-
-  language: extracting MLP intermediates...
-    target: 240 samples, control: 240 samples
-    Batch 20/30
-    Batch 20/30
-/usr/local/lib/python3.12/dist-packages/scipy/stats/_stats_py.py:1171: RuntimeWarning: overflow encountered in divide
-  rel_diff = xp.max(xp.abs(a_zero_mean), axis=axis,
-    Peak layer: 22 (mean t = 60.449, max t = 97.250)
-    Last layer mean t = 59.546
-
-  reasoning: extracting MLP intermediates...
-    target: 100 samples, control: 100 samples
-    Peak layer: 6 (mean t = 15.019, max t = 22.250)
-    Last layer mean t = 12.632
-
-  emotion: extracting MLP intermediates...
-    target: 500 samples, control: 500 samples
-    Batch 20/63
-    Batch 40/63
-    Batch 60/63
-    Batch 20/63
-    Batch 40/63
-    Batch 60/63
-/usr/local/lib/python3.12/dist-packages/numpy/_core/_methods.py:208: RuntimeWarning: overflow encountered in reduce
-  ret = umr_sum(x, axis, dtype, out, keepdims=keepdims, where=where)
-    Peak layer: 7 (mean t = 6.082, max t = 9.914)
-    Last layer mean t = 4.736
-
-  tom: extracting MLP intermediates...
-    target: 200 samples, control: 200 samples
-    Batch 20/25
-    Batch 20/25
-    Peak layer: 13 (mean t = 23.855, max t = 35.062)
-    Last layer mean t = 9.803
-  Saved: outputs/results/Llama-3.1-8B_n500/mlp_causal/exp_m1_localization.json
-
-======================================================================
-EXP M2: MLP Ablation Sweep (peak layer)
-======================================================================
-  Computing baseline...
-
-  --- language (peak layer 22, 145 selective neurons) ---
-  k=1...
-    test=language: specific=+0.0002, random=+0.0000 <-
-    test=reasoning: specific=+0.0001, random=+0.0000
-    test=emotion: specific=-0.0003, random=-0.0003
-    test=tom: specific=+0.0000, random=-0.0000
-  k=5...
-    test=language: specific=-0.0004, random=+0.0003 <-
-    test=reasoning: specific=-0.0004, random=+0.0001
-    test=emotion: specific=-0.0001, random=-0.0004
-    test=tom: specific=+0.0001, random=-0.0000
-  k=10...
-    test=language: specific=-0.0006, random=+0.0010 <-
-    test=reasoning: specific=-0.0002, random=-0.0002
-    test=emotion: specific=-0.0006, random=+0.0005
-    test=tom: specific=+0.0001, random=-0.0000
-  k=20...
-    test=language: specific=+0.0011, random=-0.0000 <-
-    test=reasoning: specific=+0.0000, random=+0.0005
-    test=emotion: specific=+0.0008, random=-0.0000
-    test=tom: specific=+0.0001, random=+0.0001
-  k=50...
-    test=language: specific=+0.0033, random=-0.0015 <-
-    test=reasoning: specific=+0.0007, random=+0.0002
-    test=emotion: specific=-0.0000, random=-0.0015
-    test=tom: specific=+0.0003, random=+0.0004
-  k=100...
-    test=language: specific=+0.0005, random=-0.0037 <-
-    test=reasoning: specific=+0.0019, random=+0.0004
-    test=emotion: specific=+0.0004, random=-0.0024
-    test=tom: specific=+0.0001, random=+0.0002
-  k=200...
-    test=language: specific=-0.0072, random=+0.0001 <-
-    test=reasoning: specific=+0.0034, random=+0.0014
-    test=emotion: specific=+0.0013, random=-0.0021
-    test=tom: specific=-0.0000, random=+0.0002
-  k=500...
-    test=language: specific=-0.0072, random=-0.0073 <-
-    test=reasoning: specific=+0.0034, random=+0.0008
-    test=emotion: specific=+0.0013, random=+0.0008
-    test=tom: specific=-0.0000, random=+0.0019
-
-  --- reasoning (peak layer 6, 144 selective neurons) ---
-  k=1...
-    test=language: specific=-0.0022, random=-0.0005
-    test=reasoning: specific=-0.0002, random=+0.0000 <-
-    test=emotion: specific=-0.0013, random=-0.0004
-    test=tom: specific=-0.0000, random=-0.0000
-  k=5...
-    test=language: specific=-0.0017, random=-0.0007
-    test=reasoning: specific=+0.0008, random=-0.0002 <-
-    test=emotion: specific=+0.0001, random=+0.0001
-    test=tom: specific=-0.0002, random=+0.0001
-  k=10...
-    test=language: specific=-0.0008, random=+0.0023
-    test=reasoning: specific=+0.0010, random=-0.0008 <-
-    test=emotion: specific=-0.0005, random=+0.0054
-    test=tom: specific=-0.0003, random=-0.0000
-  k=20...
-    test=language: specific=-0.0029, random=-0.0009
-    test=reasoning: specific=+0.0023, random=-0.0006 <-
-    test=emotion: specific=-0.0019, random=-0.0024
-    test=tom: specific=-0.0004, random=+0.0002
-  k=50...
-    test=language: specific=-0.0026, random=+0.0000
-    test=reasoning: specific=+0.0002, random=-0.0008 <-
-    test=emotion: specific=-0.0038, random=-0.0030
-    test=tom: specific=-0.0001, random=+0.0005
-  k=100...
-    test=language: specific=-0.0100, random=+0.0051
-    test=reasoning: specific=-0.0032, random=-0.0013 <-
-    test=emotion: specific=-0.0031, random=+0.0050
-    test=tom: specific=+0.0000, random=-0.0003
-  k=200...
-    test=language: specific=-0.0007, random=-0.0041
-    test=reasoning: specific=-0.0036, random=+0.0035 <-
-    test=emotion: specific=+0.0085, random=-0.0055
-    test=tom: specific=+0.0007, random=+0.0001
-  k=500...
-    test=language: specific=-0.0007, random=-0.0082
-    test=reasoning: specific=-0.0036, random=+0.0104 <-
-    test=emotion: specific=+0.0085, random=-0.0113
-    test=tom: specific=+0.0007, random=+0.0009
-
-  --- emotion (peak layer 7, 144 selective neurons) ---
-  k=1...
-    test=language: specific=-0.0002, random=-0.0002
-    test=reasoning: specific=+0.0002, random=+0.0005
-    test=emotion: specific=+0.0000, random=-0.0003 <-
-    test=tom: specific=-0.0000, random=+0.0000
-  k=5...
-    test=language: specific=-0.0006, random=+0.0003
-    test=reasoning: specific=-0.0000, random=+0.0003
-    test=emotion: specific=-0.0006, random=-0.0003 <-
-    test=tom: specific=-0.0002, random=+0.0000
-  k=10...
-    test=language: specific=+0.0004, random=+0.0005
-    test=reasoning: specific=-0.0003, random=+0.0002
-    test=emotion: specific=+0.0003, random=+0.0007 <-
-    test=tom: specific=-0.0002, random=-0.0001
-  k=20...
-    test=language: specific=-0.0021, random=+0.0018
-    test=reasoning: specific=-0.0012, random=-0.0005
-    test=emotion: specific=-0.0011, random=+0.0014 <-
-    test=tom: specific=-0.0003, random=-0.0001
-  k=50...
-    test=language: specific=-0.0104, random=+0.0020
-    test=reasoning: specific=-0.0033, random=+0.0044
-    test=emotion: specific=-0.0069, random=-0.0042 <-
-    test=tom: specific=-0.0004, random=+0.0007
-  k=100...
-    test=language: specific=-0.0091, random=-0.0012
-    test=reasoning: specific=-0.0007, random=+0.0010
-    test=emotion: specific=-0.0131, random=-0.0036 <-
-    test=tom: specific=-0.0010, random=+0.0002
-  k=200...
-    test=language: specific=-0.0046, random=+0.0094
-    test=reasoning: specific=-0.0003, random=+0.0058
-    test=emotion: specific=-0.0164, random=-0.0125 <-
-    test=tom: specific=-0.0010, random=-0.0002
-  k=500...
-    test=language: specific=-0.0046, random=-0.0075
-    test=reasoning: specific=-0.0003, random=+0.0010
-    test=emotion: specific=-0.0164, random=+0.0040 <-
-    test=tom: specific=-0.0010, random=-0.0009
-
-  --- tom (peak layer 13, 145 selective neurons) ---
-  k=1...
-    test=language: specific=+0.0006, random=-0.0002
-    test=reasoning: specific=+0.0002, random=-0.0003
-    test=emotion: specific=-0.0002, random=-0.0000
-    test=tom: specific=-0.0000, random=-0.0000 <-
-  k=5...
-    test=language: specific=+0.0006, random=+0.0003
-    test=reasoning: specific=+0.0003, random=+0.0002
-    test=emotion: specific=-0.0004, random=-0.0003
-    test=tom: specific=-0.0001, random=-0.0000 <-
-  k=10...
-    test=language: specific=+0.0008, random=+0.0002
-    test=reasoning: specific=+0.0003, random=+0.0002
-    test=emotion: specific=+0.0002, random=+0.0004
-    test=tom: specific=-0.0001, random=+0.0000 <-
-  k=20...
-    test=language: specific=-0.0007, random=-0.0012
-    test=reasoning: specific=+0.0000, random=+0.0001
-    test=emotion: specific=+0.0008, random=-0.0004
-    test=tom: specific=-0.0000, random=+0.0000 <-
-  k=50...
-    test=language: specific=-0.0000, random=+0.0004
-    test=reasoning: specific=-0.0055, random=+0.0004
-    test=emotion: specific=+0.0016, random=-0.0019
-    test=tom: specific=+0.0002, random=+0.0001 <-
-  k=100...
-    test=language: specific=+0.0008, random=+0.0042
-    test=reasoning: specific=-0.0064, random=+0.0008
-    test=emotion: specific=-0.0006, random=+0.0008
-    test=tom: specific=+0.0004, random=+0.0003 <-
-  k=200...
-    test=language: specific=+0.0019, random=-0.0061
-    test=reasoning: specific=-0.0063, random=-0.0010
-    test=emotion: specific=+0.0013, random=-0.0036
-    test=tom: specific=+0.0006, random=+0.0004 <-
-  k=500...
-    test=language: specific=+0.0019, random=-0.0041
-    test=reasoning: specific=-0.0063, random=-0.0025
-    test=emotion: specific=+0.0013, random=-0.0054
-    test=tom: specific=+0.0006, random=+0.0003 <-
-  Saved: outputs/results/Llama-3.1-8B_n500/mlp_causal/exp_m2_sweep.json
-
-======================================================================
-EXP M3: MLP 4x4 Cross-Domain Matrix
-======================================================================
-  Computing baseline...
-
-  Ablating language (layer 22, 100 neurons)...
-    -> test language: dloss = +0.0005 <-
-    -> test reasoning: dloss = +0.0019
-    -> test emotion: dloss = +0.0004
-    -> test tom: dloss = +0.0001
-
-  Ablating reasoning (layer 6, 100 neurons)...
-    -> test language: dloss = -0.0100
-    -> test reasoning: dloss = -0.0032 <-
-    -> test emotion: dloss = -0.0031
-    -> test tom: dloss = +0.0000
-
-  Ablating emotion (layer 7, 100 neurons)...
-    -> test language: dloss = -0.0091
-    -> test reasoning: dloss = -0.0007
-    -> test emotion: dloss = -0.0131 <-
-    -> test tom: dloss = -0.0010
-
-  Ablating tom (layer 13, 100 neurons)...
-    -> test language: dloss = +0.0008
-    -> test reasoning: dloss = -0.0064
-    -> test emotion: dloss = -0.0006
-    -> test tom: dloss = +0.0004 <-
-
-  Null distribution (20 random ablations)...
-    10/20
-    20/20
-
-  4x4 MLP Matrix (loss increase):
-               |   langua   reason   emotio      tom
-  -------------+-----------------------------------------
-  abl_langua | +0.0005  +0.0019  +0.0004  +0.0001 
-  abl_reason | -0.0100  -0.0032  -0.0031  +0.0000 
-  abl_emotio | -0.0091  -0.0007  -0.0131  -0.0010 
-  abl_   tom | +0.0008  -0.0064  -0.0006  +0.0004 
-  Saved: outputs/results/Llama-3.1-8B_n500/mlp_causal/exp_m3_matrix.json
-
-======================================================================
-EXP M4: MLP Layer-Specific Tracing
-======================================================================
-
-  language: tracing across 32 layers...
-    layer  0: dloss(language)=-0.0331
-    layer  8: dloss(language)=-0.0012
-    layer 16: dloss(language)=-0.0062
-    layer 24: dloss(language)=-0.0037
-    layer 31: dloss(language)=+0.0258
-
-  reasoning: tracing across 32 layers...
-    layer  0: dloss(reasoning)=+0.0018
-    layer  8: dloss(reasoning)=-0.0015
-    layer 16: dloss(reasoning)=+0.0008
-    layer 24: dloss(reasoning)=-0.0075
-    layer 31: dloss(reasoning)=+0.0034
-
-  emotion: tracing across 32 layers...
-    layer  0: dloss(emotion)=+0.0009
-    layer  8: dloss(emotion)=+0.0034
-    layer 16: dloss(emotion)=-0.0142
-    layer 24: dloss(emotion)=-0.0030
-    layer 31: dloss(emotion)=+0.0024
-
-  tom: tracing across 32 layers...
-    layer  0: dloss(tom)=-0.0006
-    layer  8: dloss(tom)=+0.0004
-    layer 16: dloss(tom)=+0.0010
-    layer 24: dloss(tom)=+0.0003
-    layer 31: dloss(tom)=+0.0009
-  Saved: outputs/results/Llama-3.1-8B_n500/mlp_causal/exp_m4_layer_tracing.json
-
-======================================================================
-MLP CAUSAL VALIDATION COMPLETE
-======================================================================
-  Results: outputs/results/Llama-3.1-8B_n500/mlp_causal/

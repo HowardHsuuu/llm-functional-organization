@@ -1,9 +1,0 @@
-{
-  "D": 4096,
-  "k": 40,
-  "top_k_percent": 1.0,
-  "expected_intersection": 0.390625,
-  "expected_iou": 0.004906771344455349,
-  "p_no_overlap": 0.6740607187900862,
-  "iou_99th_percentile": 0.02564102564102564
-}

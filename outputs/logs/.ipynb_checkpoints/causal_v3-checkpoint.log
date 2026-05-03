@@ -1,27 +1,0 @@
-======================================================================
-D3 DEFINITIVE CAUSAL VALIDATION v3
-  All-Layer Global Ablation + Task-Specific Metrics
-======================================================================
-
-  Loading model...
-Loading model: meta-llama/Llama-3.1-8B
-  dtype: float16, device: auto, random_init: False
-`torch_dtype` is deprecated! Use `dtype` instead!
-The following generation flags are not valid and may be ignored: ['output_hidden_states']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   0%|          | 1/291 [00:00<01:43,  2.81it/s]Loading weights:   6%|▌         | 18/291 [00:00<00:06, 44.46it/s]Loading weights:  10%|▉         | 28/291 [00:00<00:05, 47.16it/s]Loading weights:  12%|█▏        | 36/291 [00:00<00:04, 54.29it/s]Loading weights:  15%|█▌        | 45/291 [00:01<00:04, 50.60it/s]Loading weights:  19%|█▊        | 54/291 [00:01<00:04, 58.82it/s]Loading weights:  21%|██        | 61/291 [00:01<00:04, 50.48it/s]Loading weights:  23%|██▎       | 67/291 [00:01<00:04, 50.49it/s]Loading weights:  26%|██▌       | 76/291 [00:01<00:04, 49.70it/s]Loading weights:  28%|██▊       | 82/291 [00:01<00:04, 43.05it/s]Loading weights:  31%|███       | 90/291 [00:01<00:04, 50.03it/s]Loading weights:  33%|███▎      | 96/291 [00:02<00:03, 49.40it/s]Loading weights:  35%|███▌      | 103/291 [00:02<00:04, 43.02it/s]Loading weights:  37%|███▋      | 109/291 [00:02<00:04, 38.66it/s]Loading weights:  42%|████▏     | 121/291 [00:02<00:03, 48.36it/s]Loading weights:  44%|████▎     | 127/291 [00:02<00:03, 50.65it/s]Loading weights:  46%|████▌     | 133/291 [00:02<00:03, 49.63it/s]Loading weights:  48%|████▊     | 140/291 [00:03<00:03, 46.44it/s]Loading weights:  51%|█████     | 148/291 [00:03<00:03, 43.66it/s]Loading weights:  54%|█████▍    | 157/291 [00:03<00:02, 52.69it/s]Loading weights:  56%|█████▌    | 163/291 [00:03<00:02, 45.75it/s]Loading weights:  59%|█████▉    | 171/291 [00:03<00:02, 52.52it/s]Loading weights:  61%|██████    | 177/291 [00:03<00:02, 52.09it/s]Loading weights:  63%|██████▎   | 184/291 [00:03<00:02, 46.96it/s]Loading weights:  66%|██████▋   | 193/291 [00:04<00:01, 54.28it/s]Loading weights:  68%|██████▊   | 199/291 [00:04<00:01, 47.05it/s]Loading weights:  70%|███████   | 205/291 [00:04<00:01, 46.59it/s]Loading weights:  73%|███████▎  | 211/291 [00:04<00:01, 42.31it/s]Loading weights:  76%|███████▌  | 220/291 [00:04<00:01, 40.19it/s]Loading weights:  77%|███████▋  | 225/291 [00:04<00:01, 39.19it/s]Loading weights:  80%|████████  | 234/291 [00:05<00:01, 40.75it/s]Loading weights:  84%|████████▎ | 243/291 [00:05<00:01, 42.04it/s]Loading weights:  87%|████████▋ | 252/291 [00:05<00:00, 43.21it/s]Loading weights:  90%|████████▉ | 261/291 [00:05<00:00, 43.76it/s]Loading weights:  93%|█████████▎| 270/291 [00:05<00:00, 51.84it/s]Loading weights:  95%|█████████▍| 276/291 [00:05<00:00, 49.11it/s]Loading weights:  98%|█████████▊| 285/291 [00:06<00:00, 51.50it/s]Loading weights: 100%|██████████| 291/291 [00:06<00:00, 47.59it/s]
-  Loaded: 32 layers, hidden_size=4096
-  Parameters: 8030.3M
-
-  Loading evaluation data...
-  Loading Language eval (BLiMP)...
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 155788.88 examples/s]
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 356446.33 examples/s]
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 194640.31 examples/s]
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 228050.46 examples/s]
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 175574.70 examples/s]
-    500 BLiMP pairs
-  Loading Reasoning eval (ARC-Challenge)...
-    500 ARC items
-  Loading Emotion eval (GoEmotions)...
-    500 GoEmotions items
-  Loading ToM eval (ExploreToM)...

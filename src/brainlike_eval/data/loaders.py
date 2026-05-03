@@ -1,0 +1,602 @@
+from __future__ import annotations
+
+import csv
+import glob
+import random
+from pathlib import Path
+from typing import Iterable
+
+import numpy as np
+
+from brainlike_eval.data.schemas import Sample
+
+
+CATEGORIES = ["language", "reasoning", "emotion", "tom"]
+ENVENT_EMOTIONS = [
+    "anger", "boredom", "disgust", "fear", "guilt", "joy", "neutral",
+    "pride", "relief", "sadness", "shame", "surprise", "trust",
+]
+ENVENT_APPRAISALS = [
+    "predict_event", "pleasantness", "other_responsblt", "chance_control",
+    "suddenness", "familiarity", "unpleasantness", "goal_relevance",
+    "self_responsblt", "predict_conseq", "goal_support", "urgency",
+    "self_control", "other_control", "accept_conseq", "standards",
+    "social_norms", "attention", "not_consider", "effort",
+]
+ENVENT_SHOTS = {
+    "anger": "My husband missed an important call, because his phone was on silent AGAIN!",
+    "boredom": "At work, my job is far to mind numbing and it does not challenge me.",
+    "disgust": "I saw mouldy food.",
+    "fear": "I was confronted by a thief.",
+    "guilt": "I booked a night away with friends and my children were upset that I was going to a hotel without them.",
+    "joy": "My first child was born.",
+    "neutral": "I walked to the village near my home.",
+    "pride": "I was recognised for doing well at work by my line manager.",
+    "relief": "I found out my mam didn't need a serious surgery.",
+    "sadness": "My dog died last week.",
+    "shame": "I failed a maths test and the teacher called me out in front of the class.",
+    "surprise": "I saw my teacher on an aeroplane!",
+    "trust": "I gave my wallet to a friend.",
+}
+EKMAN = ["anger", "disgust", "fear", "joy", "sadness", "surprise"]
+GOEMOTIONS_TO_EKMAN = {
+    "anger": "anger", "annoyance": "anger", "disapproval": "anger",
+    "disgust": "disgust",
+    "fear": "fear", "nervousness": "fear",
+    "joy": "joy", "amusement": "joy", "approval": "joy", "excitement": "joy",
+    "gratitude": "joy", "love": "joy", "optimism": "joy", "relief": "joy",
+    "pride": "joy", "admiration": "joy", "desire": "joy", "caring": "joy",
+    "sadness": "sadness", "disappointment": "sadness", "embarrassment": "sadness",
+    "grief": "sadness", "remorse": "sadness",
+    "surprise": "surprise", "realization": "surprise", "confusion": "surprise",
+    "curiosity": "surprise",
+}
+
+
+def _take_balanced(groups: dict[str, list[Sample]], total: int, seed: int) -> list[Sample]:
+    rng = random.Random(seed)
+    labels = list(groups)
+    per_label = total // max(1, len(labels))
+    remainder = total - per_label * len(labels)
+    out = []
+    for idx, label in enumerate(labels):
+        pool = list(groups[label])
+        rng.shuffle(pool)
+        out.extend(pool[: per_label + (1 if idx < remainder else 0)])
+    rng.shuffle(out)
+    return out[:total]
+
+
+def _take_balanced_rows(groups: dict[str, list[dict]], total: int, seed: int) -> list[dict]:
+    rng = random.Random(seed)
+    labels = [label for label, rows in groups.items() if rows]
+    if not labels:
+        return []
+    per_label = total // len(labels)
+    remainder = total - per_label * len(labels)
+    out = []
+    for idx, label in enumerate(labels):
+        pool = list(groups[label])
+        rng.shuffle(pool)
+        out.extend(pool[: per_label + (1 if idx < remainder else 0)])
+    rng.shuffle(out)
+    return out[:total]
+
+
+def _list_config(value: object, default: Iterable[str]) -> list[str]:
+    if value is None:
+        return list(default)
+    if isinstance(value, str):
+        return [part.strip() for part in value.split(",") if part.strip()]
+    return [str(part) for part in value]
+
+
+def _read_csv_dicts(path: Path) -> list[dict[str, str]]:
+    for encoding in ("utf-8-sig", "ISO-8859-1"):
+        try:
+            with path.open("r", encoding=encoding, newline="") as f:
+                return list(csv.DictReader(f))
+        except UnicodeDecodeError:
+            continue
+    raise UnicodeError(f"Could not decode {path}")
+
+
+def _maybe_number(value: str | None) -> int | float | str | None:
+    if value is None:
+        return None
+    value = value.strip()
+    if not value:
+        return None
+    try:
+        number = float(value)
+    except ValueError:
+        return value
+    return int(number) if number.is_integer() else number
+
+
+def _clean_envent_emotion(value: str | None) -> str:
+    emotion = (value or "").strip().lower()
+    return "neutral" if emotion == "no-emotion" else emotion
+
+
+def _envent_paths(config: dict, split: str) -> list[Path]:
+    emotion_cfg = config["data"]["emotion"]
+    stim_dir = Path(emotion_cfg.get("envent_dir", "data/stimuli/emotion_appraisal"))
+    default_files = ["enVent_gen_Data.csv"] if split == "localizer" else ["enVent_val_Data.csv"]
+    files = _list_config(emotion_cfg.get(f"envent_{split}_files"), default_files)
+    paths = [stim_dir / name for name in files]
+    existing = [path for path in paths if path.exists()]
+    if existing:
+        return existing
+    if split == "analysis":
+        fallback = stim_dir / "enVent_gen_Data.csv"
+        if fallback.exists():
+            return [fallback]
+    expected = ", ".join(str(path) for path in paths)
+    raise FileNotFoundError(f"enVENT stimuli not found. Expected {expected}. Run ./download_stimuli.sh.")
+
+
+def load_envent_rows(config: dict, *, split: str = "localizer") -> list[dict]:
+    emotion_cfg = config["data"]["emotion"]
+    text_column = emotion_cfg.get("envent_text_column", "hidden_emo_text")
+    paths = _envent_paths(config, split)
+
+    def collect(paths_to_read: list[Path]) -> list[dict]:
+        collected = []
+        for path in paths_to_read:
+            for raw in _read_csv_dicts(path):
+                text = (
+                    raw.get(text_column)
+                    or raw.get("hidden_emo_text")
+                    or raw.get("generated_text")
+                    or raw.get("text")
+                    or ""
+                ).strip()
+                emotion = _clean_envent_emotion(raw.get("emotion"))
+                if not text or not emotion:
+                    continue
+                appraisals = {
+                    name: _maybe_number(raw.get(name))
+                    for name in ENVENT_APPRAISALS
+                    if raw.get(name) not in (None, "")
+                }
+                collected.append({
+                    "text": text,
+                    "emotion": emotion,
+                    "text_id": raw.get("text_id", ""),
+                    "round_number": raw.get("round_number", ""),
+                    "source_file": path.name,
+                    "appraisals": appraisals,
+                })
+        return collected
+
+    rows = collect(paths)
+    if not rows and split == "analysis":
+        fallback = Path(emotion_cfg.get("envent_dir", "data/stimuli/emotion_appraisal")) / "enVent_gen_Data.csv"
+        if fallback.exists() and fallback not in paths:
+            rows = collect([fallback])
+    if not rows:
+        raise ValueError("No usable enVENT rows found.")
+    return rows
+
+
+def _envent_prompt_settings(config: dict) -> tuple[int, list[str]]:
+    emotion_cfg = config["data"]["emotion"]
+    prompt_index = int(emotion_cfg.get("envent_prompt_index", 0))
+    shots = _list_config(emotion_cfg.get("envent_shots"), ["joy", "sadness"])
+    return prompt_index, shots
+
+
+def format_envent_emotion_prompt(
+    context: str,
+    *,
+    prompt_index: int = 0,
+    shots: Iterable[str] = ("joy", "sadness"),
+) -> str:
+    emotion_list = (
+        "Consider this list of emotions: anger, boredom, disgust, fear, guilt, joy, "
+        "pride, relief, sadness, shame, surprise, trust, neutral. "
+    )
+    prompts = [
+        "What are the inferred emotions in the following contexts?",
+        emotion_list + "What are the inferred emotions in the following contexts?",
+        "",
+        "Guess the emotion.",
+        "Decipher the emotion from the following statements: ",
+        "Decipher the label for the following statements: ",
+        "What is the label, for the statement? ",
+        "What is the label, given the context? ",
+    ]
+    if prompt_index < 0 or prompt_index >= len(prompts):
+        raise ValueError(f"Unsupported enVENT prompt index: {prompt_index}")
+    prompt = prompts[prompt_index]
+    for emotion in shots:
+        shot = ENVENT_SHOTS.get(emotion)
+        if shot is None:
+            raise ValueError(f"Unsupported enVENT shot emotion: {emotion}")
+        prompt += f" Context: {shot} Answer: {emotion}"
+    return f"{prompt} Context: {context} Answer:"
+
+
+def format_envent_first_word_prompt(context: str) -> str:
+    prompt = "What is the first word in the following contexts?"
+    prompt += " Context: My dog died last week. Answer: My"
+    prompt += " Context: I saw mouldy food. Answer: I"
+    return f"{prompt} Context: {context} Answer:"
+
+
+def _envent_sample(row: dict, text: str, condition: str) -> Sample:
+    return Sample(
+        text=text,
+        category="emotion",
+        meta={
+            "source": "envent_appraisal",
+            "condition": condition,
+            "emotion_label": row["emotion"],
+            "text_id": row["text_id"],
+            "round_number": row["round_number"],
+            "raw_text": row["text"],
+            "source_file": row["source_file"],
+            "appraisals": row["appraisals"],
+        },
+    )
+
+
+def load_language_localizer(stimuli_dir: str | Path, prompt: str) -> tuple[list[Sample], list[Sample]]:
+    target, control = [], []
+    files = sorted(glob.glob(str(Path(stimuli_dir) / "langloc_fmri_*.csv")))
+    if not files:
+        raise FileNotFoundError(f"Language localizer CSVs not found in {stimuli_dir}")
+    for csv_path in files:
+        with open(csv_path, "r", encoding="utf-8") as f:
+            reader = csv.reader(f)
+            next(reader, None)
+            for row in reader:
+                condition = row[-1].strip()
+                text = " ".join(w.strip().lower() for w in row[1:-1])
+                sample = Sample(
+                    text=prompt.format(text=text),
+                    category="language",
+                    meta={"source": "fedorenko_localizer", "condition": condition, "raw_text": text},
+                )
+                if condition == "S":
+                    target.append(sample)
+                elif condition == "N":
+                    control.append(sample)
+    return target, control
+
+
+def load_reasoning_localizer(n: int, seed: int) -> tuple[list[Sample], list[Sample]]:
+    rng = np.random.RandomState(seed)
+    target, control = [], []
+    for _ in range(n):
+        a, b = rng.randint(100, 200), rng.randint(100, 200)
+        op = rng.choice(["+", "-"])
+        ans = a + b if op == "+" else a - b
+        target.append(Sample(
+            text=f"Question: Solve {a} {op} {b}?\nAnswer: {ans}",
+            category="reasoning",
+            meta={"source": "arithmetic_localizer", "condition": "hard"},
+        ))
+    rng = np.random.RandomState(seed)
+    for _ in range(n):
+        a, b = rng.randint(1, 20), rng.randint(1, 20)
+        op = rng.choice(["+", "-"])
+        ans = a + b if op == "+" else a - b
+        control.append(Sample(
+            text=f"Question: Solve {a} {op} {b}?\nAnswer: {ans}",
+            category="reasoning",
+            meta={"source": "arithmetic_localizer", "condition": "easy"},
+        ))
+    return target, control
+
+
+def load_envent_appraisal_localizer(config: dict, prompt: str, n: int, seed: int) -> tuple[list[Sample], list[Sample]]:
+    del prompt
+    rows = load_envent_rows(config, split="localizer")
+    groups: dict[str, list[dict]] = {}
+    for row in rows:
+        groups.setdefault(row["emotion"], []).append(row)
+    selected = _take_balanced_rows(groups, n, seed)
+    prompt_index, shots = _envent_prompt_settings(config)
+    target = [
+        _envent_sample(
+            row,
+            format_envent_emotion_prompt(row["text"], prompt_index=prompt_index, shots=shots),
+            "emotion_inference",
+        )
+        for row in selected
+    ]
+    control = [
+        _envent_sample(row, format_envent_first_word_prompt(row["text"]), "first_word_control")
+        for row in selected
+    ]
+    return target, control
+
+
+def load_goemotions_localizer(prompt: str, n: int, seed: int) -> tuple[list[Sample], list[Sample]]:
+    from datasets import load_dataset
+
+    rng = random.Random(seed)
+    ds = load_dataset("google-research-datasets/go_emotions", "simplified", split="train")
+    label_names = ds.features["labels"].feature.names
+    emotional, neutral = [], []
+    for item in ds:
+        labels = item["labels"]
+        if len(labels) != 1:
+            continue
+        label = label_names[labels[0]]
+        text = item["text"]
+        if label == "neutral":
+            neutral.append(Sample(
+                prompt.format(text=text), "emotion",
+                {"source": "goemotions", "condition": "neutral", "raw_text": text},
+            ))
+            continue
+        ekman = GOEMOTIONS_TO_EKMAN.get(label)
+        if ekman:
+            emotional.append(Sample(
+                prompt.format(text=text), "emotion",
+                {"source": "goemotions", "condition": "emotional", "ekman_label": ekman, "raw_text": text},
+            ))
+    by_label: dict[str, list[Sample]] = {}
+    for sample in emotional:
+        by_label.setdefault(sample.meta["ekman_label"], []).append(sample)
+    target = _take_balanced({k: by_label.get(k, []) for k in EKMAN}, n, seed)
+    rng.shuffle(neutral)
+    return target, neutral[:len(target)]
+
+
+def load_tom_localizer(bigtom_dir: str | Path, n: int, seed: int) -> tuple[list[Sample], list[Sample]]:
+    rng = random.Random(seed)
+
+    def read_condition(name: str) -> list[Sample]:
+        path = Path(bigtom_dir) / name / "stories.csv"
+        if not path.exists():
+            raise FileNotFoundError(f"BigToM condition not found: {path}")
+        rows = []
+        with path.open("r", encoding="utf-8") as f:
+            for line in f:
+                parts = line.strip().split(";")
+                if len(parts) < 3:
+                    continue
+                story, question, answer = parts[:3]
+                rows.append(Sample(
+                    text=f"{story}\nQuestion: {question}\nAnswer: {answer}",
+                    category="tom",
+                    meta={"source": "bigtom", "condition": name, "question": question},
+                ))
+        return rows
+
+    target = read_condition("0_forward_belief_false_belief")
+    control = read_condition("0_forward_belief_true_belief")
+    rng.shuffle(target)
+    rng.shuffle(control)
+    size = min(n, len(target), len(control))
+    return target[:size], control[:size]
+
+
+def _prontoqa_options(options: object) -> dict[str, str]:
+    if isinstance(options, dict):
+        return {str(k): str(v) for k, v in options.items()}
+    parsed = {}
+    for idx, option in enumerate(options or []):
+        label = chr(ord("A") + idx)
+        text = str(option)
+        if len(text) >= 2 and text[0].isalpha() and text[1] in {")", "."}:
+            label = text[0].upper()
+            text = text[2:].strip()
+        parsed[label] = text
+    return parsed or {"A": "True", "B": "False"}
+
+
+def prontoqa_sample_from_item(item: dict, prompt: str) -> Sample | None:
+    context = str(item.get("context", "")).strip()
+    question = str(item.get("question", "")).strip()
+    if not context or not question:
+        full_question = str(item.get("question", "")).strip()
+        if "\n" in full_question:
+            context, question = full_question.rsplit("\n", 1)
+    if not context or not question:
+        return None
+    options = _prontoqa_options(item.get("options"))
+    if "A" not in options or "B" not in options:
+        return None
+    answer = str(item.get("answer", "")).strip()
+    return Sample(
+        text=prompt.format(context=context, question=question, A=options["A"], B=options["B"]),
+        category="reasoning",
+        meta={
+            "source": "prontoqa",
+            "id": item.get("id", item.get("index", "")),
+            "answer": answer,
+            "context": context,
+            "question": question,
+            "options": options,
+        },
+    )
+
+
+def load_prontoqa_analysis(config: dict, n: int, seed: int) -> list[Sample]:
+    from datasets import load_dataset
+
+    reasoning_cfg = config["data"].get("reasoning", {})
+    dataset_name = reasoning_cfg.get("prontoqa_dataset", "smoorsmith/prontoqa")
+    split = reasoning_cfg.get("prontoqa_split", "test")
+    prompt = config["prompts"]["reasoning_prontoqa"]
+    rng = random.Random(seed)
+    try:
+        ds = load_dataset(dataset_name, split=split)
+    except ValueError:
+        ds = load_dataset(dataset_name, split="train")
+    samples = []
+    for item in ds:
+        sample = prontoqa_sample_from_item(dict(item), prompt)
+        if sample is not None:
+            samples.append(sample)
+    rng.shuffle(samples)
+    return samples[:n]
+
+
+def load_arc_analysis(config: dict, n: int, seed: int) -> list[Sample]:
+    from datasets import load_dataset
+
+    rng = random.Random(seed)
+    prompt = config["prompts"]["reasoning_arc"]
+    ds = load_dataset("allenai/ai2_arc", "ARC-Challenge", split="test")
+    samples = []
+    for item in ds:
+        choices = dict(zip(item["choices"]["label"], item["choices"]["text"]))
+        if all(label in choices for label in ["A", "B", "C", "D"]):
+            samples.append(Sample(
+                text=prompt.format(question=item["question"], **choices),
+                category="reasoning",
+                meta={"source": "arc_challenge", "answer": item["answerKey"], "question": item["question"]},
+            ))
+    rng.shuffle(samples)
+    return samples[:n]
+
+
+def load_reasoning_analysis(config: dict, n: int, seed: int) -> list[Sample]:
+    dataset = config["data"].get("reasoning", {}).get("analysis_dataset", "prontoqa")
+    if dataset == "prontoqa":
+        return load_prontoqa_analysis(config, n, seed)
+    if dataset in {"arc", "arc_challenge"}:
+        return load_arc_analysis(config, n, seed)
+    raise ValueError(f"Unsupported reasoning analysis dataset: {dataset}")
+
+
+def load_emotion_analysis(config: dict, prompt: str, n: int, seed: int) -> list[Sample]:
+    mode = config["data"]["emotion"].get("localizer", "envent_appraisal")
+    if mode == "goemotions":
+        target, control = load_goemotions_localizer(prompt, n, seed)
+        return (target + control)[:n]
+    if mode != "envent_appraisal":
+        raise ValueError(f"Unsupported emotion localizer: {mode}")
+    rows = load_envent_rows(config, split="analysis")
+    groups: dict[str, list[dict]] = {}
+    for row in rows:
+        groups.setdefault(row["emotion"], []).append(row)
+    selected = _take_balanced_rows(groups, n, seed)
+    prompt_index, shots = _envent_prompt_settings(config)
+    return [
+        _envent_sample(
+            row,
+            format_envent_emotion_prompt(row["text"], prompt_index=prompt_index, shots=shots),
+            "emotion_analysis",
+        )
+        for row in selected
+    ]
+
+
+def load_language_analysis(stimuli_dir: str | Path, prompt: str, n: int, seed: int) -> list[Sample]:
+    target, _ = load_language_localizer(stimuli_dir, prompt)
+    rng = random.Random(seed)
+    rng.shuffle(target)
+    return target[:n]
+
+
+def load_bigtom_analysis(config: dict, n: int, seed: int) -> list[Sample]:
+    rng = random.Random(seed)
+    prompts = config["prompts"]
+    bigtom_dir = Path(config["data"]["tom"]["bigtom_dir"])
+    files = sorted(bigtom_dir.glob("*/stories.csv"))
+    if not files:
+        raise FileNotFoundError(f"No BigToM condition files found under {bigtom_dir}")
+    samples = []
+    for path in files:
+        condition = path.parent.name
+        with path.open("r", encoding="utf-8") as f:
+            for line in f:
+                parts = line.strip().split(";")
+                if len(parts) < 3:
+                    continue
+                story, question, answer = parts[:3]
+                samples.append(Sample(
+                    text=prompts["tom_tomi"].format(story=story, question=question),
+                    category="tom",
+                    meta={
+                        "source": "bigtom_analysis",
+                        "condition": condition,
+                        "question": question,
+                        "answer": answer,
+                    },
+                ))
+    rng.shuffle(samples)
+    return samples[:n]
+
+
+def load_hf_tom_analysis(config: dict, n: int, seed: int) -> list[Sample]:
+    from datasets import load_dataset
+
+    rng = random.Random(seed)
+    prompts = config["prompts"]
+    samples = []
+    ds = load_dataset("facebook/ExploreToM", split="train")
+    for item in ds:
+        story, question = item.get("infilled_story", ""), item.get("question", "")
+        if story and question:
+            samples.append(Sample(
+                text=prompts["tom_tomi"].format(story=story, question=question),
+                category="tom",
+                meta={"source": "exploretom", "question": question, "answer": item.get("expected_answer", "")},
+            ))
+        if len(samples) >= n // 2:
+            break
+    ds = load_dataset("allenai/social_i_qa", split="validation", trust_remote_code=True)
+    for item in ds:
+        if item.get("context") and item.get("question"):
+            samples.append(Sample(
+                text=prompts["tom_social_iqa"].format(
+                    context=item["context"], question=item["question"],
+                    answerA=item["answerA"], answerB=item["answerB"], answerC=item["answerC"],
+                ),
+                category="tom",
+                meta={"source": "social_iqa", "question": item["question"], "answer": item.get("label", "")},
+            ))
+        if len(samples) >= n:
+            break
+    rng.shuffle(samples)
+    return samples[:n]
+
+
+def load_tom_analysis(config: dict, n: int, seed: int) -> list[Sample]:
+    dataset = config["data"].get("tom", {}).get("analysis_dataset", "bigtom")
+    if dataset == "bigtom":
+        return load_bigtom_analysis(config, n, seed)
+    if dataset in {"hf", "exploretom_social_iqa"}:
+        return load_hf_tom_analysis(config, n, seed)
+    raise ValueError(f"Unsupported ToM analysis dataset: {dataset}")
+
+
+def load_localizers(config: dict, *, debug: bool = False) -> dict[str, tuple[list[Sample], list[Sample]]]:
+    n = config["data"]["debug_samples"] if debug else config["data"]["samples_per_category"]
+    prompts = config["prompts"]
+    seed = config["data"]["seed"]
+    emotion_mode = config["data"]["emotion"].get("localizer", "envent_appraisal")
+    if emotion_mode == "envent_appraisal":
+        emotion = load_envent_appraisal_localizer(config, prompts["emotion"], n, seed)
+    elif emotion_mode == "goemotions":
+        emotion = load_goemotions_localizer(prompts["emotion"], n, seed)
+    elif emotion_mode == "appraisal":
+        raise ValueError("Synthetic appraisal generation was removed. Use emotion.localizer: envent_appraisal.")
+    else:
+        raise ValueError(f"Unsupported emotion localizer: {emotion_mode}")
+    return {
+        "language": load_language_localizer(config["data"]["language"]["stimuli_dir"], prompts["language"]),
+        "reasoning": load_reasoning_localizer(min(n, 100), seed),
+        "emotion": emotion,
+        "tom": load_tom_localizer(config["data"]["tom"]["bigtom_dir"], n, seed),
+    }
+
+
+def load_analysis_sets(config: dict, *, debug: bool = False) -> dict[str, list[Sample]]:
+    n = config["data"]["debug_samples"] if debug else config["data"]["samples_per_category"]
+    prompts = config["prompts"]
+    seed = config["data"]["seed"]
+    return {
+        "language": load_language_analysis(config["data"]["language"]["stimuli_dir"], prompts["language"], n, seed),
+        "reasoning": load_reasoning_analysis(config, n, seed),
+        "emotion": load_emotion_analysis(config, prompts["emotion"], n, seed),
+        "tom": load_tom_analysis(config, n, seed),
+    }

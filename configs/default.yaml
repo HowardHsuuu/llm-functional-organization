@@ -1,0 +1,90 @@
+model:
+  name: meta-llama/Llama-3.2-1B
+  dtype: float16
+  batch_size: 8
+  max_seq_length: 512
+  pooling: last_token
+
+data:
+  samples_per_category: 500
+  debug_samples: 50
+  seed: 42
+  language:
+    stimuli_dir: data/stimuli/language
+  reasoning:
+    analysis_dataset: prontoqa
+    prontoqa_dataset: smoorsmith/prontoqa
+    prontoqa_split: test
+  emotion:
+    localizer: envent_appraisal
+    envent_dir: data/stimuli/emotion_appraisal
+    envent_localizer_files: [enVent_gen_Data.csv]
+    envent_analysis_files: [enVent_gen_Data.csv]
+    envent_text_column: hidden_emo_text
+    envent_prompt_index: 0
+    envent_shots: [joy, sadness]
+  tom:
+    bigtom_dir: data/bigtom/conditions
+    analysis_dataset: bigtom
+
+prompts:
+  language: 'Read the following sentence: "{text}"'
+  reasoning_arc: |
+    Answer the following question.
+    Question: {question}
+    A) {A}  B) {B}  C) {C}  D) {D}
+    Your answer is:
+  reasoning_prontoqa: |
+    Answer the deductive reasoning question from the facts.
+    Facts: {context}
+    Question: {question}
+    A) {A}  B) {B}
+    Your answer is:
+  emotion: 'Read the following situation: "{text}"'
+  tom_tomi: |
+    {story}
+    Question: {question}
+    Your answer is:
+  tom_social_iqa: |
+    Context: {context}
+    Question: {question}
+    A) {answerA}  B) {answerB}  C) {answerC}
+    Your answer is:
+
+phase0:
+  extract_localizers: true
+  extract_analysis: true
+
+phase1:
+  layer: -1
+  top_k_percent: 1.0
+
+phase2:
+  layer: -1
+  cka_layers: all
+  tsne: true
+
+phase3:
+  layer: -1
+  normalize: zscore
+  threshold_percentile: 95
+  n_random_graphs: 100
+  rsa:
+    enabled: true
+    layer: -1
+    n_per_domain: 250
+    n_permutations: 200
+    layerwise: true
+    distance: correlation
+
+phase4:
+  enabled: true
+  experiments: [ablation, layer_tracing, steering, probe, directional, caa, counterfactual]
+  k_values: [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
+  n_random: 5
+  max_eval_samples: 100
+  alphas: [-2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0]
+
+paths:
+  outputs_dir: outputs
+  tag_suffix: prontoqa_bigtom

@@ -1,14 +1,13 @@
-/__pycache__/
-*/__pycache__/
-/outputs/hidden_states/
-/misc/outputs/results/Llama-3.1-8B_n500/causal_v4/control_means.json
-
-# Local/generated artifacts
-.ipynb_checkpoints/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.DS_Store
 *.log
 *.orig
-/outputs/hidden_states_absfix/
-/outputs/results_absfix/
-/outputs/figures_absfix/
-/outputs/logs_absfix/
-/outputs/results/Llama-3.1-8B_n500_random/causal_leace_mean_diff/
+
+outputs/
+data/stimuli/language/*
+!data/stimuli/language/.gitkeep
+data/stimuli/emotion_appraisal/*.jsonl

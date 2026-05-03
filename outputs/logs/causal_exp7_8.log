@@ -1,105 +1,0 @@
-======================================================================
-D3 Causal Validation
-======================================================================
-  Model: meta-llama/Llama-3.1-8B
-  Hidden states: outputs/hidden_states/Llama-3.1-8B_n500
-  Results: outputs/results/Llama-3.1-8B_n500/causal_validation
-  Experiments: [7, 8]
-  Max eval samples: 100
-  Loaded language_target: (240, 32, 4096)
-  Loaded language_control: (240, 32, 4096)
-  Loaded language: (240, 32, 4096)
-  Loaded reasoning_target: (100, 32, 4096)
-  Loaded reasoning_control: (100, 32, 4096)
-  Loaded reasoning: (1100, 32, 4096)
-  Loaded emotion_target: (500, 32, 4096)
-  Loaded emotion_control: (500, 32, 4096)
-  Loaded emotion: (500, 32, 4096)
-  Loaded tom_target: (200, 32, 4096)
-  Loaded tom_control: (200, 32, 4096)
-  Loaded tom: (500, 32, 4096)
-  Loaded neuron sets: language(41), reasoning(41), emotion(41), tom(41)
-
-  Loading model...
-Loading model: meta-llama/Llama-3.1-8B
-  dtype: float16, device: auto, random_init: False
-`torch_dtype` is deprecated! Use `dtype` instead!
-The following generation flags are not valid and may be ignored: ['output_hidden_states']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   0%|          | 1/291 [00:00<01:29,  3.23it/s]Loading weights:   1%|          | 2/291 [00:00<00:56,  5.09it/s]Loading weights:   5%|▍         | 14/291 [00:00<00:07, 35.34it/s]Loading weights:   9%|▉         | 26/291 [00:00<00:04, 58.72it/s]Loading weights:  14%|█▎        | 40/291 [00:00<00:03, 69.04it/s]Loading weights:  17%|█▋        | 50/291 [00:00<00:03, 71.58it/s]Loading weights:  20%|█▉        | 58/291 [00:01<00:03, 73.11it/s]Loading weights:  24%|██▎       | 69/291 [00:01<00:02, 82.21it/s]Loading weights:  27%|██▋       | 79/291 [00:01<00:02, 86.50it/s]Loading weights:  31%|███       | 89/291 [00:01<00:02, 89.22it/s]Loading weights:  34%|███▍      | 99/291 [00:01<00:02, 82.23it/s]Loading weights:  37%|███▋      | 108/291 [00:01<00:02, 82.64it/s]Loading weights:  42%|████▏     | 121/291 [00:01<00:01, 91.83it/s]Loading weights:  45%|████▌     | 131/291 [00:01<00:02, 71.36it/s]Loading weights:  48%|████▊     | 141/291 [00:02<00:01, 75.53it/s]Loading weights:  52%|█████▏    | 150/291 [00:02<00:01, 76.74it/s]Loading weights:  56%|█████▌    | 162/291 [00:02<00:01, 79.98it/s]Loading weights:  59%|█████▉    | 171/291 [00:02<00:01, 81.81it/s]Loading weights:  62%|██████▏   | 180/291 [00:02<00:01, 83.68it/s]Loading weights:  65%|██████▍   | 189/291 [00:02<00:01, 85.16it/s]Loading weights:  68%|██████▊   | 199/291 [00:02<00:01, 88.79it/s]Loading weights:  72%|███████▏  | 209/291 [00:02<00:00, 91.59it/s]Loading weights:  75%|███████▌  | 219/291 [00:02<00:00, 88.87it/s]Loading weights:  79%|███████▊  | 229/291 [00:03<00:00, 75.24it/s]Loading weights:  82%|████████▏ | 238/291 [00:03<00:00, 71.44it/s]Loading weights:  85%|████████▌ | 248/291 [00:03<00:00, 76.69it/s]Loading weights:  88%|████████▊ | 257/291 [00:03<00:00, 79.16it/s]Loading weights:  91%|█████████▏| 266/291 [00:03<00:00, 81.42it/s]Loading weights:  96%|█████████▌| 279/291 [00:03<00:00, 84.93it/s]Loading weights:  99%|█████████▉| 288/291 [00:03<00:00, 78.09it/s]Loading weights: 100%|██████████| 291/291 [00:03<00:00, 75.20it/s]
-  Loaded: 32 layers, hidden_size=4096
-  Parameters: 8030.3M
-
-  Loading evaluation data...
-  Loading Language eval data...
-    100 samples
-  Loading Reasoning eval data...
-    100 samples
-  Loading Emotion eval data...
-    100 samples
-  Loading ToM eval data...
-    0 samples
-
-======================================================================
-EXPERIMENT 7: Directional Ablation (full R^D)
-======================================================================
-  Computing baseline...
-
-  --- Directional ablation: language ---
-    test language: specific=-0.0646, random=-0.0107 ←
-    test reasoning: specific=+0.0327, random=+0.0062
-    test emotion: specific=+0.0097, random=-0.0038
-    test tom: specific=+0.0000, random=+0.0000
-
-  --- Directional ablation: reasoning ---
-    test language: specific=+0.1460, random=+0.0002
-    test reasoning: specific=+0.0553, random=+0.0003 ←
-    test emotion: specific=+0.2396, random=-0.0045
-    test tom: specific=+0.0000, random=+0.0000
-
-  --- Directional ablation: emotion ---
-    test language: specific=+0.0194, random=-0.0074
-    test reasoning: specific=+0.0691, random=-0.0002
-    test emotion: specific=+0.0055, random=-0.0138 ←
-    test tom: specific=+0.0000, random=+0.0000
-
-  --- Directional ablation: tom ---
-    test language: specific=-0.0318, random=+0.0119
-    test reasoning: specific=-0.0143, random=-0.0001
-    test emotion: specific=-0.0185, random=-0.0012
-    test tom: specific=+0.0000, random=+0.0000 ←
-  Saved: outputs/results/Llama-3.1-8B_n500/causal_validation/exp7_directional.json
-
-======================================================================
-EXPERIMENT 8: Counterfactual Patching (on-manifold)
-======================================================================
-  Computing baseline...
-
-  --- Counterfactual patching: language ---
-    test language: Δloss=+1.9678 ←
-    test reasoning: Δloss=+3.2831
-    test emotion: Δloss=+1.1216
-    test tom: Δloss=+0.0000
-
-  --- Counterfactual patching: reasoning ---
-    test language: Δloss=+0.0334
-    test reasoning: Δloss=+0.0803 ←
-    test emotion: Δloss=-0.0535
-    test tom: Δloss=+0.0000
-
-  --- Counterfactual patching: emotion ---
-    test language: Δloss=+0.3385
-    test reasoning: Δloss=+0.0435
-    test emotion: Δloss=+0.0596 ←
-    test tom: Δloss=+0.0000
-
-  --- Counterfactual patching: tom ---
-    test language: Δloss=-0.0638
-    test reasoning: Δloss=+0.0563
-    test emotion: Δloss=-0.0714
-    test tom: Δloss=+0.0000 ←
-  Saved: outputs/results/Llama-3.1-8B_n500/causal_validation/exp8_counterfactual.json
-
-======================================================================
-CAUSAL VALIDATION COMPLETE
-======================================================================
-  Results saved to: outputs/results/Llama-3.1-8B_n500/causal_validation/

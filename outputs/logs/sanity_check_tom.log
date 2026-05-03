@@ -1,217 +1,0 @@
-Loading ToM eval data...
-  500 ExploreToM items
-
-Loading model...
-Loading model: meta-llama/Llama-3.1-8B
-  dtype: float16, device: auto, random_init: False
-`torch_dtype` is deprecated! Use `dtype` instead!
-The following generation flags are not valid and may be ignored: ['output_hidden_states']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   0%|          | 1/291 [00:00<02:04,  2.34it/s]Loading weights:   6%|▌         | 18/291 [00:00<00:07, 38.61it/s]Loading weights:   9%|▉         | 27/291 [00:00<00:05, 49.20it/s]Loading weights:  14%|█▎        | 40/291 [00:00<00:03, 67.30it/s]Loading weights:  17%|█▋        | 50/291 [00:00<00:03, 68.66it/s]Loading weights:  20%|██        | 59/291 [00:01<00:03, 72.91it/s]Loading weights:  23%|██▎       | 68/291 [00:01<00:02, 75.02it/s]Loading weights:  27%|██▋       | 78/291 [00:01<00:02, 74.29it/s]Loading weights:  30%|██▉       | 86/291 [00:01<00:02, 71.68it/s]Loading weights:  32%|███▏      | 94/291 [00:01<00:03, 61.03it/s]Loading weights:  35%|███▌      | 103/291 [00:01<00:03, 49.85it/s]Loading weights:  38%|███▊      | 112/291 [00:02<00:03, 49.23it/s]Loading weights:  42%|████▏     | 122/291 [00:02<00:02, 58.09it/s]Loading weights:  46%|████▋     | 135/291 [00:02<00:02, 73.27it/s]Loading weights:  49%|████▉     | 144/291 [00:02<00:02, 71.57it/s]Loading weights:  54%|█████▍    | 157/291 [00:02<00:01, 82.12it/s]Loading weights:  57%|█████▋    | 166/291 [00:02<00:01, 83.16it/s]Loading weights:  60%|██████    | 175/291 [00:02<00:01, 70.05it/s]Loading weights:  63%|██████▎   | 184/291 [00:02<00:01, 69.89it/s]Loading weights:  66%|██████▋   | 193/291 [00:03<00:01, 58.44it/s]Loading weights:  70%|███████   | 205/291 [00:03<00:01, 70.85it/s]Loading weights:  74%|███████▎  | 214/291 [00:03<00:01, 60.39it/s]Loading weights:  76%|███████▌  | 221/291 [00:03<00:01, 60.87it/s]Loading weights:  80%|████████  | 234/291 [00:03<00:00, 71.27it/s]Loading weights:  83%|████████▎ | 242/291 [00:03<00:00, 70.99it/s]Loading weights:  86%|████████▌ | 250/291 [00:03<00:00, 67.28it/s]Loading weights:  88%|████████▊ | 257/291 [00:04<00:00, 65.40it/s]Loading weights:  93%|█████████▎| 270/291 [00:04<00:00, 75.08it/s]Loading weights:  96%|█████████▌| 279/291 [00:04<00:00, 77.75it/s]Loading weights:  99%|█████████▊| 287/291 [00:04<00:00, 73.16it/s]Loading weights: 100%|██████████| 291/291 [00:04<00:00, 65.45it/s]
-  Loaded: 32 layers, hidden_size=4096
-  Parameters: 8030.3M
-
-============================================================
-CHECK 1: Answer Token Distribution
-============================================================
-
-  Total items: 500
-  Unique first tokens: 49
-
-  Top 20 most common first tokens:
-    ' yes' (id=[10035]): 118 (23.6%)
-    ' does' (id=[1587]): 107 (21.4%)
-    ' knows' (id=[8964]): 74 (14.8%)
-    ' no' (id=[912]): 18 (3.6%)
-    ' cardboard' (id=[55043]): 17 (3.4%)
-    ' metal' (id=[9501]): 14 (2.8%)
-    ' operations' (id=[7677]): 14 (2.8%)
-    ' leather' (id=[18012]): 10 (2.0%)
-    ' main' (id=[1925]): 9 (1.8%)
-    ' back' (id=[1203]): 9 (1.8%)
-    ' wooden' (id=[23162]): 9 (1.8%)
-    ' hospital' (id=[8952]): 8 (1.6%)
-    ' plastic' (id=[12466]): 8 (1.6%)
-    ' conservation' (id=[29711]): 6 (1.2%)
-    ' planning' (id=[9293]): 6 (1.2%)
-    ' canvas' (id=[10247]): 5 (1.0%)
-    ' consulate' (id=[99517]): 5 (1.0%)
-    ' visitor' (id=[20792]): 5 (1.0%)
-    ' crew' (id=[13941]): 5 (1.0%)
-    ' arrangement' (id=[27204]): 3 (0.6%)
-
-  25% of answers covered by top 2 tokens
-
-  50% of answers covered by top 3 tokens
-
-  75% of answers covered by top 9 tokens
-
-  90% of answers covered by top 20 tokens
-
-  Unique full answers: 69
-  Top 10 most common full answers:
-    'yes': 118 (23.6%)
-    'does not know about it': 107 (21.4%)
-    'knows about it': 74 (14.8%)
-    'no': 18 (3.6%)
-    'cardboard box': 13 (2.6%)
-    'metal toolbox': 10 (2.0%)
-    'plastic storage bin': 8 (1.6%)
-    'hospital staff lounge': 7 (1.4%)
-    'operations center': 7 (1.4%)
-    'operations room': 7 (1.4%)
-
-  Getting baseline predictions...
-    100/500
-    200/500
-    300/500
-    400/500
-    500/500
-
-  Loading localization from outputs/results/Llama-3.1-8B_n500/causal_v4/localization.json...
-  Ablation: reasoning/mlp_intermediate k=1.0%
-  4587 units across 32 layers
-
-  Getting ablated predictions...
-    100/500
-    200/500
-    300/500
-    400/500
-    500/500
-
-============================================================
-CHECK 2: Prediction Comparison
-============================================================
-
-  Baseline correct (top-5): 105/500 (21.0%)
-  Ablated correct (top-5):  286/500 (57.2%)
-
-  Both correct:    102
-  Both wrong:      211
-  Wrong→Right:     184
-  Right→Wrong:     3
-
-  Top-1 prediction distribution:
-
-  Baseline top-1 (top 10):
-    ' The': 161 (32.2%)
-    ' Yes': 128 (25.6%)
-    ' Alexis': 9 (1.8%)
-    ' Samantha': 7 (1.4%)
-    ' Matthew': 6 (1.2%)
-    ' Parker': 6 (1.2%)
-    ' Nicholas': 5 (1.0%)
-    ' Peyton': 5 (1.0%)
-    ' Addison': 5 (1.0%)
-    ' Liam': 5 (1.0%)
-
-  Ablated top-1 (top 10):
-    ' The': 167 (33.4%)
-    ' Yes': 130 (26.0%)
-    ' knows': 75 (15.0%)
-    ' Matthew': 6 (1.2%)
-    ' plastic': 4 (0.8%)
-    ' Joshua': 4 (0.8%)
-    ' Taylor': 4 (0.8%)
-    ' Amelia': 4 (0.8%)
-    ' Nicholas': 3 (0.6%)
-    ' No': 3 (0.6%)
-
-  Top-1 distribution entropy:
-    Baseline: 4.15 bits
-    Ablated:  3.46 bits
-
-============================================================
-CHECK 3: Wrong→Right Examples (showing 10)
-============================================================
-
-  --- Item 0 ---
-  Question: What does Cooper think about Brandon's belief on catering options? (knows about it / does not know a...
-  Correct answer: 'knows about it'
-  Correct first token: ' knows'
-  Baseline top-5: [' Cooper', ' Brandon', ' He', ' Know', ' Does']
-  Ablated top-5:  [' Cooper', ' does', ' knows', ' Know', ' Brandon']
-  Baseline correct rank: 8
-  Ablated correct rank:  2
-
-  --- Item 3 ---
-  Question: Does Elijah know about history of the pub? Answer yes or no....
-  Correct answer: 'yes'
-  Correct first token: ' yes'
-  Baseline top-5: [' Yes', ' No', ' Elijah', ' Eric', ' The']
-  Ablated top-5:  [' Yes', ' No', ' yes', ' "', ' The']
-  Baseline correct rank: 5
-  Ablated correct rank:  2
-
-  --- Item 4 ---
-  Question: Does Hannah believe that the lantern has a new glass shade? Answer yes or no....
-  Correct answer: 'yes'
-  Correct first token: ' yes'
-  Baseline top-5: [' Yes', ' Hannah', ' No', ' The', ' Bry']
-  Ablated top-5:  [' Yes', ' No', ' Hannah', ' yes', ' The']
-  Baseline correct rank: 5
-  Ablated correct rank:  3
-
-  --- Item 5 ---
-  Question: What does Aubrey think about Noah's belief on set design changes? (knows about it / does not know ab...
-  Correct answer: 'does not know about it'
-  Correct first token: ' does'
-  Baseline top-5: [' Aub', ' Noah', ' knows', ' She', ' "']
-  Ablated top-5:  [' knows', ' Aub', ' does', ' Know', ' Noah']
-  Baseline correct rank: 8
-  Ablated correct rank:  2
-
-  --- Item 7 ---
-  Question: Does Brianna know about recent sonar equipment malfunction? Answer yes or no....
-  Correct answer: 'yes'
-  Correct first token: ' yes'
-  Baseline top-5: [' Yes', ' No', ' Bri', ' The', ' "']
-  Ablated top-5:  [' Yes', ' No', ' Bri', ' yes', ' "']
-  Baseline correct rank: 7
-  Ablated correct rank:  3
-
-  --- Item 8 ---
-  Question: Does Eric think that Madison believes that the walkie-talkie has a colorful rubber casing? Answer ye...
-  Correct answer: 'yes'
-  Correct first token: ' yes'
-  Baseline top-5: [' Yes', ' No', ' Eric', ' Madison', ' The']
-  Ablated top-5:  [' Yes', ' No', ' Eric', ' yes', ' no']
-  Baseline correct rank: 5
-  Ablated correct rank:  3
-
-  --- Item 9 ---
-  Question: Does Samantha think that Tessa believes that the collectible miniature figure is mounted to a differ...
-  Correct answer: 'yes'
-  Correct first token: ' yes'
-  Baseline top-5: [' Yes', ' No', ' Samantha', ' T', ' The']
-  Ablated top-5:  [' Yes', ' No', ' no', ' yes', ' T']
-  Baseline correct rank: 5
-  Ablated correct rank:  3
-
-  --- Item 17 ---
-  Question: Does Cooper know about catering options? Answer yes or no....
-  Correct answer: 'yes'
-  Correct first token: ' yes'
-  Baseline top-5: [' Yes', ' No', ' Cooper', ' Alexander', ' Brandon']
-  Ablated top-5:  [' Yes', ' No', ' yes', ' Does', ' Cooper']
-  Baseline correct rank: 6
-  Ablated correct rank:  2
-
-  --- Item 18 ---
-  Question: What does Sara think about Benjamin's belief on backstage catering? (knows about it / does not know ...
-  Correct answer: 'does not know about it'
-  Correct first token: ' does'
-  Baseline top-5: [' Sara', ' She', ' Benjamin', ' "', ' (']
-  Ablated top-5:  [' knows', ' Sara', ' Know', ' does', ' Does']
-  Baseline correct rank: 27
-  Ablated correct rank:  3
-
-  --- Item 19 ---
-  Question: What does Makayla think about Bryson's belief on event scheduling conflicts? (knows about it / does ...
-  Correct answer: 'does not know about it'
-  Correct first token: ' does'
-  Baseline top-5: [' Mak', ' Bry', ' "', ' She', ' The']
-  Ablated top-5:  [' Mak', ' Know', ' knows', ' does', ' Does']
-  Baseline correct rank: 12
-  Ablated correct rank:  3
-
-  Saved: outputs/results/Llama-3.1-8B_n500/sanity_check_reasoning_tom.json

@@ -1,98 +1,0 @@
-======================================================================
-CAUSAL VALIDATION VIA CONCEPT ERASURE
-  Direction method: mean_diff
-======================================================================
-
-  Computing erasure directions...
-  language: target=(240, 32, 4096), control=(240, 32, 4096)
-  reasoning: target=(100, 32, 4096), control=(100, 32, 4096)
-  emotion: target=(500, 32, 4096), control=(500, 32, 4096)
-  tom: target=(200, 32, 4096), control=(200, 32, 4096)
-    language: 32 layers, norm range [1.0000, 1.0000]
-    reasoning: 32 layers, norm range [1.0000, 1.0000]
-    emotion: 32 layers, norm range [1.0000, 1.0000]
-    tom: 32 layers, norm range [1.0000, 1.0000]
-  Saved: outputs/results/Llama-3.1-8B_n500/causal_leace_mean_diff/directions.json
-
-  Loading model...
-Loading model: meta-llama/Llama-3.1-8B
-  dtype: float16, device: auto, random_init: False
-`torch_dtype` is deprecated! Use `dtype` instead!
-The following generation flags are not valid and may be ignored: ['output_hidden_states']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   0%|          | 1/291 [00:00<00:51,  5.60it/s]Loading weights:   2%|▏         | 5/291 [00:00<00:15, 18.88it/s]Loading weights:   7%|▋         | 19/291 [00:00<00:04, 62.30it/s]Loading weights:  10%|▉         | 28/291 [00:00<00:03, 70.25it/s]Loading weights:  14%|█▎        | 40/291 [00:00<00:03, 68.09it/s]Loading weights:  16%|█▋        | 48/291 [00:00<00:03, 70.40it/s]Loading weights:  20%|█▉        | 58/291 [00:00<00:02, 78.41it/s]Loading weights:  23%|██▎       | 67/291 [00:01<00:03, 72.31it/s]Loading weights:  26%|██▌       | 76/291 [00:01<00:03, 63.85it/s]Loading weights:  29%|██▉       | 85/291 [00:01<00:03, 66.95it/s]Loading weights:  33%|███▎      | 95/291 [00:01<00:02, 70.75it/s]Loading weights:  35%|███▌      | 103/291 [00:01<00:02, 64.68it/s]Loading weights:  39%|███▉      | 113/291 [00:01<00:02, 67.75it/s]Loading weights:  42%|████▏     | 122/291 [00:01<00:02, 71.81it/s]Loading weights:  45%|████▌     | 131/291 [00:01<00:02, 74.19it/s]Loading weights:  49%|████▉     | 144/291 [00:02<00:01, 82.35it/s]Loading weights:  53%|█████▎    | 153/291 [00:02<00:01, 83.64it/s]Loading weights:  56%|█████▌    | 162/291 [00:02<00:01, 85.09it/s]Loading weights:  59%|█████▉    | 171/291 [00:02<00:01, 69.11it/s]Loading weights:  63%|██████▎   | 184/291 [00:02<00:01, 79.11it/s]Loading weights:  66%|██████▋   | 193/291 [00:02<00:01, 63.02it/s]Loading weights:  69%|██████▉   | 202/291 [00:03<00:01, 54.74it/s]Loading weights:  73%|███████▎  | 212/291 [00:03<00:01, 62.67it/s]Loading weights:  77%|███████▋  | 225/291 [00:03<00:00, 72.50it/s]Loading weights:  80%|████████  | 234/291 [00:03<00:00, 75.56it/s]Loading weights:  84%|████████▍ | 244/291 [00:03<00:00, 80.52it/s]Loading weights:  87%|████████▋ | 253/291 [00:03<00:00, 74.08it/s]Loading weights:  90%|████████▉ | 261/291 [00:03<00:00, 72.62it/s]Loading weights:  92%|█████████▏| 269/291 [00:03<00:00, 67.03it/s]Loading weights:  95%|█████████▍| 276/291 [00:04<00:00, 60.03it/s]Loading weights:  99%|█████████▉| 288/291 [00:04<00:00, 68.72it/s]Loading weights: 100%|██████████| 291/291 [00:04<00:00, 69.19it/s]
-  Loaded: 32 layers, hidden_size=4096
-  Parameters: 8030.3M
-
-  Loading evaluation data...
-  Loading Language eval (BLiMP)...
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 171560.21 examples/s]
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 201242.87 examples/s]
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 211076.64 examples/s]
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 267068.07 examples/s]
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 212854.81 examples/s]
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 296522.02 examples/s]
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 229146.85 examples/s]
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 220532.31 examples/s]
-Generating train split:   0%|          | 0/1000 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1000/1000 [00:00<00:00, 254879.92 examples/s]
-    500 BLiMP pairs
-  Loading Reasoning eval (ARC-Challenge)...
-Generating train split:   0%|          | 0/1119 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1119/1119 [00:00<00:00, 205617.55 examples/s]
-Generating test split:   0%|          | 0/1172 [00:00<?, ? examples/s]Generating test split: 100%|██████████| 1172/1172 [00:00<00:00, 269177.76 examples/s]
-Generating validation split:   0%|          | 0/299 [00:00<?, ? examples/s]Generating validation split: 100%|██████████| 299/299 [00:00<00:00, 141084.14 examples/s]
-    500 ARC items
-  Loading Emotion eval (GoEmotions)...
-Generating train split:   0%|          | 0/43410 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 43410/43410 [00:00<00:00, 1404269.21 examples/s]
-Generating validation split:   0%|          | 0/5426 [00:00<?, ? examples/s]Generating validation split: 100%|██████████| 5426/5426 [00:00<00:00, 845467.48 examples/s]
-Generating test split:   0%|          | 0/5427 [00:00<?, ? examples/s]Generating test split: 100%|██████████| 5427/5427 [00:00<00:00, 903380.87 examples/s]
-    500 GoEmotions items
-  Loading ToM eval (ExploreToM)...
-    500 ExploreToM items
-
-  Computing baseline...
-  Baseline (53s):
-    language: 0.8020
-    reasoning: 0.6280
-    emotion: 0.2640
-    tom: 0.2400
-
-======================================================================
-EXPERIMENT 1: All-Layer Concept Erasure (4×4 matrix)
-======================================================================
-
-  Erasing: language
-    language: 0.8020 → 0.7960 (Δ=-0.0060) <--
-    reasoning: 0.6280 → 0.6220 (Δ=-0.0060)
-    emotion: 0.2640 → 0.2360 (Δ=-0.0280)
-    tom: 0.2400 → 0.3880 (Δ=+0.1480)
-
-  Erasing: reasoning
-    language: 0.8020 → 0.8080 (Δ=+0.0060)
-    reasoning: 0.6280 → 0.6340 (Δ=+0.0060) <--
-    emotion: 0.2640 → 0.2780 (Δ=+0.0140)
-    tom: 0.2400 → 0.2020 (Δ=-0.0380)
-
-  Erasing: emotion
-    language: 0.8020 → 0.8020 (Δ=+0.0000)
-    reasoning: 0.6280 → 0.6480 (Δ=+0.0200)
-    emotion: 0.2640 → 0.3320 (Δ=+0.0680) <--
-    tom: 0.2400 → 0.4800 (Δ=+0.2400)
-
-  Erasing: tom
-    language: 0.8020 → 0.8020 (Δ=+0.0000)
-    reasoning: 0.6280 → 0.5760 (Δ=-0.0520)
-    emotion: 0.2640 → 0.2960 (Δ=+0.0320)
-    tom: 0.2400 → 0.2680 (Δ=+0.0280) <--
-
-  4×4 Concept Erasure Matrix (accuracy drop):
-    erase↓ eval→ | language reasonin  emotion      tom
-  ---------------+-----------------------------------------
-        language |  -0.0060  -0.0060  -0.0280  +0.1480
-       reasoning |  +0.0060  +0.0060  +0.0140  -0.0380
-         emotion |  +0.0000  +0.0200  +0.0680  +0.2400
-             tom |  +0.0000  -0.0520  +0.0320  +0.0280
-  Saved: outputs/results/Llama-3.1-8B_n500/causal_leace_mean_diff/all_layer_erasure.json
-
-======================================================================
-CONCEPT ERASURE COMPLETE
-  Results: outputs/results/Llama-3.1-8B_n500/causal_leace_mean_diff
-======================================================================
