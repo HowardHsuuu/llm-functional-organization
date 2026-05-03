@@ -7,11 +7,11 @@ import numpy as np
 import torch
 
 from brainlike_eval.data.loaders import CATEGORIES
-from brainlike_eval.evaluation import average_loss, evaluate_losses, one_vs_rest_probe_data
+from brainlike_eval.evaluation import evaluate_losses, one_vs_rest_probe_data
 from brainlike_eval.io import ensure_dir, save_json
 from brainlike_eval.phases.directions import leace_direction, mean_diff_direction, probe_direction
 from brainlike_eval.phases.dissociation import analyze_cross_task_matrices
-from brainlike_eval.phases.localization import selectivity_t
+from brainlike_eval.phases.localization import selectivity_dim, selectivity_t
 
 
 def transformer_layers(model):
@@ -212,12 +212,18 @@ def mean_values_by_layer(analysis_hs: dict[str, np.ndarray], dims: list[int]) ->
     return {layer: all_hs[:, layer, :].mean(axis=0)[dims] for layer in range(all_hs.shape[1])}
 
 
-def rank_dims(localizer_hs: dict[str, np.ndarray], domain: str, *, layer: int = -1) -> tuple[np.ndarray, np.ndarray]:
+def rank_dims(
+    localizer_hs: dict[str, np.ndarray],
+    domain: str,
+    *,
+    layer: int = -1,
+    method: str = "t_test",
+) -> tuple[np.ndarray, np.ndarray]:
     target = localizer_hs[f"{domain}_target"]
     control = localizer_hs[f"{domain}_control"]
-    t_values = selectivity_t(target, control, layer)
-    order = np.argsort(np.abs(t_values))[::-1]
-    return order, t_values
+    scores = selectivity_dim(target, control, layer) if method == "dim" else selectivity_t(target, control, layer)
+    order = np.argsort(np.abs(scores))[::-1]
+    return order, scores
 
 
 def run_ablation_sweep(
@@ -233,6 +239,7 @@ def run_ablation_sweep(
     batch_size: int = 4,
     seed: int = 42,
     layer: int = -1,
+    localizer_method: str = "t_test",
 ) -> dict:
     width = next(iter(analysis_hs.values())).shape[2]
     k_values = [k for k in k_values if 0 < k < width]
@@ -242,9 +249,9 @@ def run_ablation_sweep(
     for ablate_domain in CATEGORIES:
         if f"{ablate_domain}_target" not in localizer_hs:
             continue
-        order, _ = rank_dims(localizer_hs, ablate_domain, layer=layer)
+        order, _ = rank_dims(localizer_hs, ablate_domain, layer=layer, method=localizer_method)
         ascending = order[::-1]
-        domain_result = {"baseline": baseline, "sweep": {}}
+        domain_result = {"baseline": baseline, "sweep": {}, "localizer_method": localizer_method}
         for k in k_values:
             specific_dims = order[:k].astype(int).tolist()
             anti_dims = ascending[:k].astype(int).tolist()
@@ -282,6 +289,7 @@ def run_layer_tracing(
     top_k_percent: float = 1.0,
     max_length: int = 512,
     batch_size: int = 4,
+    localizer_method: str = "t_test",
 ) -> dict:
     n_layers = next(iter(analysis_hs.values())).shape[1]
     baseline = evaluate_losses(model, tokenizer, eval_texts, max_length=max_length, batch_size=batch_size)
@@ -293,9 +301,9 @@ def run_layer_tracing(
             continue
         layer_effects = {}
         for layer in range(n_layers):
-            t_values = selectivity_t(target, control, layer)
-            k = max(1, int(round(top_k_percent / 100.0 * t_values.shape[0])))
-            dims = np.argsort(np.abs(t_values))[::-1][:k].astype(int).tolist()
+            scores = selectivity_dim(target, control, layer) if localizer_method == "dim" else selectivity_t(target, control, layer)
+            k = max(1, int(round(top_k_percent / 100.0 * scores.shape[0])))
+            dims = np.argsort(np.abs(scores))[::-1][:k].astype(int).tolist()
             means = mean_values_by_layer(analysis_hs, dims)
             with ResidualMeanAblation(model, dims, means, layers=[layer]):
                 layer_effects[str(layer)] = evaluate_losses(
@@ -365,7 +373,7 @@ def run_probe_ablation(
         selected = set(neuron_sets.get(domain, []))
         probe_top = set(np.argsort(np.abs(direction))[::-1][:len(selected)].astype(int).tolist()) if selected else set()
         iou = len(selected & probe_top) / len(selected | probe_top) if selected or probe_top else 0.0
-        directions = {l: direction for l in range(next(iter(analysis_hs.values())).shape[1])}
+        directions = {layer: direction for layer in range(next(iter(analysis_hs.values())).shape[1])}
         with DirectionalAblation(model, directions):
             effects = evaluate_losses(model, tokenizer, eval_texts, max_length=max_length, batch_size=batch_size)
         results[domain] = {
@@ -481,9 +489,10 @@ def run_causal_suite(
     top_k_percent: float,
     alphas: list[float],
     seed: int = 42,
+    localizer_method: str = "t_test",
 ) -> dict:
     output_dir = ensure_dir(output_dir)
-    results = {}
+    results = {"localizer_method": localizer_method}
     if "ablation" in experiments:
         exp1 = run_ablation_sweep(
             model,
@@ -496,6 +505,7 @@ def run_causal_suite(
             max_length=max_length,
             batch_size=batch_size,
             seed=seed,
+            localizer_method=localizer_method,
         )
         results["ablation"] = exp1
         save_json(exp1, output_dir / "exp1_sweep.json")
@@ -512,6 +522,7 @@ def run_causal_suite(
             top_k_percent=top_k_percent,
             max_length=max_length,
             batch_size=batch_size,
+            localizer_method=localizer_method,
         )
         results["layer_tracing"] = layer
         save_json(layer, output_dir / "exp3_layer_tracing.json")

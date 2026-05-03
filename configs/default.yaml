@@ -79,6 +79,7 @@ phase3:
 
 phase4:
   enabled: true
+  localizer_methods: [t_test]
   experiments: [ablation, layer_tracing, steering, probe, directional, caa, counterfactual]
   k_values: [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
   n_random: 5

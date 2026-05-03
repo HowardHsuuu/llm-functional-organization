@@ -8,7 +8,8 @@ domains: language, reasoning / Multiple Demand, theory of mind, and emotion.
 ## Pipeline
 
 - `phase0`: prepare localizer and analysis stimuli, optionally extract hidden states.
-- `phase1`: contrast-based localization with top-k selection by `|t|`.
+- `phase1`: contrast-based localization with top-k selection by Welch `|t|`,
+  plus a parallel DIM (`|mean_target - mean_control|`) mask.
 - `phase2`: representation geometry, primarily compactness and CKA.
 - `phase3`: functional connectivity and graph topology.
 - `phase4`: causal validation, including ablation sweeps, steering, and sigma/IC
@@ -38,9 +39,9 @@ Generate figures from a completed run:
 
 ```bash
 brainlike-eval plot \
-  --results-dir outputs/results/Llama-3.2-1B_n500_prontoqa \
-  --figures-dir outputs/figures/Llama-3.2-1B_n500_prontoqa \
-  --hidden-states-dir outputs/hidden_states/Llama-3.2-1B_n500_prontoqa
+  --results-dir outputs/results/Llama-3.2-1B_n500_prontoqa_bigtom \
+  --figures-dir outputs/figures/Llama-3.2-1B_n500_prontoqa_bigtom \
+  --hidden-states-dir outputs/hidden_states/Llama-3.2-1B_n500_prontoqa_bigtom
 ```
 
 For a quick smoke run against already cached hidden states:
@@ -63,6 +64,18 @@ For the full model matrix:
 ./reproduce.sh --all-models --with-random
 ```
 
+For the paper-scale RTX 5090 matrix:
+
+```bash
+./reproduce.sh --paper-5090
+```
+
+This runs Qwen2.5, LLaMA, and Gemma base/instruct configs from
+`configs/model_suites/paper_5090.txt`, saves DIM/mean-difference direction
+artifacts, runs residual-stream causal validation with both `t_test` and `dim`
+localizers, runs component-level localization/ablation, and continues to the
+next model if one checkpoint fails or runs out of memory.
+
 Add component-level extensions when needed:
 
 ```bash
@@ -84,7 +97,8 @@ Run only the paper-critical causal stage from cached hidden states:
 brainlike-eval causal \
   --config configs/models/llama31_8b.yaml \
   --run-tag Llama-3.1-8B_n500 \
-  --experiments ablation,steering,probe,directional,caa,counterfactual
+  --experiments ablation,steering,probe,directional,caa,counterfactual \
+  --localizer-methods t_test,dim
 ```
 
 Required local data:
@@ -220,9 +234,17 @@ After the smoke test passes, run the 1B pipeline:
   --phases phase0,phase1,phase2,phase3,phase4
 ```
 
-For 8B models on a 32 GB RTX 5090, set the model config `batch_size` to `1` or
-`2` before running. Keep component-level experiments off until the residual
-stream pipeline has finished successfully.
+Run the full paper-scale matrix after the 1B smoke test passes:
+
+```bash
+./reproduce.sh --paper-5090
+```
+
+The paper-scale runner writes one log per model under
+`outputs/logs/reproduce/`, records success/failure in
+`outputs/logs/reproduce/status.tsv`, clears CUDA state between model processes,
+and keeps going after OOM or gated-model failures. Qwen2.5 does not provide a
+1B checkpoint; the matrix uses Qwen2.5-1.5B as the nearest public size.
 
 ## Reviewer Reproduction Path
 
@@ -256,11 +278,17 @@ stream pipeline has finished successfully.
    outputs/results/{run_tag}/manifest.json
    outputs/results/{run_tag}/phase0_data.json
    outputs/results/{run_tag}/phase1_localization.json
+   outputs/results/{run_tag}/phase1_localization_artifacts.npz
    outputs/results/{run_tag}/phase2_geometry.json
    outputs/results/{run_tag}/phase3_connectivity.json
    outputs/results/{run_tag}/phase3_topology.json
+   outputs/results/{run_tag}/directional_localization.json
+   outputs/results/{run_tag}/directional_localization.npz
    outputs/results/{run_tag}/causal_validation/exp1_sweep.json
    outputs/results/{run_tag}/causal_validation/cross_task_matrix.json
+   outputs/results/{run_tag}/causal_validation_dim/exp1_sweep.json
+   outputs/results/{run_tag}/component_localization/component_localization.json
+   outputs/results/{run_tag}/component_localization/component_control_means.npz
    outputs/figures/{run_tag}/fig*.png
    ```
 
@@ -334,8 +362,11 @@ Directional localizers and interventions:
 brainlike-eval directions \
   --hidden-states-dir outputs/hidden_states/{run_tag} \
   --results-dir outputs/results/{run_tag} \
-  --methods dim,mean_diff,leace
+  --methods dim,mean_diff
 ```
+
+This writes both a JSON summary and `directional_localization.npz` for faster
+downstream steering/evaluation reuse.
 
 Robustness analyses:
 
@@ -363,9 +394,9 @@ brainlike-eval summarize \
   --results-dir outputs/results/{run_tag}
 ```
 
-This prints Phase 1 peaks, CKA, compactness, RSA, ablation self-vs-random
-deltas, and interaction contrasts. Add `--json summary.json` to save the parsed
-summary.
+This prints Phase 1 t-test and DIM peaks, CKA, compactness, RSA, ablation
+self-vs-random deltas, and interaction contrasts. Add `--json summary.json` to
+save the parsed summary.
 
 Mean-pooling robustness uses the same pipeline with a pooling override:
 

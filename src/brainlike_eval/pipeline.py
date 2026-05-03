@@ -9,7 +9,7 @@ import numpy as np
 from brainlike_eval.config import output_dirs, run_tag
 from brainlike_eval.data.loaders import CATEGORIES
 from brainlike_eval.evaluation import texts_from_config
-from brainlike_eval.io import ensure_dir, save_json
+from brainlike_eval.io import ensure_dir, load_json, save_json
 from brainlike_eval.models.hidden_states import load_model_and_tokenizer, load_named_arrays
 from brainlike_eval.phases.causal import run_causal_suite
 from brainlike_eval.phases.connectivity import run_connectivity
@@ -39,6 +39,7 @@ def run_pipeline(
     debug: bool = False,
     skip_extraction: bool = False,
     random_init: bool = False,
+    phase4_localizer_methods: list[str] | None = None,
 ) -> dict:
     tag = run_tag(config, debug=debug, random_init=random_init)
     dirs = output_dirs(config, tag)
@@ -80,6 +81,7 @@ def run_pipeline(
         neuron_sets = phase1["neuron_sets"]
         results["phase1"] = phase1
         save_json(phase1, dirs["results"] / "phase1_localization.json")
+        _save_localization_artifacts(phase1, dirs["results"] / "phase1_localization_artifacts.npz")
 
     if neuron_sets is None:
         path = dirs["results"] / "phase1_localization.json"
@@ -151,23 +153,80 @@ def run_pipeline(
             k_values = k_values[:2]
             n_random = min(n_random, 2)
             eval_texts = {domain: texts[:10] for domain, texts in eval_texts.items()}
-        causal = run_causal_suite(
-            model,
-            tokenizer,
-            localizer_hs,
-            analysis_hs,
-            neuron_sets,
-            eval_texts,
-            dirs["results"] / "causal_validation",
-            experiments=phase4_cfg.get("experiments", ["ablation", "steering"]),
-            k_values=k_values,
-            n_random=n_random,
-            max_length=config["model"]["max_seq_length"],
-            batch_size=phase4_cfg.get("batch_size", config["model"]["batch_size"]),
-            top_k_percent=config["phase1"]["top_k_percent"],
-            alphas=phase4_cfg.get("alphas", [-2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0]),
-            seed=config["data"]["seed"],
-        )
-        results["phase4"] = causal
+        localizer_methods = phase4_localizer_methods or phase4_cfg.get("localizer_methods", ["t_test"])
+        results["phase4"] = {}
+        experiments = phase4_cfg.get("experiments", ["ablation", "steering"])
+        for method in localizer_methods:
+            method_neuron_sets = _neuron_sets_for_method(neuron_sets, dirs["results"] / "phase1_localization.json", method)
+            method_out = dirs["results"] / ("causal_validation" if method == "t_test" else f"causal_validation_{method}")
+            LOGGER.info("phase4: causal validation with %s localizer", method)
+            causal = run_causal_suite(
+                model,
+                tokenizer,
+                localizer_hs,
+                analysis_hs,
+                method_neuron_sets,
+                eval_texts,
+                method_out,
+                experiments=_experiments_for_localizer(experiments, method),
+                k_values=k_values,
+                n_random=n_random,
+                max_length=config["model"]["max_seq_length"],
+                batch_size=phase4_cfg.get("batch_size", config["model"]["batch_size"]),
+                top_k_percent=config["phase1"]["top_k_percent"],
+                alphas=phase4_cfg.get("alphas", [-2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0]),
+                seed=config["data"]["seed"],
+                localizer_method=method,
+            )
+            results["phase4"][method] = causal
+        del model, tokenizer
+        _clear_accelerator()
 
     return results
+
+
+def _neuron_sets_for_method(current_neuron_sets: dict | None, phase1_path: Path, method: str) -> dict:
+    if method == "t_test":
+        return current_neuron_sets or {}
+    if not phase1_path.exists():
+        raise FileNotFoundError(f"Missing phase1 localization file: {phase1_path}")
+    phase1 = load_json(phase1_path)
+    key = f"{method}_neuron_sets"
+    if key not in phase1:
+        raise KeyError(f"Phase 1 localization does not contain {key}")
+    return phase1[key]
+
+
+def _experiments_for_localizer(experiments: list[str], method: str) -> list[str]:
+    if method == "t_test":
+        return experiments
+    mask_dependent = {"ablation", "layer_tracing", "steering", "probe"}
+    return [experiment for experiment in experiments if experiment in mask_dependent]
+
+def _save_localization_artifacts(phase1: dict, path: Path) -> None:
+    arrays = {}
+    for domain, values in phase1.get("t_values", {}).items():
+        scores = np.asarray(values, dtype=np.float32)
+        arrays[f"{domain}__t_test_scores"] = scores
+        arrays[f"{domain}__t_test_mask"] = np.asarray(phase1.get("neuron_sets", {}).get(domain, []), dtype=np.int32)
+    for domain, values in phase1.get("dim_values", {}).items():
+        scores = np.asarray(values, dtype=np.float32)
+        arrays[f"{domain}__dim_scores"] = scores
+        arrays[f"{domain}__dim_mask"] = np.asarray(phase1.get("dim_neuron_sets", {}).get(domain, []), dtype=np.int32)
+    if arrays:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(path, **arrays)
+
+
+def _clear_accelerator() -> None:
+    import gc
+
+    gc.collect()
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+            torch.cuda.ipc_collect()
+    except Exception:
+        pass

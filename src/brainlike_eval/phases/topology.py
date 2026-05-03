@@ -70,7 +70,7 @@ def small_world(graph, n_random: int = 100, seed: int = 42) -> dict:
         component = max(nx.connected_components(graph), key=len)
         graph = graph.subgraph(component).copy()
     c = nx.average_clustering(graph)
-    l = nx.average_shortest_path_length(graph)
+    path_length = nx.average_shortest_path_length(graph)
     rng = np.random.RandomState(seed)
     cr, lr = [], []
     for _ in range(n_random):
@@ -85,11 +85,11 @@ def small_world(graph, n_random: int = 100, seed: int = 42) -> dict:
     if not cr:
         return {"sigma": None, "reason": "random_graphs_disconnected"}
     gamma = c / (float(np.mean(cr)) + 1e-10)
-    lam = l / (float(np.mean(lr)) + 1e-10)
+    lam = path_length / (float(np.mean(lr)) + 1e-10)
     sigma = gamma / (lam + 1e-10)
     return {
         "C": float(c),
-        "L": float(l),
+        "L": float(path_length),
         "C_rand": float(np.mean(cr)),
         "L_rand": float(np.mean(lr)),
         "gamma": float(gamma),
@@ -135,4 +135,3 @@ def run_topology(
         "small_world": sw,
         "brain_likeness": brain_likeness(mod, sw, brain_predictions),
     }
-

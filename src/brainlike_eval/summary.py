@@ -14,7 +14,9 @@ def summarize_run(results_dir: str | Path) -> dict:
 
     phase1_path = results_dir / "phase1_localization.json"
     if phase1_path.exists():
-        out["phase1_peaks"] = _phase1_peaks(load_json(phase1_path))
+        phase1 = load_json(phase1_path)
+        out["phase1_peaks"] = _phase1_peaks(phase1)
+        out["phase1_dim_peaks"] = _phase1_dim_peaks(phase1)
 
     phase2_path = results_dir / "phase2_geometry.json"
     if phase2_path.exists():
@@ -28,13 +30,21 @@ def summarize_run(results_dir: str | Path) -> dict:
         out["rsa_target"] = rsa.get("target_layer", {})
         out["rsa_best_layer"] = _best_rsa_layer(rsa)
 
-    causal_dir = results_dir / "causal_validation"
-    exp1_path = causal_dir / "exp1_sweep.json"
-    if exp1_path.exists():
-        out["ablation_self_vs_random"] = _ablation_self_vs_random(load_json(exp1_path))
-    cross_path = causal_dir / "cross_task_matrix.json"
-    if cross_path.exists():
-        out["interaction_contrast"] = _interaction_contrast(load_json(cross_path))
+    causal_methods = {}
+    for method, causal_dir in _causal_dirs(results_dir).items():
+        method_summary = {}
+        exp1_path = causal_dir / "exp1_sweep.json"
+        if exp1_path.exists():
+            method_summary["ablation_self_vs_random"] = _ablation_self_vs_random(load_json(exp1_path))
+        cross_path = causal_dir / "cross_task_matrix.json"
+        if cross_path.exists():
+            method_summary["interaction_contrast"] = _interaction_contrast(load_json(cross_path))
+        if method_summary:
+            causal_methods[method] = method_summary
+    if causal_methods:
+        out["phase4_causal"] = causal_methods
+        if "t_test" in causal_methods:
+            out.update(causal_methods["t_test"])
 
     return out
 
@@ -52,6 +62,32 @@ def _phase1_peaks(phase1: dict) -> dict:
             "peak_mean_abs_t": float(values[peak]),
         }
     return peaks
+
+
+def _phase1_dim_peaks(phase1: dict) -> dict:
+    peaks = {}
+    for domain, info in phase1.get("per_layer_dim", {}).items():
+        layers = info.get("layers", [])
+        values = [row.get("mean_abs_diff", 0.0) for row in layers]
+        if not values:
+            continue
+        peak = int(max(range(len(values)), key=lambda idx: values[idx]))
+        peaks[domain] = {
+            "peak_layer": peak,
+            "peak_mean_abs_diff": float(values[peak]),
+        }
+    return peaks
+
+
+def _causal_dirs(results_dir: Path) -> dict[str, Path]:
+    dirs = {}
+    root = results_dir / "causal_validation"
+    if root.exists():
+        dirs["t_test"] = root
+    for path in sorted(results_dir.glob("causal_validation_*")):
+        if path.is_dir():
+            dirs[path.name.replace("causal_validation_", "", 1)] = path
+    return dirs
 
 
 def _best_rsa_layer(rsa: dict) -> dict:
@@ -113,13 +149,23 @@ def format_summary(summary: dict) -> str:
 
     peaks = summary.get("phase1_peaks")
     if peaks:
-        lines.append("\nPhase 1 Peaks")
+        lines.append("\nPhase 1 Peaks: t-test")
         for domain in CATEGORIES:
             row = peaks.get(domain)
             if row:
                 lines.append(
                     f"  {domain:10s} layer={row['peak_layer']:>2d} "
                     f"mean_abs_t={row['peak_mean_abs_t']:.3f}"
+                )
+    dim_peaks = summary.get("phase1_dim_peaks")
+    if dim_peaks:
+        lines.append("\nPhase 1 Peaks: DIM")
+        for domain in CATEGORIES:
+            row = dim_peaks.get(domain)
+            if row:
+                lines.append(
+                    f"  {domain:10s} layer={row['peak_layer']:>2d} "
+                    f"mean_abs_diff={row['peak_mean_abs_diff']:.4f}"
                 )
 
     cka = summary.get("pairwise_cka")
@@ -151,40 +197,52 @@ def format_summary(summary: dict) -> str:
             f"best_rho={best_rsa['rsa_spearman']:.4f}"
         )
 
-    ablation = summary.get("ablation_self_vs_random")
-    if ablation:
-        lines.append("\nPhase 4 Ablation: self_delta / random_delta / self-minus-random")
-        for domain in CATEGORIES:
-            payload = ablation.get(domain)
-            if not payload:
-                continue
-            lines.append(f"  {domain} baseline={payload['baseline_loss']:.4f}")
-            for k in sorted(payload["by_k"], key=lambda x: int(x)):
-                row = payload["by_k"][k]
-                lines.append(
-                    f"    k={int(k):4d} "
-                    f"self={row['self_delta']:.4f} "
-                    f"random={_fmt_optional(row['random_delta'])} "
-                    f"self-random={_fmt_optional(row['self_minus_random'])}"
-                )
+    for method, causal in summary.get("phase4_causal", {"t_test": summary}).items():
+        ablation = causal.get("ablation_self_vs_random")
+        if ablation:
+            lines.append(
+                f"\nPhase 4 Ablation ({method}): "
+                "self_delta / random_delta / self-minus-random"
+            )
+            _append_ablation(lines, ablation)
 
-    ic = summary.get("interaction_contrast")
-    if ic:
-        lines.append("\nPhase 4 Interaction Contrast")
-        for k in sorted(ic, key=lambda x: int(x)):
-            lines.append(f"  k={int(k)}")
-            row = ic[k]
-            for domain in CATEGORIES:
-                value = row.get("IC", {}).get(domain)
-                pvalue = row.get("IC_pvalue_permutation", {}).get(domain)
-                ci = row.get("IC_ci95", {}).get(domain)
-                ci_text = "" if ci is None else f" ci=[{ci[0]:.4f}, {ci[1]:.4f}]"
-                lines.append(
-                    f"    {domain:10s} IC={_fmt_optional(value)} "
-                    f"p={_fmt_optional(pvalue)}{ci_text}"
-                )
+        ic = causal.get("interaction_contrast")
+        if ic:
+            lines.append(f"\nPhase 4 Interaction Contrast ({method})")
+            _append_interaction_contrast(lines, ic)
 
     return "\n".join(lines)
+
+
+def _append_ablation(lines: list[str], ablation: dict) -> None:
+    for domain in CATEGORIES:
+        payload = ablation.get(domain)
+        if not payload:
+            continue
+        lines.append(f"  {domain} baseline={payload['baseline_loss']:.4f}")
+        for k in sorted(payload["by_k"], key=lambda x: int(x)):
+            row = payload["by_k"][k]
+            lines.append(
+                f"    k={int(k):4d} "
+                f"self={row['self_delta']:.4f} "
+                f"random={_fmt_optional(row['random_delta'])} "
+                f"self-random={_fmt_optional(row['self_minus_random'])}"
+            )
+
+
+def _append_interaction_contrast(lines: list[str], ic: dict) -> None:
+    for k in sorted(ic, key=lambda x: int(x)):
+        lines.append(f"  k={int(k)}")
+        row = ic[k]
+        for domain in CATEGORIES:
+            value = row.get("IC", {}).get(domain)
+            pvalue = row.get("IC_pvalue_permutation", {}).get(domain)
+            ci = row.get("IC_ci95", {}).get(domain)
+            ci_text = "" if ci is None else f" ci=[{ci[0]:.4f}, {ci[1]:.4f}]"
+            lines.append(
+                f"    {domain:10s} IC={_fmt_optional(value)} "
+                f"p={_fmt_optional(pvalue)}{ci_text}"
+            )
 
 
 def _fmt_optional(value: object) -> str:

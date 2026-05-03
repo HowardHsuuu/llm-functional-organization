@@ -1,0 +1,7 @@
+extends: ../default.yaml
+model:
+  name: Qwen/Qwen2.5-14B
+  dtype: float16
+  batch_size: 1
+  max_seq_length: 512
+

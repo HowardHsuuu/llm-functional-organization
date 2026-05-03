@@ -2,6 +2,5 @@ extends: ../default.yaml
 model:
   name: Qwen/Qwen2.5-7B
   dtype: float16
-  batch_size: 4
+  batch_size: 2
   max_seq_length: 512
-

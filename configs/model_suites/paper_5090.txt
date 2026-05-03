@@ -1,0 +1,23 @@
+# Base/instruct matrix for RTX 5090 paper-scale runs.
+# Qwen2.5 does not have a 1B checkpoint; 1.5B is the nearest public size.
+configs/models/qwen25_0p5b.yaml
+configs/models/qwen25_0p5b_instruct.yaml
+configs/models/qwen25_1p5b.yaml
+configs/models/qwen25_1p5b_instruct.yaml
+configs/models/qwen25_3b.yaml
+configs/models/qwen25_3b_instruct.yaml
+configs/models/qwen25_7b.yaml
+configs/models/qwen25_7b_instruct.yaml
+configs/models/qwen25_14b.yaml
+configs/models/qwen25_14b_instruct.yaml
+configs/models/llama32_1b.yaml
+configs/models/llama32_1b_instruct.yaml
+configs/models/llama32_3b.yaml
+configs/models/llama32_3b_instruct.yaml
+configs/models/llama31_8b.yaml
+configs/models/llama31_8b_instruct.yaml
+configs/models/gemma2_2b.yaml
+configs/models/gemma2_2b_it.yaml
+configs/models/gemma2_9b.yaml
+configs/models/gemma2_9b_it.yaml
+

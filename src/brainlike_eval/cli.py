@@ -4,6 +4,8 @@ import argparse
 import logging
 from pathlib import Path
 
+import numpy as np
+
 from brainlike_eval.config import load_config, output_dirs, phase_list, run_tag
 from brainlike_eval.data.loaders import load_analysis_sets, load_localizers
 from brainlike_eval.evaluation import texts_from_config
@@ -41,6 +43,7 @@ def run_command(args: argparse.Namespace) -> None:
         debug=args.debug,
         skip_extraction=args.skip_extraction,
         random_init=args.random_init,
+        phase4_localizer_methods=_csv(args.phase4_localizers) if args.phase4_localizers else None,
     )
 
 
@@ -71,7 +74,7 @@ def causal_command(args: argparse.Namespace) -> None:
     phase1_path = results_dir / "phase1_localization.json"
     if not phase1_path.exists():
         raise FileNotFoundError(f"Missing phase1 localization file: {phase1_path}")
-    neuron_sets = load_json(phase1_path)["neuron_sets"]
+    phase1 = load_json(phase1_path)
     model, tokenizer = load_model_and_tokenizer(
         config["model"]["name"],
         dtype=config["model"]["dtype"],
@@ -83,23 +86,31 @@ def causal_command(args: argparse.Namespace) -> None:
         debug=args.debug,
         max_per_domain=args.max_eval_samples or phase4_cfg.get("max_eval_samples", 100),
     )
-    run_causal_suite(
-        model,
-        tokenizer,
-        localizer_hs,
-        analysis_hs,
-        neuron_sets,
-        eval_texts,
-        results_dir / "causal_validation",
-        experiments=_csv(args.experiments) or phase4_cfg.get("experiments", ["ablation", "steering"]),
-        k_values=[int(x) for x in _csv(args.k_values)] if args.k_values else phase4_cfg.get("k_values", [10, 20, 50, 100, 200]),
-        n_random=args.n_random if args.n_random is not None else phase4_cfg.get("n_random", 5),
-        max_length=config["model"]["max_seq_length"],
-        batch_size=args.batch_size or phase4_cfg.get("batch_size", config["model"]["batch_size"]),
-        top_k_percent=config["phase1"]["top_k_percent"],
-        alphas=[float(x) for x in _csv(args.alphas)] if args.alphas else phase4_cfg.get("alphas", [-2, -1, 0, 1, 2]),
-        seed=config["data"]["seed"],
-    )
+    experiments = _csv(args.experiments) or phase4_cfg.get("experiments", ["ablation", "steering"])
+    methods = _csv(args.localizer_methods) if args.localizer_methods else phase4_cfg.get("localizer_methods", ["t_test"])
+    for method in methods:
+        key = "neuron_sets" if method == "t_test" else f"{method}_neuron_sets"
+        if key not in phase1:
+            raise KeyError(f"Missing {key} in {phase1_path}")
+        out_dir = results_dir / ("causal_validation" if method == "t_test" else f"causal_validation_{method}")
+        run_causal_suite(
+            model,
+            tokenizer,
+            localizer_hs,
+            analysis_hs,
+            phase1[key],
+            eval_texts,
+            out_dir,
+            experiments=_experiments_for_localizer(experiments, method),
+            k_values=[int(x) for x in _csv(args.k_values)] if args.k_values else phase4_cfg.get("k_values", [10, 20, 50, 100, 200]),
+            n_random=args.n_random if args.n_random is not None else phase4_cfg.get("n_random", 5),
+            max_length=config["model"]["max_seq_length"],
+            batch_size=args.batch_size or phase4_cfg.get("batch_size", config["model"]["batch_size"]),
+            top_k_percent=config["phase1"]["top_k_percent"],
+            alphas=[float(x) for x in _csv(args.alphas)] if args.alphas else phase4_cfg.get("alphas", [-2, -1, 0, 1, 2]),
+            seed=config["data"]["seed"],
+            localizer_method=method,
+        )
 
 
 def directions_command(args: argparse.Namespace) -> None:
@@ -110,7 +121,9 @@ def directions_command(args: argparse.Namespace) -> None:
         k_percent=args.top_k_percent,
         methods=tuple(_csv(args.methods)),
     )
-    save_json(result, Path(args.results_dir) / "directional_localization.json")
+    results_dir = Path(args.results_dir)
+    save_json(result, results_dir / "directional_localization.json")
+    _save_direction_arrays(result, results_dir / "directional_localization.npz")
 
 
 def robustness_command(args: argparse.Namespace) -> None:
@@ -147,6 +160,8 @@ def robustness_command(args: argparse.Namespace) -> None:
 
 def components_command(args: argparse.Namespace) -> None:
     config = load_config(args.config)
+    if args.outputs_dir:
+        config["paths"]["outputs_dir"] = args.outputs_dir
     model, tokenizer = load_model_and_tokenizer(
         config["model"]["name"],
         dtype=config["model"]["dtype"],
@@ -195,6 +210,29 @@ def _csv(value: str | None) -> list[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
 
 
+def _save_direction_arrays(result: dict, path: Path) -> None:
+    arrays = {}
+    layer = int(result.get("layer", -1))
+    for domain, payload in result.get("domains", {}).items():
+        dim = payload.get("dim_select", {}).get("neuron_set")
+        if dim is not None:
+            arrays[f"{domain}__dim_select__layer{layer}"] = np.asarray(dim, dtype=np.int32)
+        for method in ("mean_diff", "leace"):
+            directions = payload.get(method, {}).get("directions", {})
+            for layer_key, vector in directions.items():
+                arrays[f"{domain}__{method}__layer{layer_key}"] = np.asarray(vector, dtype=np.float32)
+    if arrays:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(path, **arrays)
+
+
+def _experiments_for_localizer(experiments: list[str], method: str) -> list[str]:
+    if method == "t_test":
+        return experiments
+    mask_dependent = {"ablation", "layer_tracing", "steering", "probe"}
+    return [experiment for experiment in experiments if experiment in mask_dependent]
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="brainlike-eval")
     parser.add_argument("--log-level", default="INFO")
@@ -209,6 +247,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--outputs-dir", default=None)
     run.add_argument("--emotion-localizer", choices=["envent_appraisal", "goemotions"], default=None)
     run.add_argument("--pooling", choices=["last_token", "mean"], default=None)
+    run.add_argument("--phase4-localizers", default=None)
     run.set_defaults(func=run_command)
 
     plot = sub.add_parser("plot")
@@ -230,6 +269,7 @@ def build_parser() -> argparse.ArgumentParser:
     causal.add_argument("--experiments", default=None)
     causal.add_argument("--k-values", default=None)
     causal.add_argument("--alphas", default=None)
+    causal.add_argument("--localizer-methods", default=None)
     causal.add_argument("--n-random", type=int, default=None)
     causal.add_argument("--max-eval-samples", type=int, default=None)
     causal.add_argument("--batch-size", type=int, default=None)
@@ -259,6 +299,7 @@ def build_parser() -> argparse.ArgumentParser:
     components = sub.add_parser("components")
     components.add_argument("--config", default="configs/default.yaml")
     components.add_argument("--results-dir", default=None)
+    components.add_argument("--outputs-dir", default=None)
     components.add_argument("--components", default="residual,attention_head,attention_output,mlp_gate,mlp_intermediate")
     components.add_argument("--k-percents", default="1.0,5.0,10.0")
     components.add_argument("--n-random", type=int, default=5)

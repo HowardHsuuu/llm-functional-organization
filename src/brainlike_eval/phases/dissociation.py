@@ -254,14 +254,14 @@ def adaptive_k_crossmodel(
         k_l = closest(ks_large, ratio * d_larger)
         for domain in CATEGORIES:
             s = smaller["matrices"].get(str(k_s), {})
-            l = larger["matrices"].get(str(k_l), {})
+            large = larger["matrices"].get(str(k_l), {})
             rows[f"{ratio}_{domain}"] = {
                 "ratio": ratio,
                 "k_smaller": k_s,
                 "k_larger": k_l,
                 "IC_smaller": s.get("IC", {}).get(domain),
                 "p_smaller": s.get("IC_pvalue_permutation", {}).get(domain),
-                "IC_larger": l.get("IC", {}).get(domain),
-                "p_larger": l.get("IC_pvalue_permutation", {}).get(domain),
+                "IC_larger": large.get("IC", {}).get(domain),
+                "p_larger": large.get("IC_pvalue_permutation", {}).get(domain),
             }
     return {"d_smaller": d_smaller, "d_larger": d_larger, "ratio_matched_results": rows}
