@@ -862,9 +862,16 @@ def plot_aggregate_cka_scaling(
         ax.grid(alpha=0.25)
     handles, labels = axes[0][0].get_legend_handles_labels()
     if handles:
-        fig.legend(handles, labels, loc="upper center", ncol=min(4, len(handles)), frameon=False)
-    fig.suptitle("Cross-domain representation coupling across models", y=1.02)
-    fig.tight_layout()
+        fig.legend(
+            handles,
+            labels,
+            loc="lower center",
+            bbox_to_anchor=(0.5, 0.01),
+            ncol=min(4, len(handles)),
+            frameon=False,
+        )
+    fig.suptitle("Cross-domain representation coupling across models", y=0.98)
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.88, bottom=0.15, hspace=0.45, wspace=0.26)
     return _save(fig, figures_dir, "aggregate_cka_scaling", formats)
 
 
@@ -962,9 +969,15 @@ def plot_aggregate_localizer_comparison(
         plt.Line2D([0], [0], marker="o", color="w", markerfacecolor=DOMAIN_COLORS[d], label=DOMAIN_LABELS[d], markersize=7)
         for d in DOMAINS
     ]
-    fig.legend(handles=handles, loc="upper center", ncol=4, frameon=False)
-    fig.suptitle("Do the two localizers find the same causal signal?", y=1.02)
-    fig.tight_layout()
+    fig.legend(
+        handles=handles,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.02),
+        ncol=4,
+        frameon=False,
+    )
+    fig.suptitle("Do the two localizers find the same causal signal?", y=0.98)
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.80, bottom=0.20, wspace=0.25)
     return _save(fig, figures_dir, "aggregate_localizer_comparison", formats)
 
 
