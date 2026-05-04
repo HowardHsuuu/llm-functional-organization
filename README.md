@@ -58,6 +58,15 @@ Aggregate causal figures use domain-adaptive `k*`, selected separately for each
 model/domain/localizer by the strongest target effect above matched random
 ablation. Specialization/IC is then reported at that same `k*`.
 
+For an existing run, regenerate the validated substrate artifact without rerunning
+the model:
+
+```bash
+brainlike-eval substrates \
+  --results-dir outputs/results/Llama-3.2-1B_n500_prontoqa_bigtom \
+  --hidden-states-dir outputs/hidden_states/Llama-3.2-1B_n500_prontoqa_bigtom
+```
+
 For a quick smoke run against already cached hidden states:
 
 ```bash

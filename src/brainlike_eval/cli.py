@@ -22,6 +22,7 @@ from brainlike_eval.phases.robustness import (
     split_half_cka,
     topk_sensitivity,
 )
+from brainlike_eval.phases.substrates import build_validated_substrates, run_validated_geometry, save_validated_geometry
 from brainlike_eval.pipeline import run_pipeline
 from brainlike_eval.pipeline import load_analysis_arrays, load_localizer_arrays
 from brainlike_eval.plotting.paper import generate_aggregate_figures, generate_standard_figures
@@ -125,6 +126,10 @@ def causal_command(args: argparse.Namespace) -> None:
             seed=config["data"]["seed"],
             localizer_method=method,
         )
+    validated = build_validated_substrates(results_dir, methods=tuple(methods), write=True)
+    geometry = run_validated_geometry(analysis_hs, validated, layer=config.get("phase2", {}).get("layer", -1))
+    if geometry:
+        save_validated_geometry(geometry, results_dir)
 
 
 def directions_command(args: argparse.Namespace) -> None:
@@ -138,6 +143,21 @@ def directions_command(args: argparse.Namespace) -> None:
     results_dir = Path(args.results_dir)
     save_json(result, results_dir / "directional_localization.json")
     _save_direction_arrays(result, results_dir / "directional_localization.npz")
+
+
+def substrates_command(args: argparse.Namespace) -> None:
+    results_dir = Path(args.results_dir)
+    validated = build_validated_substrates(
+        results_dir,
+        methods=tuple(_csv(args.methods)),
+        write=True,
+    )
+    logging.info("wrote %s", results_dir / "validated_substrates.json")
+    if args.hidden_states_dir:
+        analysis_hs = load_analysis_arrays(Path(args.hidden_states_dir))
+        geometry = run_validated_geometry(analysis_hs, validated, layer=args.layer)
+        save_validated_geometry(geometry, results_dir)
+        logging.info("wrote validated geometry under %s", results_dir / "validated_geometry")
 
 
 def robustness_command(args: argparse.Namespace) -> None:
@@ -308,6 +328,13 @@ def build_parser() -> argparse.ArgumentParser:
     directions.add_argument("--top-k-percent", type=float, default=1.0)
     directions.add_argument("--methods", default="dim,mean_diff,leace")
     directions.set_defaults(func=directions_command)
+
+    substrates = sub.add_parser("substrates")
+    substrates.add_argument("--results-dir", required=True)
+    substrates.add_argument("--hidden-states-dir", default=None)
+    substrates.add_argument("--methods", default="t_test,dim")
+    substrates.add_argument("--layer", type=int, default=-1)
+    substrates.set_defaults(func=substrates_command)
 
     robust = sub.add_parser("robustness")
     robust.add_argument("--hidden-states-dir", required=True)

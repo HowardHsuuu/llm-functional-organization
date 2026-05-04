@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 
 from brainlike_eval.io import ensure_dir, load_json
+from brainlike_eval.phases.substrates import build_validated_substrates
 from brainlike_eval.summary import summarize_run
 
 
@@ -48,6 +49,7 @@ class AggregateRun:
     rsa_between_within: float | None
     pass_counts: dict[str, dict[str, int]]
     adaptive: dict[str, dict[str, dict[str, float | int | None]]]
+    validated_iou: dict[str, dict[str, float]]
 
     @property
     def variant(self) -> str:
@@ -122,6 +124,7 @@ def generate_aggregate_figures(
     written: list[Path] = []
     written.append(write_aggregate_metrics_csv(runs, figures_dir / "aggregate_metrics.csv"))
     written.extend(plot_aggregate_cka_scaling(runs, figures_dir, formats))
+    written.extend(plot_aggregate_validated_iou(runs, figures_dir, formats))
     written.extend(plot_aggregate_adaptive_target_effect(runs, figures_dir, formats))
     written.extend(plot_aggregate_adaptive_specialization(runs, figures_dir, formats))
     written.extend(plot_aggregate_localizer_comparison(runs, figures_dir, formats))
@@ -160,10 +163,12 @@ def collect_aggregate_runs(
             method: _domain_pass_counts(summary, method, p_threshold=p_threshold)
             for method in ("t_test", "dim")
         }
-        adaptive = {
+        validated = _load_or_build_validated(results_dir)
+        adaptive = _adaptive_from_validated(validated) or {
             method: _adaptive_domain_summaries(summary, method)
             for method in ("t_test", "dim")
         }
+        validated_iou = _validated_iou(validated)
         family, size_b, instruct = _parse_model_metadata(name)
         runs.append(
             AggregateRun(
@@ -178,6 +183,7 @@ def collect_aggregate_runs(
                 rsa_between_within=_optional_float(rsa.get("between_minus_within")),
                 pass_counts=pass_counts,
                 adaptive=adaptive,
+                validated_iou=validated_iou,
             )
         )
     runs.sort(key=lambda run: (run.family, run.size_b, run.instruct, run.name))
@@ -199,6 +205,12 @@ def write_aggregate_metrics_csv(runs: list[AggregateRun], path: Path) -> Path:
         "rsa_between_within",
         "pass_t_test_total",
         "pass_dim_total",
+        "validated_iou_t_test_mean",
+        "validated_iou_t_test_max",
+        "validated_iou_dim_mean",
+        "validated_iou_dim_max",
+        "validated_iou_ttest_dim_mean",
+        "validated_iou_ttest_dim_max",
         *[f"pass_t_test_{domain}" for domain in DOMAINS],
         *[f"pass_dim_{domain}" for domain in DOMAINS],
         *[
@@ -223,6 +235,12 @@ def write_aggregate_metrics_csv(runs: list[AggregateRun], path: Path) -> Path:
                 "rsa_between_within": run.rsa_between_within,
                 "pass_t_test_total": _total_pass_count(run, "t_test"),
                 "pass_dim_total": _total_pass_count(run, "dim"),
+                "validated_iou_t_test_mean": _mean_dict(run.validated_iou.get("t_test_pairwise", {})),
+                "validated_iou_t_test_max": _max_dict(run.validated_iou.get("t_test_pairwise", {})),
+                "validated_iou_dim_mean": _mean_dict(run.validated_iou.get("dim_pairwise", {})),
+                "validated_iou_dim_max": _max_dict(run.validated_iou.get("dim_pairwise", {})),
+                "validated_iou_ttest_dim_mean": _mean_dict(run.validated_iou.get("cross_method", {})),
+                "validated_iou_ttest_dim_max": _max_dict(run.validated_iou.get("cross_method", {})),
             }
             row.update({key: run.cka.get(key) for key in pair_keys})
             row.update({f"pass_t_test_{domain}": run.pass_counts["t_test"].get(domain, 0) for domain in DOMAINS})
@@ -875,6 +893,58 @@ def plot_aggregate_cka_scaling(
     return _save(fig, figures_dir, "aggregate_cka_scaling", formats)
 
 
+def plot_aggregate_validated_iou(
+    runs: list[AggregateRun],
+    figures_dir: Path,
+    formats: tuple[str, ...] = ("png", "pdf"),
+) -> list[Path]:
+    plt = _plt()
+    from matplotlib.ticker import FuncFormatter
+
+    fig, ax = plt.subplots(figsize=(9.8, 4.8))
+    series = [
+        ("t_test_pairwise", "t-test domain overlap", "#4c78a8", "-"),
+        ("dim_pairwise", "DiM domain overlap", "#72b7b2", "-"),
+        ("cross_method", "t-test vs DiM same-domain", "#f58518", "--"),
+    ]
+    for key, label, color, linestyle in series:
+        for family, variant, group in _aggregate_groups(runs):
+            xs: list[float] = []
+            ys: list[float] = []
+            for run in group:
+                value = _mean_dict(run.validated_iou.get(key, {}))
+                if value is None or not np.isfinite(run.size_b):
+                    continue
+                xs.append(run.size_b)
+                ys.append(value)
+            if not xs:
+                continue
+            variant_suffix = " I" if variant == "instruct" else ""
+            ax.plot(
+                xs,
+                ys,
+                marker="o",
+                linewidth=2,
+                color=color,
+                linestyle="--" if variant == "instruct" else linestyle,
+                label=f"{label}{variant_suffix}",
+            )
+    ax.set_title("Validated-substrate overlap at adaptive k")
+    ax.set_xlabel("Model size (B parameters)")
+    ax.set_ylabel("Mean IoU")
+    ax.set_xscale("log")
+    ax.set_xticks(_finite_sizes(runs))
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:g}"))
+    ax.set_ylim(bottom=0)
+    ax.grid(alpha=0.25)
+    handles, labels = ax.get_legend_handles_labels()
+    unique = dict(zip(labels, handles))
+    if unique:
+        ax.legend(unique.values(), unique.keys(), frameon=False, ncol=2, loc="upper left")
+    fig.tight_layout()
+    return _save(fig, figures_dir, "aggregate_validated_iou", formats)
+
+
 def plot_aggregate_adaptive_target_effect(
     runs: list[AggregateRun],
     figures_dir: Path,
@@ -1036,6 +1106,42 @@ def _parse_model_metadata(name: str) -> tuple[str, float, bool]:
     return family, size_b, instruct
 
 
+def _load_or_build_validated(results_dir: Path) -> dict:
+    path = results_dir / "validated_substrates.json"
+    if path.exists():
+        return load_json(path)
+    try:
+        return build_validated_substrates(results_dir, methods=("t_test", "dim"), write=False)
+    except (FileNotFoundError, KeyError, ValueError):
+        return {}
+
+
+def _adaptive_from_validated(validated: dict) -> dict[str, dict[str, dict[str, float | int | None]]]:
+    out: dict[str, dict[str, dict[str, float | int | None]]] = {}
+    for method, payload in validated.get("methods", {}).items():
+        out[method] = {}
+        for domain, row in payload.get("domains", {}).items():
+            out[method][domain] = {
+                "k": row.get("k"),
+                "target_effect": row.get("target_effect"),
+                "self_delta": row.get("self_delta"),
+                "random_delta": row.get("random_delta"),
+                "ic": row.get("ic"),
+                "ic_p": row.get("ic_p"),
+                "sigma_self": row.get("sigma_self"),
+            }
+    return out
+
+
+def _validated_iou(validated: dict) -> dict[str, dict[str, float]]:
+    methods = validated.get("methods", {})
+    return {
+        "t_test_pairwise": methods.get("t_test", {}).get("pairwise_iou", {}),
+        "dim_pairwise": methods.get("dim", {}).get("pairwise_iou", {}),
+        "cross_method": validated.get("cross_method_iou", {}),
+    }
+
+
 def _domain_pass_counts(summary: dict, method: str, *, p_threshold: float) -> dict[str, int]:
     counts = {domain: 0 for domain in DOMAINS}
     ic = summary.get("phase4_causal", {}).get(method, {}).get("interaction_contrast", {})
@@ -1097,6 +1203,16 @@ def _adaptive_domain_summaries(summary: dict, method: str) -> dict[str, dict[str
 
 def _total_pass_count(run: AggregateRun, method: str) -> int:
     return int(sum(run.pass_counts.get(method, {}).values()))
+
+
+def _mean_dict(values: dict[str, float]) -> float | None:
+    nums = [float(value) for value in values.values() if isinstance(value, (int, float))]
+    return float(np.mean(nums)) if nums else None
+
+
+def _max_dict(values: dict[str, float]) -> float | None:
+    nums = [float(value) for value in values.values() if isinstance(value, (int, float))]
+    return float(np.max(nums)) if nums else None
 
 
 def _optional_float(value: object) -> float | None:

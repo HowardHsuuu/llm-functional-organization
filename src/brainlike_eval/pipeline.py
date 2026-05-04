@@ -17,6 +17,7 @@ from brainlike_eval.phases.geometry import run_geometry
 from brainlike_eval.phases.localization import run_localization
 from brainlike_eval.phases.phase0 import extract_hidden_states_for_run, prepare_data, write_data_manifest
 from brainlike_eval.phases.rsa import run_domain_rsa
+from brainlike_eval.phases.substrates import build_validated_substrates, run_validated_geometry, save_validated_geometry
 from brainlike_eval.phases.topology import run_topology
 
 
@@ -181,6 +182,16 @@ def run_pipeline(
             results["phase4"][method] = causal
         del model, tokenizer
         _clear_accelerator()
+        validated = build_validated_substrates(dirs["results"], methods=tuple(localizer_methods), write=True)
+        results["validated_substrates"] = validated
+        validated_geometry = run_validated_geometry(
+            analysis_hs,
+            validated,
+            layer=config.get("phase2", {}).get("layer", -1),
+        )
+        if validated_geometry:
+            save_validated_geometry(validated_geometry, dirs["results"])
+            results["validated_geometry"] = validated_geometry
 
     return results
 

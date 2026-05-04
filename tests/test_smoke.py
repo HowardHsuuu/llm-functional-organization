@@ -132,6 +132,23 @@ def test_generate_aggregate_figures_smoke(tmp_path):
             }}""",
             encoding="utf-8",
         )
+        (results / "phase1_localization.json").write_text(
+            """{
+              "t_values": {
+                "language": [5, 4, 3, 2, 1, 0],
+                "reasoning": [0, 1, 2, 3, 4, 5],
+                "emotion": [3, 0, 5, 0, 4, 0],
+                "tom": [0, 4, 0, 5, 0, 3]
+              },
+              "dim_values": {
+                "language": [6, 0, 5, 0, 4, 0],
+                "reasoning": [0, 6, 0, 5, 0, 4],
+                "emotion": [4, 5, 0, 6, 0, 0],
+                "tom": [0, 0, 4, 0, 5, 6]
+              }
+            }""",
+            encoding="utf-8",
+        )
         cross = f"""{{
           "available_k": [1, 10],
           "matrices": {{
@@ -172,6 +189,7 @@ def test_generate_aggregate_figures_smoke(tmp_path):
     stems = {path.stem for path in written}
     assert "aggregate_metrics" in stems
     assert "aggregate_cka_scaling" in stems
+    assert "aggregate_validated_iou" in stems
     assert "aggregate_adaptive_target_effect" in stems
     assert "aggregate_adaptive_specialization" in stems
     assert "aggregate_localizer_comparison" in stems
