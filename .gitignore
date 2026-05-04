@@ -11,3 +11,5 @@ outputs/
 data/stimuli/language/*
 !data/stimuli/language/.gitkeep
 data/stimuli/emotion_appraisal/*.jsonl
+
+lab_meeting_slides

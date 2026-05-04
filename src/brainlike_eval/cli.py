@@ -24,7 +24,7 @@ from brainlike_eval.phases.robustness import (
 )
 from brainlike_eval.pipeline import run_pipeline
 from brainlike_eval.pipeline import load_analysis_arrays, load_localizer_arrays
-from brainlike_eval.plotting.paper import generate_standard_figures
+from brainlike_eval.plotting.paper import generate_aggregate_figures, generate_standard_figures
 from brainlike_eval.extensions.components import COMPONENTS, run_component_suite
 from brainlike_eval.summary import format_summary, summarize_run
 
@@ -55,6 +55,20 @@ def plot_command(args: argparse.Namespace) -> None:
         hidden_states_dir=args.hidden_states_dir,
         random_hidden_states_dir=args.random_hidden_states_dir,
         max_tsne_per_domain=args.max_tsne_per_domain,
+        formats=tuple(args.formats.split(",")),
+    )
+    for path in written:
+        logging.info("wrote %s", path)
+
+
+def plot_aggregate_command(args: argparse.Namespace) -> None:
+    written = generate_aggregate_figures(
+        args.results_root,
+        args.figures_dir,
+        pattern=args.pattern,
+        model_prefix=args.model_prefix,
+        require_dim=args.require_dim,
+        p_threshold=args.p_threshold,
         formats=tuple(args.formats.split(",")),
     )
     for path in written:
@@ -259,6 +273,16 @@ def build_parser() -> argparse.ArgumentParser:
     plot.add_argument("--max-tsne-per-domain", type=int, default=250)
     plot.add_argument("--formats", default="png,pdf")
     plot.set_defaults(func=plot_command)
+
+    plot_agg = sub.add_parser("plot-aggregate")
+    plot_agg.add_argument("--results-root", required=True)
+    plot_agg.add_argument("--figures-dir", required=True)
+    plot_agg.add_argument("--pattern", default="*_n500_prontoqa_bigtom")
+    plot_agg.add_argument("--model-prefix", default=None)
+    plot_agg.add_argument("--require-dim", action="store_true")
+    plot_agg.add_argument("--p-threshold", type=float, default=0.001)
+    plot_agg.add_argument("--formats", default="png,pdf")
+    plot_agg.set_defaults(func=plot_aggregate_command)
 
     causal = sub.add_parser("causal")
     causal.add_argument("--config", default="configs/default.yaml")

@@ -44,6 +44,16 @@ brainlike-eval plot \
   --hidden-states-dir outputs/hidden_states/Llama-3.2-1B_n500_prontoqa_bigtom
 ```
 
+Generate aggregate figures across completed Qwen runs:
+
+```bash
+brainlike-eval plot-aggregate \
+  --results-root outputs/results \
+  --figures-dir outputs/figures/aggregate_qwen \
+  --model-prefix Qwen2.5 \
+  --require-dim
+```
+
 For a quick smoke run against already cached hidden states:
 
 ```bash
@@ -299,6 +309,16 @@ and keeps going after OOM or gated-model failures. Qwen2.5 does not provide a
      --results-dir outputs/results/{run_tag} \
      --figures-dir outputs/figures/{run_tag} \
      --hidden-states-dir outputs/hidden_states/{run_tag}
+   ```
+
+7. Generate cross-model aggregate figures:
+
+   ```bash
+   brainlike-eval plot-aggregate \
+     --results-root outputs/results \
+     --figures-dir outputs/figures/aggregate_qwen \
+     --model-prefix Qwen2.5 \
+     --require-dim
    ```
 
 The migration status against the original codebase and paper is tracked in

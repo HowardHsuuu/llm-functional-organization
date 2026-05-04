@@ -13,7 +13,7 @@ from brainlike_eval.phases.directions import dim_select, mean_diff_direction
 from brainlike_eval.phases.dissociation import extract_cross_task_matrix
 from brainlike_eval.phases.robustness import iou_chance_baseline
 from brainlike_eval.phases.rsa import run_domain_rsa
-from brainlike_eval.plotting.paper import _pair_matrix, generate_standard_figures
+from brainlike_eval.plotting.paper import _pair_matrix, generate_aggregate_figures, generate_standard_figures
 from brainlike_eval.summary import format_summary, summarize_run
 
 
@@ -94,6 +94,67 @@ def test_generate_standard_figures_smoke(tmp_path):
     assert "fig4_cka_layer_evolution" in stems
     assert "fig_connectivity_matrix" in stems
     assert "fig_topology_summary" in stems
+
+
+def test_generate_aggregate_figures_smoke(tmp_path):
+    root = tmp_path / "results"
+    figures = tmp_path / "figures"
+    for name, cka, rsa, pass_value in [
+        ("Qwen2.5-1.5B_n500_prontoqa_bigtom", 0.08, 0.72, 0.05),
+        ("Qwen2.5-3B-Instruct_n500_prontoqa_bigtom", 0.04, 0.74, 0.20),
+    ]:
+        results = root / name
+        causal = results / "causal_validation"
+        dim = results / "causal_validation_dim"
+        causal.mkdir(parents=True)
+        dim.mkdir(parents=True)
+        (results / "phase2_geometry.json").write_text(
+            f"""{{
+              "pairwise_cka": {{
+                "language_vs_reasoning": {cka},
+                "language_vs_emotion": 0.03,
+                "language_vs_tom": 0.07,
+                "reasoning_vs_emotion": 0.02,
+                "reasoning_vs_tom": 0.01,
+                "emotion_vs_tom": 0.04
+              }}
+            }}""",
+            encoding="utf-8",
+        )
+        (results / "phase3_rsa.json").write_text(
+            f"""{{
+              "target_layer": {{
+                "layer": 3,
+                "rsa_spearman": {rsa},
+                "p_value_greater": 0.005,
+                "between_minus_within": 0.5
+              }}
+            }}""",
+            encoding="utf-8",
+        )
+        cross = f"""{{
+          "available_k": [1, 10],
+          "matrices": {{
+            "1": {{
+              "IC": {{"language": {pass_value}, "reasoning": -0.1}},
+              "IC_pvalue_permutation": {{"language": 0.0002, "reasoning": 1.0}}
+            }},
+            "10": {{
+              "IC": {{"emotion": 0.2, "tom": 0.0}},
+              "IC_pvalue_permutation": {{"emotion": 0.0002, "tom": 0.5}}
+            }}
+          }}
+        }}"""
+        (causal / "cross_task_matrix.json").write_text(cross, encoding="utf-8")
+        (dim / "cross_task_matrix.json").write_text(cross, encoding="utf-8")
+
+    written = generate_aggregate_figures(root, figures, model_prefix="Qwen2.5", formats=("png",))
+    stems = {path.stem for path in written}
+    assert "aggregate_metrics" in stems
+    assert "aggregate_cka_scaling" in stems
+    assert "aggregate_causal_pass_counts" in stems
+    assert "aggregate_causal_heatmap" in stems
+    assert "aggregate_framework_dashboard" in stems
 
 
 def test_dim_direction_and_select():

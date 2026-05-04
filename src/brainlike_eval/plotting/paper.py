@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import csv
+import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from brainlike_eval.io import ensure_dir, load_json
+from brainlike_eval.summary import summarize_run
 
 
 DOMAINS = ["language", "reasoning", "emotion", "tom"]
@@ -21,6 +25,37 @@ DOMAIN_COLORS = {
     "emotion": "#2ca02c",
     "tom": "#d62728",
 }
+PAIR_LABELS = {
+    "language_vs_reasoning": "Language-Reasoning",
+    "language_vs_tom": "Language-ToM",
+    "reasoning_vs_tom": "Reasoning-ToM",
+    "language_vs_emotion": "Language-Emotion",
+    "reasoning_vs_emotion": "Reasoning-Emotion",
+    "emotion_vs_tom": "Emotion-ToM",
+}
+
+
+@dataclass(frozen=True)
+class AggregateRun:
+    name: str
+    family: str
+    size_b: float
+    instruct: bool
+    results_dir: Path
+    cka: dict[str, float]
+    cka_mean: float | None
+    rsa_rho: float | None
+    rsa_between_within: float | None
+    pass_counts: dict[str, dict[str, int]]
+
+    @property
+    def variant(self) -> str:
+        return "instruct" if self.instruct else "base"
+
+    @property
+    def label(self) -> str:
+        size = f"{self.size_b:g}B" if np.isfinite(self.size_b) else self.name
+        return f"{size}-I" if self.instruct else size
 
 
 def generate_standard_figures(
@@ -59,6 +94,128 @@ def generate_standard_figures(
             )
         )
     return written
+
+
+def generate_aggregate_figures(
+    results_root: str | Path,
+    figures_dir: str | Path,
+    *,
+    pattern: str = "*_n500_prontoqa_bigtom",
+    model_prefix: str | None = None,
+    require_dim: bool = False,
+    p_threshold: float = 0.001,
+    formats: tuple[str, ...] = ("png", "pdf"),
+) -> list[Path]:
+    results_root = Path(results_root)
+    figures_dir = ensure_dir(figures_dir)
+    runs = collect_aggregate_runs(
+        results_root,
+        pattern=pattern,
+        model_prefix=model_prefix,
+        require_dim=require_dim,
+        p_threshold=p_threshold,
+    )
+    if not runs:
+        return []
+
+    written: list[Path] = []
+    written.append(write_aggregate_metrics_csv(runs, figures_dir / "aggregate_metrics.csv"))
+    written.extend(plot_aggregate_cka_scaling(runs, figures_dir, formats))
+    written.extend(plot_aggregate_causal_pass_counts(runs, figures_dir, formats))
+    written.extend(plot_aggregate_causal_heatmap(runs, figures_dir, formats))
+    written.extend(plot_aggregate_framework_dashboard(runs, figures_dir, formats))
+    return written
+
+
+def collect_aggregate_runs(
+    results_root: str | Path,
+    *,
+    pattern: str = "*_n500_prontoqa_bigtom",
+    model_prefix: str | None = None,
+    require_dim: bool = False,
+    p_threshold: float = 0.001,
+) -> list[AggregateRun]:
+    root = Path(results_root)
+    runs: list[AggregateRun] = []
+    for results_dir in sorted(root.glob(pattern)):
+        if not results_dir.is_dir():
+            continue
+        name = results_dir.name.split("_n", 1)[0]
+        if model_prefix and not name.startswith(model_prefix):
+            continue
+        if require_dim and not (results_dir / "causal_validation_dim" / "cross_task_matrix.json").exists():
+            continue
+        summary = summarize_run(results_dir)
+        cka = {
+            key: float(value)
+            for key, value in summary.get("pairwise_cka", {}).items()
+            if isinstance(value, (int, float))
+        }
+        cka_values = list(cka.values())
+        cka_mean = float(np.mean(cka_values)) if cka_values else None
+        rsa = summary.get("rsa_target", {})
+        pass_counts = {
+            method: _domain_pass_counts(summary, method, p_threshold=p_threshold)
+            for method in ("t_test", "dim")
+        }
+        family, size_b, instruct = _parse_model_metadata(name)
+        runs.append(
+            AggregateRun(
+                name=name,
+                family=family,
+                size_b=size_b,
+                instruct=instruct,
+                results_dir=results_dir,
+                cka=cka,
+                cka_mean=cka_mean,
+                rsa_rho=_optional_float(rsa.get("rsa_spearman")),
+                rsa_between_within=_optional_float(rsa.get("between_minus_within")),
+                pass_counts=pass_counts,
+            )
+        )
+    runs.sort(key=lambda run: (run.family, run.size_b, run.instruct, run.name))
+    return runs
+
+
+def write_aggregate_metrics_csv(runs: list[AggregateRun], path: Path) -> Path:
+    ensure_dir(path.parent)
+    pair_keys = sorted({key for run in runs for key in run.cka})
+    fieldnames = [
+        "model",
+        "family",
+        "size_b",
+        "variant",
+        "results_dir",
+        "cka_mean",
+        *pair_keys,
+        "rsa_rho",
+        "rsa_between_within",
+        "pass_t_test_total",
+        "pass_dim_total",
+        *[f"pass_t_test_{domain}" for domain in DOMAINS],
+        *[f"pass_dim_{domain}" for domain in DOMAINS],
+    ]
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        for run in runs:
+            row = {
+                "model": run.name,
+                "family": run.family,
+                "size_b": run.size_b,
+                "variant": run.variant,
+                "results_dir": str(run.results_dir),
+                "cka_mean": run.cka_mean,
+                "rsa_rho": run.rsa_rho,
+                "rsa_between_within": run.rsa_between_within,
+                "pass_t_test_total": _total_pass_count(run, "t_test"),
+                "pass_dim_total": _total_pass_count(run, "dim"),
+            }
+            row.update({key: run.cka.get(key) for key in pair_keys})
+            row.update({f"pass_t_test_{domain}": run.pass_counts["t_test"].get(domain, 0) for domain in DOMAINS})
+            row.update({f"pass_dim_{domain}": run.pass_counts["dim"].get(domain, 0) for domain in DOMAINS})
+            writer.writerow(row)
+    return path
 
 
 def _plt():
@@ -640,3 +797,257 @@ def _steering_curve(exp: dict, domain: str) -> tuple[list[float], list[float]] |
         return None
     rows.sort(key=lambda row: row[0])
     return [row[0] for row in rows], [row[1] for row in rows]
+
+
+def plot_aggregate_cka_scaling(
+    runs: list[AggregateRun],
+    figures_dir: Path,
+    formats: tuple[str, ...] = ("png", "pdf"),
+) -> list[Path]:
+    plt = _plt()
+    from matplotlib.ticker import FuncFormatter
+
+    metrics = [
+        ("cka_mean", "Mean pairwise CKA"),
+        ("language_vs_tom", "Language-ToM CKA"),
+        ("language_vs_reasoning", "Language-Reasoning CKA"),
+        ("emotion_vs_tom", "Emotion-ToM CKA"),
+    ]
+    fig, axes = plt.subplots(2, 2, figsize=(10.8, 7.4), squeeze=False)
+    for ax, (metric, title) in zip(axes.ravel(), metrics):
+        for family, variant, group in _aggregate_groups(runs):
+            xs: list[float] = []
+            ys: list[float] = []
+            for run in group:
+                value = run.cka_mean if metric == "cka_mean" else _pair_value(run.cka, metric)
+                if value is None or not np.isfinite(run.size_b):
+                    continue
+                xs.append(run.size_b)
+                ys.append(value)
+            if not xs:
+                continue
+            ax.plot(
+                xs,
+                ys,
+                marker="o",
+                linewidth=2,
+                color=_variant_color(variant),
+                linestyle="--" if variant == "instruct" else "-",
+                label=f"{family} {variant}",
+            )
+        ax.set_title(title)
+        ax.set_xlabel("Model size (B parameters)")
+        ax.set_ylabel("CKA")
+        ax.set_xscale("log")
+        ax.set_xticks(_finite_sizes(runs))
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:g}"))
+        ax.grid(alpha=0.25)
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    if handles:
+        fig.legend(handles, labels, loc="upper center", ncol=min(4, len(handles)), frameon=False)
+    fig.suptitle("Cross-domain representation coupling across models", y=1.02)
+    fig.tight_layout()
+    return _save(fig, figures_dir, "aggregate_cka_scaling", formats)
+
+
+def plot_aggregate_causal_pass_counts(
+    runs: list[AggregateRun],
+    figures_dir: Path,
+    formats: tuple[str, ...] = ("png", "pdf"),
+) -> list[Path]:
+    plt = _plt()
+    fig, ax = plt.subplots(figsize=(max(8.5, 0.72 * len(runs) + 3.0), 4.6))
+    x = np.arange(len(runs))
+    width = 0.36
+    t_counts = [_total_pass_count(run, "t_test") for run in runs]
+    dim_counts = [_total_pass_count(run, "dim") for run in runs]
+    ax.bar(x - width / 2, t_counts, width=width, label="t-test", color="#4c78a8")
+    ax.bar(x + width / 2, dim_counts, width=width, label="DiM", color="#72b7b2")
+    ax.set_xticks(x)
+    ax.set_xticklabels([run.label for run in runs], rotation=30, ha="right")
+    ax.set_ylabel("IC pass-window count")
+    ax.set_title("Causal specificity windows by localizer")
+    ax.grid(axis="y", alpha=0.25)
+    ax.legend(frameon=False)
+    _annotate_bars(ax)
+    fig.tight_layout()
+    return _save(fig, figures_dir, "aggregate_causal_pass_counts", formats)
+
+
+def plot_aggregate_causal_heatmap(
+    runs: list[AggregateRun],
+    figures_dir: Path,
+    formats: tuple[str, ...] = ("png", "pdf"),
+) -> list[Path]:
+    plt = _plt()
+    fig, axes = plt.subplots(1, 2, figsize=(max(10.5, 0.65 * len(runs) + 4.0), 4.8), squeeze=False)
+    vmax = max(
+        1,
+        max(
+            run.pass_counts[method].get(domain, 0)
+            for run in runs
+            for method in ("t_test", "dim")
+            for domain in DOMAINS
+        ),
+    )
+    image = None
+    for ax, method, title in zip(axes[0], ("t_test", "dim"), ("t-test localizer", "DiM localizer")):
+        matrix = np.array(
+            [[run.pass_counts[method].get(domain, 0) for run in runs] for domain in DOMAINS],
+            dtype=float,
+        )
+        image = ax.imshow(matrix, cmap="YlGnBu", vmin=0, vmax=vmax, aspect="auto")
+        for i in range(matrix.shape[0]):
+            for j in range(matrix.shape[1]):
+                value = int(matrix[i, j])
+                color = "white" if value > vmax * 0.55 else "#17202A"
+                ax.text(j, i, str(value), ha="center", va="center", fontsize=9, color=color)
+        ax.set_title(title)
+        ax.set_yticks(range(len(DOMAINS)))
+        ax.set_yticklabels([DOMAIN_LABELS[d] for d in DOMAINS])
+        ax.set_xticks(range(len(runs)))
+        ax.set_xticklabels([run.label for run in runs], rotation=35, ha="right")
+    if image is not None:
+        fig.colorbar(image, ax=axes[0].tolist(), label="Pass-window count", shrink=0.78)
+    fig.suptitle("Which domains have causally specific windows?", y=1.02)
+    fig.subplots_adjust(bottom=0.27, left=0.08, right=0.88, top=0.82, wspace=0.24)
+    return _save(fig, figures_dir, "aggregate_causal_heatmap", formats)
+
+
+def plot_aggregate_framework_dashboard(
+    runs: list[AggregateRun],
+    figures_dir: Path,
+    formats: tuple[str, ...] = ("png", "pdf"),
+) -> list[Path]:
+    plt = _plt()
+    fig, axes = plt.subplots(3, 1, figsize=(max(9.0, 0.72 * len(runs) + 3.0), 8.0), sharex=True)
+    x = np.arange(len(runs))
+    labels = [run.label for run in runs]
+
+    rsa = [_nan_if_none(run.rsa_rho) for run in runs]
+    cka = [_nan_if_none(run.cka_mean) for run in runs]
+    t_counts = [_total_pass_count(run, "t_test") for run in runs]
+    dim_counts = [_total_pass_count(run, "dim") for run in runs]
+
+    axes[0].plot(x, rsa, marker="o", linewidth=2, color="#6b6ecf")
+    axes[0].set_ylabel("RSA rho")
+    axes[0].set_title("Domain structure is stable")
+    axes[0].grid(alpha=0.25)
+
+    axes[1].plot(x, cka, marker="o", linewidth=2, color="#4c78a8")
+    axes[1].set_ylabel("Mean CKA")
+    axes[1].set_title("Cross-domain coupling can vary with size")
+    axes[1].grid(alpha=0.25)
+
+    axes[2].plot(x, t_counts, marker="o", linewidth=2, color="#4c78a8", label="t-test")
+    axes[2].plot(x, dim_counts, marker="o", linewidth=2, color="#72b7b2", label="DiM")
+    axes[2].set_ylabel("IC pass windows")
+    axes[2].set_title("Causal organization is localizer- and model-dependent")
+    axes[2].grid(alpha=0.25)
+    axes[2].legend(frameon=False)
+    axes[2].set_xticks(x)
+    axes[2].set_xticklabels(labels, rotation=30, ha="right")
+
+    for ax in axes:
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+    fig.tight_layout()
+    return _save(fig, figures_dir, "aggregate_framework_dashboard", formats)
+
+
+def _parse_model_metadata(name: str) -> tuple[str, float, bool]:
+    lower = name.lower()
+    instruct = "instruct" in lower or lower.endswith("-it") or "-it-" in lower
+    size_match = re.search(r"(\d+(?:\.\d+)?)B", name, flags=re.IGNORECASE)
+    size_b = float(size_match.group(1)) if size_match else float("nan")
+    if name.startswith("Qwen2.5"):
+        family = "Qwen2.5"
+    elif name.startswith("Llama-3.2"):
+        family = "Llama-3.2"
+    elif name.startswith("Llama"):
+        family = "Llama"
+    elif name.startswith("gemma") or name.startswith("Gemma"):
+        family = "Gemma"
+    else:
+        family = name.split("-", 1)[0]
+    return family, size_b, instruct
+
+
+def _domain_pass_counts(summary: dict, method: str, *, p_threshold: float) -> dict[str, int]:
+    counts = {domain: 0 for domain in DOMAINS}
+    ic = summary.get("phase4_causal", {}).get(method, {}).get("interaction_contrast", {})
+    for row in ic.values():
+        values = row.get("IC", {})
+        pvalues = row.get("IC_pvalue_permutation", {})
+        for domain in DOMAINS:
+            value = values.get(domain)
+            pvalue = pvalues.get(domain)
+            if (
+                isinstance(value, (int, float))
+                and isinstance(pvalue, (int, float))
+                and float(value) > 0
+                and float(pvalue) < p_threshold
+            ):
+                counts[domain] += 1
+    return counts
+
+
+def _total_pass_count(run: AggregateRun, method: str) -> int:
+    return int(sum(run.pass_counts.get(method, {}).values()))
+
+
+def _optional_float(value: object) -> float | None:
+    if isinstance(value, (int, float)):
+        return float(value)
+    return None
+
+
+def _nan_if_none(value: float | None) -> float:
+    return float("nan") if value is None else float(value)
+
+
+def _pair_value(pairwise: dict[str, float], key: str) -> float | None:
+    if key in pairwise:
+        return float(pairwise[key])
+    left, _, right = key.partition("_vs_")
+    reverse = f"{right}_vs_{left}"
+    if reverse in pairwise:
+        return float(pairwise[reverse])
+    return None
+
+
+def _aggregate_groups(runs: list[AggregateRun]) -> list[tuple[str, str, list[AggregateRun]]]:
+    groups: dict[tuple[str, str], list[AggregateRun]] = {}
+    for run in runs:
+        if not np.isfinite(run.size_b):
+            continue
+        groups.setdefault((run.family, run.variant), []).append(run)
+    out = []
+    for (family, variant), group in sorted(groups.items()):
+        out.append((family, variant, sorted(group, key=lambda run: run.size_b)))
+    return out
+
+
+def _variant_color(variant: str) -> str:
+    return "#72b7b2" if variant == "instruct" else "#4c78a8"
+
+
+def _finite_sizes(runs: list[AggregateRun]) -> list[float]:
+    sizes = sorted({run.size_b for run in runs if np.isfinite(run.size_b)})
+    return sizes or [1.0]
+
+
+def _annotate_bars(ax: Any) -> None:
+    for container in ax.containers:
+        for bar in container:
+            height = bar.get_height()
+            if height <= 0:
+                continue
+            ax.text(
+                bar.get_x() + bar.get_width() / 2,
+                height + 0.25,
+                f"{int(height)}",
+                ha="center",
+                va="bottom",
+                fontsize=8,
+            )
