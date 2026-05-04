@@ -47,6 +47,7 @@ class AggregateRun:
     rsa_rho: float | None
     rsa_between_within: float | None
     pass_counts: dict[str, dict[str, int]]
+    adaptive: dict[str, dict[str, dict[str, float | int | None]]]
 
     @property
     def variant(self) -> str:
@@ -121,9 +122,10 @@ def generate_aggregate_figures(
     written: list[Path] = []
     written.append(write_aggregate_metrics_csv(runs, figures_dir / "aggregate_metrics.csv"))
     written.extend(plot_aggregate_cka_scaling(runs, figures_dir, formats))
-    written.extend(plot_aggregate_causal_pass_counts(runs, figures_dir, formats))
-    written.extend(plot_aggregate_causal_heatmap(runs, figures_dir, formats))
-    written.extend(plot_aggregate_framework_dashboard(runs, figures_dir, formats))
+    written.extend(plot_aggregate_adaptive_target_effect(runs, figures_dir, formats))
+    written.extend(plot_aggregate_adaptive_specialization(runs, figures_dir, formats))
+    written.extend(plot_aggregate_localizer_comparison(runs, figures_dir, formats))
+    written.extend(plot_aggregate_adaptive_k_map(runs, figures_dir, formats))
     return written
 
 
@@ -158,6 +160,10 @@ def collect_aggregate_runs(
             method: _domain_pass_counts(summary, method, p_threshold=p_threshold)
             for method in ("t_test", "dim")
         }
+        adaptive = {
+            method: _adaptive_domain_summaries(summary, method)
+            for method in ("t_test", "dim")
+        }
         family, size_b, instruct = _parse_model_metadata(name)
         runs.append(
             AggregateRun(
@@ -171,6 +177,7 @@ def collect_aggregate_runs(
                 rsa_rho=_optional_float(rsa.get("rsa_spearman")),
                 rsa_between_within=_optional_float(rsa.get("between_minus_within")),
                 pass_counts=pass_counts,
+                adaptive=adaptive,
             )
         )
     runs.sort(key=lambda run: (run.family, run.size_b, run.instruct, run.name))
@@ -194,6 +201,12 @@ def write_aggregate_metrics_csv(runs: list[AggregateRun], path: Path) -> Path:
         "pass_dim_total",
         *[f"pass_t_test_{domain}" for domain in DOMAINS],
         *[f"pass_dim_{domain}" for domain in DOMAINS],
+        *[
+            f"adaptive_{method}_{domain}_{field}"
+            for method in ("t_test", "dim")
+            for domain in DOMAINS
+            for field in ("k", "target_effect", "ic", "ic_p")
+        ],
     ]
     with path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -214,6 +227,11 @@ def write_aggregate_metrics_csv(runs: list[AggregateRun], path: Path) -> Path:
             row.update({key: run.cka.get(key) for key in pair_keys})
             row.update({f"pass_t_test_{domain}": run.pass_counts["t_test"].get(domain, 0) for domain in DOMAINS})
             row.update({f"pass_dim_{domain}": run.pass_counts["dim"].get(domain, 0) for domain in DOMAINS})
+            for method in ("t_test", "dim"):
+                for domain in DOMAINS:
+                    payload = run.adaptive.get(method, {}).get(domain, {})
+                    for field in ("k", "target_effect", "ic", "ic_p"):
+                        row[f"adaptive_{method}_{domain}_{field}"] = payload.get(field)
             writer.writerow(row)
     return path
 
@@ -850,109 +868,141 @@ def plot_aggregate_cka_scaling(
     return _save(fig, figures_dir, "aggregate_cka_scaling", formats)
 
 
-def plot_aggregate_causal_pass_counts(
+def plot_aggregate_adaptive_target_effect(
     runs: list[AggregateRun],
     figures_dir: Path,
     formats: tuple[str, ...] = ("png", "pdf"),
 ) -> list[Path]:
     plt = _plt()
-    fig, ax = plt.subplots(figsize=(max(8.5, 0.72 * len(runs) + 3.0), 4.6))
-    x = np.arange(len(runs))
-    width = 0.36
-    t_counts = [_total_pass_count(run, "t_test") for run in runs]
-    dim_counts = [_total_pass_count(run, "dim") for run in runs]
-    ax.bar(x - width / 2, t_counts, width=width, label="t-test", color="#4c78a8")
-    ax.bar(x + width / 2, dim_counts, width=width, label="DiM", color="#72b7b2")
-    ax.set_xticks(x)
-    ax.set_xticklabels([run.label for run in runs], rotation=30, ha="right")
-    ax.set_ylabel("IC pass-window count")
-    ax.set_title("Causal specificity windows by localizer")
-    ax.grid(axis="y", alpha=0.25)
-    ax.legend(frameon=False)
-    _annotate_bars(ax)
-    fig.tight_layout()
-    return _save(fig, figures_dir, "aggregate_causal_pass_counts", formats)
-
-
-def plot_aggregate_causal_heatmap(
-    runs: list[AggregateRun],
-    figures_dir: Path,
-    formats: tuple[str, ...] = ("png", "pdf"),
-) -> list[Path]:
-    plt = _plt()
-    fig, axes = plt.subplots(1, 2, figsize=(max(10.5, 0.65 * len(runs) + 4.0), 4.8), squeeze=False)
-    vmax = max(
-        1,
-        max(
-            run.pass_counts[method].get(domain, 0)
-            for run in runs
-            for method in ("t_test", "dim")
-            for domain in DOMAINS
-        ),
-    )
+    fig, axes = plt.subplots(1, 2, figsize=_aggregate_heatmap_size(runs), squeeze=False)
+    matrices = {
+        method: _adaptive_matrix(runs, method, "target_effect")
+        for method in ("t_test", "dim")
+    }
+    vmax = _symmetric_limit([matrix for matrix in matrices.values()])
     image = None
-    for ax, method, title in zip(axes[0], ("t_test", "dim"), ("t-test localizer", "DiM localizer")):
-        matrix = np.array(
-            [[run.pass_counts[method].get(domain, 0) for run in runs] for domain in DOMAINS],
-            dtype=float,
-        )
-        image = ax.imshow(matrix, cmap="YlGnBu", vmin=0, vmax=vmax, aspect="auto")
-        for i in range(matrix.shape[0]):
-            for j in range(matrix.shape[1]):
-                value = int(matrix[i, j])
-                color = "white" if value > vmax * 0.55 else "#17202A"
-                ax.text(j, i, str(value), ha="center", va="center", fontsize=9, color=color)
-        ax.set_title(title)
-        ax.set_yticks(range(len(DOMAINS)))
-        ax.set_yticklabels([DOMAIN_LABELS[d] for d in DOMAINS])
-        ax.set_xticks(range(len(runs)))
-        ax.set_xticklabels([run.label for run in runs], rotation=35, ha="right")
+    for ax, method in zip(axes[0], ("t_test", "dim")):
+        matrix = matrices[method]
+        image = ax.imshow(matrix, cmap="RdBu_r", vmin=-vmax, vmax=vmax, aspect="auto")
+        _annotate_adaptive_heatmap(ax, matrix, _adaptive_k_matrix(runs, method), value_fmt="{:.2f}")
+        ax.set_title(f"{_method_label(method)} localizer")
+        _style_adaptive_heatmap_axis(ax, runs, show_y=method == "t_test")
     if image is not None:
-        fig.colorbar(image, ax=axes[0].tolist(), label="Pass-window count", shrink=0.78)
-    fig.suptitle("Which domains have causally specific windows?", y=1.02)
-    fig.subplots_adjust(bottom=0.27, left=0.08, right=0.88, top=0.82, wspace=0.24)
-    return _save(fig, figures_dir, "aggregate_causal_heatmap", formats)
+        fig.colorbar(image, ax=axes[0].tolist(), label="Best target effect above random", shrink=0.78)
+    fig.suptitle("Functional localization at domain-adaptive k", y=1.02)
+    fig.subplots_adjust(bottom=0.23, left=0.10, right=0.88, top=0.82, wspace=0.12)
+    return _save(fig, figures_dir, "aggregate_adaptive_target_effect", formats)
 
 
-def plot_aggregate_framework_dashboard(
+def plot_aggregate_adaptive_specialization(
     runs: list[AggregateRun],
     figures_dir: Path,
     formats: tuple[str, ...] = ("png", "pdf"),
 ) -> list[Path]:
     plt = _plt()
-    fig, axes = plt.subplots(3, 1, figsize=(max(9.0, 0.72 * len(runs) + 3.0), 8.0), sharex=True)
-    x = np.arange(len(runs))
-    labels = [run.label for run in runs]
+    fig, axes = plt.subplots(1, 2, figsize=_aggregate_heatmap_size(runs), squeeze=False)
+    matrices = {
+        method: _adaptive_matrix(runs, method, "ic")
+        for method in ("t_test", "dim")
+    }
+    vmax = _symmetric_limit([matrix for matrix in matrices.values()])
+    image = None
+    for ax, method in zip(axes[0], ("t_test", "dim")):
+        matrix = matrices[method]
+        image = ax.imshow(matrix, cmap="RdBu_r", vmin=-vmax, vmax=vmax, aspect="auto")
+        _annotate_adaptive_heatmap(ax, matrix, _adaptive_k_matrix(runs, method), value_fmt="{:.2f}")
+        ax.set_title(f"{_method_label(method)} localizer")
+        _style_adaptive_heatmap_axis(ax, runs, show_y=method == "t_test")
+    if image is not None:
+        fig.colorbar(image, ax=axes[0].tolist(), label="IC at target-effect k", shrink=0.78)
+    fig.suptitle("Specialization at the same adaptive k", y=1.02)
+    fig.subplots_adjust(bottom=0.23, left=0.10, right=0.88, top=0.82, wspace=0.12)
+    return _save(fig, figures_dir, "aggregate_adaptive_specialization", formats)
 
-    rsa = [_nan_if_none(run.rsa_rho) for run in runs]
-    cka = [_nan_if_none(run.cka_mean) for run in runs]
-    t_counts = [_total_pass_count(run, "t_test") for run in runs]
-    dim_counts = [_total_pass_count(run, "dim") for run in runs]
 
-    axes[0].plot(x, rsa, marker="o", linewidth=2, color="#6b6ecf")
-    axes[0].set_ylabel("RSA rho")
-    axes[0].set_title("Domain structure is stable")
-    axes[0].grid(alpha=0.25)
-
-    axes[1].plot(x, cka, marker="o", linewidth=2, color="#4c78a8")
-    axes[1].set_ylabel("Mean CKA")
-    axes[1].set_title("Cross-domain coupling can vary with size")
-    axes[1].grid(alpha=0.25)
-
-    axes[2].plot(x, t_counts, marker="o", linewidth=2, color="#4c78a8", label="t-test")
-    axes[2].plot(x, dim_counts, marker="o", linewidth=2, color="#72b7b2", label="DiM")
-    axes[2].set_ylabel("IC pass windows")
-    axes[2].set_title("Causal organization is localizer- and model-dependent")
-    axes[2].grid(alpha=0.25)
-    axes[2].legend(frameon=False)
-    axes[2].set_xticks(x)
-    axes[2].set_xticklabels(labels, rotation=30, ha="right")
-
-    for ax in axes:
+def plot_aggregate_localizer_comparison(
+    runs: list[AggregateRun],
+    figures_dir: Path,
+    formats: tuple[str, ...] = ("png", "pdf"),
+) -> list[Path]:
+    plt = _plt()
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.8), squeeze=False)
+    panels = [
+        ("target_effect", "Functional effect above random", "Best target effect"),
+        ("ic", "Specialization at same k", "IC at k*"),
+    ]
+    for ax, (field, title, label) in zip(axes[0], panels):
+        xs: list[float] = []
+        ys: list[float] = []
+        colors: list[str] = []
+        for run in runs:
+            for domain in DOMAINS:
+                x = _adaptive_value(run, "t_test", domain, field)
+                y = _adaptive_value(run, "dim", domain, field)
+                if x is None or y is None:
+                    continue
+                xs.append(float(x))
+                ys.append(float(y))
+                colors.append(DOMAIN_COLORS[domain])
+        if xs and ys:
+            lim = _scatter_limit(xs, ys)
+            ax.plot([-lim, lim], [-lim, lim], color="#8a96a3", linewidth=1.1, linestyle="--")
+            ax.scatter(xs, ys, c=colors, s=38, alpha=0.78, edgecolors="white", linewidth=0.6)
+            ax.set_xlim(-lim, lim)
+            ax.set_ylim(-lim, lim)
+        ax.axhline(0, color="#D8E0E8", linewidth=0.9)
+        ax.axvline(0, color="#D8E0E8", linewidth=0.9)
+        ax.set_title(title)
+        ax.set_xlabel(f"t-test {label}")
+        ax.set_ylabel(f"DiM {label}")
+        ax.grid(alpha=0.2)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
+    handles = [
+        plt.Line2D([0], [0], marker="o", color="w", markerfacecolor=DOMAIN_COLORS[d], label=DOMAIN_LABELS[d], markersize=7)
+        for d in DOMAINS
+    ]
+    fig.legend(handles=handles, loc="upper center", ncol=4, frameon=False)
+    fig.suptitle("Do the two localizers find the same causal signal?", y=1.02)
     fig.tight_layout()
-    return _save(fig, figures_dir, "aggregate_framework_dashboard", formats)
+    return _save(fig, figures_dir, "aggregate_localizer_comparison", formats)
+
+
+def plot_aggregate_adaptive_k_map(
+    runs: list[AggregateRun],
+    figures_dir: Path,
+    formats: tuple[str, ...] = ("png", "pdf"),
+) -> list[Path]:
+    plt = _plt()
+    fig, axes = plt.subplots(1, 2, figsize=_aggregate_heatmap_size(runs), squeeze=False)
+    matrices = {
+        method: _adaptive_k_matrix(runs, method)
+        for method in ("t_test", "dim")
+    }
+    finite = np.concatenate([matrix[np.isfinite(matrix)] for matrix in matrices.values()])
+    if finite.size:
+        vmin = float(np.log10(max(1.0, finite.min())))
+        vmax = float(np.log10(max(1.0, finite.max())))
+    else:
+        vmin, vmax = 0.0, 1.0
+    image = None
+    for ax, method in zip(axes[0], ("t_test", "dim")):
+        k_matrix = matrices[method]
+        plot_matrix = np.full_like(k_matrix, np.nan, dtype=float)
+        mask = np.isfinite(k_matrix) & (k_matrix > 0)
+        plot_matrix[mask] = np.log10(k_matrix[mask])
+        image = ax.imshow(plot_matrix, cmap="viridis", vmin=vmin, vmax=vmax, aspect="auto")
+        for i in range(k_matrix.shape[0]):
+            for j in range(k_matrix.shape[1]):
+                if np.isfinite(k_matrix[i, j]):
+                    ax.text(j, i, f"{int(k_matrix[i, j])}", ha="center", va="center", fontsize=8, color="white")
+        ax.set_title(f"{_method_label(method)} localizer")
+        _style_adaptive_heatmap_axis(ax, runs, show_y=method == "t_test")
+    if image is not None:
+        fig.colorbar(image, ax=axes[0].tolist(), label="log10(k*)", shrink=0.78)
+    fig.suptitle("Selected domain-adaptive k*", y=1.02)
+    fig.subplots_adjust(bottom=0.23, left=0.10, right=0.88, top=0.82, wspace=0.12)
+    return _save(fig, figures_dir, "aggregate_adaptive_k_map", formats)
 
 
 def _parse_model_metadata(name: str) -> tuple[str, float, bool]:
@@ -990,6 +1040,46 @@ def _domain_pass_counts(summary: dict, method: str, *, p_threshold: float) -> di
             ):
                 counts[domain] += 1
     return counts
+
+
+def _adaptive_domain_summaries(summary: dict, method: str) -> dict[str, dict[str, float | int | None]]:
+    out: dict[str, dict[str, float | int | None]] = {}
+    causal = summary.get("phase4_causal", {}).get(method, {})
+    ablation = causal.get("ablation_self_vs_random", {})
+    ic = causal.get("interaction_contrast", {})
+    for domain in DOMAINS:
+        by_k = ablation.get(domain, {}).get("by_k", {})
+        best_k: str | None = None
+        best_effect: float | None = None
+        for k, row in by_k.items():
+            value = row.get("self_minus_random")
+            if not isinstance(value, (int, float)):
+                continue
+            value = float(value)
+            if best_effect is None or value > best_effect:
+                best_effect = value
+                best_k = str(k)
+        if best_k is None:
+            out[domain] = {
+                "k": None,
+                "target_effect": None,
+                "self_delta": None,
+                "random_delta": None,
+                "ic": None,
+                "ic_p": None,
+            }
+            continue
+        row = by_k.get(best_k, {})
+        ic_row = ic.get(best_k, {})
+        out[domain] = {
+            "k": int(best_k),
+            "target_effect": best_effect,
+            "self_delta": _optional_float(row.get("self_delta")),
+            "random_delta": _optional_float(row.get("random_delta")),
+            "ic": _optional_float(ic_row.get("IC", {}).get(domain)),
+            "ic_p": _optional_float(ic_row.get("IC_pvalue_permutation", {}).get(domain)),
+        }
+    return out
 
 
 def _total_pass_count(run: AggregateRun, method: str) -> int:
@@ -1035,6 +1125,82 @@ def _variant_color(variant: str) -> str:
 def _finite_sizes(runs: list[AggregateRun]) -> list[float]:
     sizes = sorted({run.size_b for run in runs if np.isfinite(run.size_b)})
     return sizes or [1.0]
+
+
+def _adaptive_value(run: AggregateRun, method: str, domain: str, field: str) -> float | int | None:
+    value = run.adaptive.get(method, {}).get(domain, {}).get(field)
+    if isinstance(value, (int, float)):
+        return value
+    return None
+
+
+def _adaptive_matrix(runs: list[AggregateRun], method: str, field: str) -> np.ndarray:
+    matrix = np.full((len(runs), len(DOMAINS)), np.nan, dtype=float)
+    for i, run in enumerate(runs):
+        for j, domain in enumerate(DOMAINS):
+            value = _adaptive_value(run, method, domain, field)
+            if value is not None:
+                matrix[i, j] = float(value)
+    return matrix
+
+
+def _adaptive_k_matrix(runs: list[AggregateRun], method: str) -> np.ndarray:
+    return _adaptive_matrix(runs, method, "k")
+
+
+def _aggregate_heatmap_size(runs: list[AggregateRun]) -> tuple[float, float]:
+    return (max(10.5, 0.54 * len(runs) + 6.0), max(4.8, 0.34 * len(runs) + 2.2))
+
+
+def _style_adaptive_heatmap_axis(ax: Any, runs: list[AggregateRun], *, show_y: bool) -> None:
+    ax.set_xticks(range(len(DOMAINS)))
+    ax.set_xticklabels([DOMAIN_LABELS[d] for d in DOMAINS], rotation=25, ha="right")
+    ax.set_yticks(range(len(runs)))
+    ax.set_yticklabels([run.label for run in runs] if show_y else [])
+    ax.tick_params(length=0)
+
+
+def _annotate_adaptive_heatmap(
+    ax: Any,
+    values: np.ndarray,
+    k_values: np.ndarray,
+    *,
+    value_fmt: str,
+) -> None:
+    limit = _symmetric_limit([values])
+    for i in range(values.shape[0]):
+        for j in range(values.shape[1]):
+            value = values[i, j]
+            if not np.isfinite(value):
+                ax.text(j, i, "NA", ha="center", va="center", fontsize=8, color="#657786")
+                continue
+            k = k_values[i, j]
+            text = value_fmt.format(value)
+            if np.isfinite(k):
+                text = f"{text}\nk={int(k)}"
+            color = "white" if abs(value) > limit * 0.55 else "#17202A"
+            ax.text(j, i, text, ha="center", va="center", fontsize=8, color=color)
+
+
+def _symmetric_limit(matrices: list[np.ndarray]) -> float:
+    finite = [np.abs(matrix[np.isfinite(matrix)]) for matrix in matrices]
+    finite = [values for values in finite if values.size]
+    if not finite:
+        return 1.0
+    value = float(np.max(np.concatenate(finite)))
+    return max(value, 1e-6)
+
+
+def _scatter_limit(xs: list[float], ys: list[float]) -> float:
+    values = np.asarray(xs + ys, dtype=float)
+    values = np.abs(values[np.isfinite(values)])
+    if values.size == 0:
+        return 1.0
+    return max(float(values.max()) * 1.08, 1e-6)
+
+
+def _method_label(method: str) -> str:
+    return "t-test" if method == "t_test" else "DiM"
 
 
 def _annotate_bars(ax: Any) -> None:

@@ -54,6 +54,10 @@ brainlike-eval plot-aggregate \
   --require-dim
 ```
 
+Aggregate causal figures use domain-adaptive `k*`, selected separately for each
+model/domain/localizer by the strongest target effect above matched random
+ablation. Specialization/IC is then reported at that same `k*`.
+
 For a quick smoke run against already cached hidden states:
 
 ```bash

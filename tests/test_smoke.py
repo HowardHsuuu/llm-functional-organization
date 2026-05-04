@@ -145,16 +145,37 @@ def test_generate_aggregate_figures_smoke(tmp_path):
             }}
           }}
         }}"""
+        exp1 = "{" + ",".join(
+            f"""
+            "{domain}": {{
+              "baseline": {{"{domain}": {{"loss": 1.0}}}},
+              "sweep": {{
+                "1": {{
+                  "domain_specific": {{"{domain}": {{"loss": {1.0 + pass_value}}}}},
+                  "random_runs": [{{"{domain}": {{"loss": 1.0}}}}]
+                }},
+                "10": {{
+                  "domain_specific": {{"{domain}": {{"loss": {1.0 + pass_value / 2.0}}}}},
+                  "random_runs": [{{"{domain}": {{"loss": 1.0}}}}]
+                }}
+              }}
+            }}
+            """
+            for domain in ["language", "reasoning", "emotion", "tom"]
+        ) + "}"
         (causal / "cross_task_matrix.json").write_text(cross, encoding="utf-8")
         (dim / "cross_task_matrix.json").write_text(cross, encoding="utf-8")
+        (causal / "exp1_sweep.json").write_text(exp1, encoding="utf-8")
+        (dim / "exp1_sweep.json").write_text(exp1, encoding="utf-8")
 
     written = generate_aggregate_figures(root, figures, model_prefix="Qwen2.5", formats=("png",))
     stems = {path.stem for path in written}
     assert "aggregate_metrics" in stems
     assert "aggregate_cka_scaling" in stems
-    assert "aggregate_causal_pass_counts" in stems
-    assert "aggregate_causal_heatmap" in stems
-    assert "aggregate_framework_dashboard" in stems
+    assert "aggregate_adaptive_target_effect" in stems
+    assert "aggregate_adaptive_specialization" in stems
+    assert "aggregate_localizer_comparison" in stems
+    assert "aggregate_adaptive_k_map" in stems
 
 
 def test_dim_direction_and_select():
