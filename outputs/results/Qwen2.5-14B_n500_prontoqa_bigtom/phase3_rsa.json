@@ -1,0 +1,695 @@
+{
+  "target_layer": {
+    "layer": 47,
+    "n_samples": 960,
+    "sample_counts": {
+      "emotion": 240,
+      "language": 240,
+      "reasoning": 240,
+      "tom": 240
+    },
+    "distance": "correlation",
+    "rsa_spearman": 0.7378906729402891,
+    "p_value_greater": 0.004975124378109453,
+    "within_mean_distance": 0.05057286751061431,
+    "between_mean_distance": 0.532745185268718,
+    "between_minus_within": 0.48217231775810365,
+    "n_permutations": 200,
+    "null_mean": 0.00011444031418467857,
+    "null_std": 0.0013933268286060502
+  },
+  "layerwise": [
+    {
+      "layer": 0,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6696532262182445,
+      "within_mean_distance": 0.016395610538776337,
+      "between_mean_distance": 0.27243355270901654,
+      "between_minus_within": 0.2560379421702402
+    },
+    {
+      "layer": 1,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6598934089442405,
+      "within_mean_distance": 0.01372603326812145,
+      "between_mean_distance": 0.21216327122523151,
+      "between_minus_within": 0.19843723795711007
+    },
+    {
+      "layer": 2,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6488868348571978,
+      "within_mean_distance": 0.01487313521668043,
+      "between_mean_distance": 0.21518822841900925,
+      "between_minus_within": 0.20031509320232882
+    },
+    {
+      "layer": 3,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6434041908914109,
+      "within_mean_distance": 0.017356146043253348,
+      "between_mean_distance": 0.25163630392563335,
+      "between_minus_within": 0.23428015788238
+    },
+    {
+      "layer": 4,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6405404540644586,
+      "within_mean_distance": 0.021293286119710406,
+      "between_mean_distance": 0.3005057239502342,
+      "between_minus_within": 0.2792124378305238
+    },
+    {
+      "layer": 5,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6403144344766073,
+      "within_mean_distance": 0.02158071869640491,
+      "between_mean_distance": 0.3540997143279941,
+      "between_minus_within": 0.33251899563158915
+    },
+    {
+      "layer": 6,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6387798424516651,
+      "within_mean_distance": 0.027292298719660102,
+      "between_mean_distance": 0.4120240507054408,
+      "between_minus_within": 0.3847317519857807
+    },
+    {
+      "layer": 7,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6368962909965653,
+      "within_mean_distance": 0.029930781750141768,
+      "between_mean_distance": 0.4080408901244994,
+      "between_minus_within": 0.37811010837435766
+    },
+    {
+      "layer": 8,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6377858257513507,
+      "within_mean_distance": 0.029957517535907356,
+      "between_mean_distance": 0.36564919927887185,
+      "between_minus_within": 0.3356916817429645
+    },
+    {
+      "layer": 9,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6364139911577097,
+      "within_mean_distance": 0.03030636708169028,
+      "between_mean_distance": 0.36656647054785807,
+      "between_minus_within": 0.3362601034661678
+    },
+    {
+      "layer": 10,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6408342175500726,
+      "within_mean_distance": 0.028236651024515728,
+      "between_mean_distance": 0.37255877907474916,
+      "between_minus_within": 0.34432212805023343
+    },
+    {
+      "layer": 11,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6434154708138046,
+      "within_mean_distance": 0.029781786517729038,
+      "between_mean_distance": 0.39848687839049374,
+      "between_minus_within": 0.3687050918727647
+    },
+    {
+      "layer": 12,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6467083639452509,
+      "within_mean_distance": 0.03111604970504939,
+      "between_mean_distance": 0.4507592332342821,
+      "between_minus_within": 0.4196431835292327
+    },
+    {
+      "layer": 13,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6523566816507236,
+      "within_mean_distance": 0.03423988885879775,
+      "between_mean_distance": 0.4579950901379329,
+      "between_minus_within": 0.42375520127913513
+    },
+    {
+      "layer": 14,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.656003113915923,
+      "within_mean_distance": 0.03779385842649334,
+      "between_mean_distance": 0.4718367380012872,
+      "between_minus_within": 0.43404287957479387
+    },
+    {
+      "layer": 15,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6617308396566689,
+      "within_mean_distance": 0.039181187474691195,
+      "between_mean_distance": 0.46864868483561545,
+      "between_minus_within": 0.42946749736092427
+    },
+    {
+      "layer": 16,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6546264804127374,
+      "within_mean_distance": 0.0431068713869367,
+      "between_mean_distance": 0.4592730038416106,
+      "between_minus_within": 0.41616613245467393
+    },
+    {
+      "layer": 17,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6564693997397723,
+      "within_mean_distance": 0.04444997992071739,
+      "between_mean_distance": 0.4448603834508633,
+      "between_minus_within": 0.4004104035301459
+    },
+    {
+      "layer": 18,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6658869364487341,
+      "within_mean_distance": 0.04398921912012453,
+      "between_mean_distance": 0.4456221913933244,
+      "between_minus_within": 0.40163297227319983
+    },
+    {
+      "layer": 19,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6634247211992131,
+      "within_mean_distance": 0.04283238902900498,
+      "between_mean_distance": 0.4550540614878173,
+      "between_minus_within": 0.4122216724588123
+    },
+    {
+      "layer": 20,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6674535880617871,
+      "within_mean_distance": 0.041190845940605604,
+      "between_mean_distance": 0.4365569361598443,
+      "between_minus_within": 0.3953660902192387
+    },
+    {
+      "layer": 21,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6811549181364168,
+      "within_mean_distance": 0.03798094308240442,
+      "between_mean_distance": 0.4370567038571456,
+      "between_minus_within": 0.3990757607747412
+    },
+    {
+      "layer": 22,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.680932615638958,
+      "within_mean_distance": 0.0406126566118983,
+      "between_mean_distance": 0.44003263581771107,
+      "between_minus_within": 0.3994199792058128
+    },
+    {
+      "layer": 23,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6895031208329443,
+      "within_mean_distance": 0.03790319170206108,
+      "between_mean_distance": 0.40020624085741136,
+      "between_minus_within": 0.3623030491553503
+    },
+    {
+      "layer": 24,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.6944926685377757,
+      "within_mean_distance": 0.04133482081381296,
+      "between_mean_distance": 0.41379291899389026,
+      "between_minus_within": 0.3724580981800773
+    },
+    {
+      "layer": 25,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7056364730320501,
+      "within_mean_distance": 0.0411802756233687,
+      "between_mean_distance": 0.4181237044296796,
+      "between_minus_within": 0.37694342880631093
+    },
+    {
+      "layer": 26,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7078218660143332,
+      "within_mean_distance": 0.04435687621319417,
+      "between_mean_distance": 0.43021615960744714,
+      "between_minus_within": 0.38585928339425296
+    },
+    {
+      "layer": 27,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7244846680424853,
+      "within_mean_distance": 0.04449908628803507,
+      "between_mean_distance": 0.4255723712749002,
+      "between_minus_within": 0.38107328498686516
+    },
+    {
+      "layer": 28,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7374420316835616,
+      "within_mean_distance": 0.04705000177453012,
+      "between_mean_distance": 0.40233007122420117,
+      "between_minus_within": 0.35528006944967105
+    },
+    {
+      "layer": 29,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.742339210310069,
+      "within_mean_distance": 0.04747002396903733,
+      "between_mean_distance": 0.3911727472081735,
+      "between_minus_within": 0.3437027232391362
+    },
+    {
+      "layer": 30,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7414639241309307,
+      "within_mean_distance": 0.05247629806349387,
+      "between_mean_distance": 0.4104761870807147,
+      "between_minus_within": 0.35799988901722085
+    },
+    {
+      "layer": 31,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7401351433241781,
+      "within_mean_distance": 0.05318545571564534,
+      "between_mean_distance": 0.38270526757746876,
+      "between_minus_within": 0.32951981186182344
+    },
+    {
+      "layer": 32,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7410924925761595,
+      "within_mean_distance": 0.05465708918960353,
+      "between_mean_distance": 0.3962149049758459,
+      "between_minus_within": 0.34155781578624234
+    },
+    {
+      "layer": 33,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7412970613123544,
+      "within_mean_distance": 0.060770476897956366,
+      "between_mean_distance": 0.40310972650352006,
+      "between_minus_within": 0.3423392496055637
+    },
+    {
+      "layer": 34,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.741267488577939,
+      "within_mean_distance": 0.06074042310459311,
+      "between_mean_distance": 0.3748990658662354,
+      "between_minus_within": 0.3141586427616423
+    },
+    {
+      "layer": 35,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7391976415457188,
+      "within_mean_distance": 0.06092113499295228,
+      "between_mean_distance": 0.365548516182518,
+      "between_minus_within": 0.3046273811895657
+    },
+    {
+      "layer": 36,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7481009841014409,
+      "within_mean_distance": 0.061674192577756345,
+      "between_mean_distance": 0.3508934042647903,
+      "between_minus_within": 0.28921921168703396
+    },
+    {
+      "layer": 37,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7476994163017892,
+      "within_mean_distance": 0.05775386770618241,
+      "between_mean_distance": 0.3171554830805044,
+      "between_minus_within": 0.259401615374322
+    },
+    {
+      "layer": 38,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7467176740763761,
+      "within_mean_distance": 0.05561979735214779,
+      "between_mean_distance": 0.30685552452263654,
+      "between_minus_within": 0.25123572717048875
+    },
+    {
+      "layer": 39,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7463339800652365,
+      "within_mean_distance": 0.05632895651884448,
+      "between_mean_distance": 0.29173673675367656,
+      "between_minus_within": 0.23540778023483208
+    },
+    {
+      "layer": 40,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7444918060006336,
+      "within_mean_distance": 0.057458656748596806,
+      "between_mean_distance": 0.27376347107469784,
+      "between_minus_within": 0.21630481432610105
+    },
+    {
+      "layer": 41,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7365518511782843,
+      "within_mean_distance": 0.05567676592960614,
+      "between_mean_distance": 0.2587448098468303,
+      "between_minus_within": 0.20306804391722416
+    },
+    {
+      "layer": 42,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7401468215966905,
+      "within_mean_distance": 0.05683098451460966,
+      "between_mean_distance": 0.26187011559638523,
+      "between_minus_within": 0.20503913108177557
+    },
+    {
+      "layer": 43,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7401189927967755,
+      "within_mean_distance": 0.06094352184713579,
+      "between_mean_distance": 0.2662141224314544,
+      "between_minus_within": 0.20527060058431862
+    },
+    {
+      "layer": 44,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7383734223781049,
+      "within_mean_distance": 0.05964138260603137,
+      "between_mean_distance": 0.2535561967353311,
+      "between_minus_within": 0.19391481412929973
+    },
+    {
+      "layer": 45,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7382041308709988,
+      "within_mean_distance": 0.06359176361008965,
+      "between_mean_distance": 0.2766397937572378,
+      "between_minus_within": 0.21304803014714813
+    },
+    {
+      "layer": 46,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7357465414717025,
+      "within_mean_distance": 0.04760123728063258,
+      "between_mean_distance": 0.2363837185421192,
+      "between_minus_within": 0.1887824812614866
+    },
+    {
+      "layer": 47,
+      "n_samples": 960,
+      "sample_counts": {
+        "emotion": 240,
+        "language": 240,
+        "reasoning": 240,
+        "tom": 240
+      },
+      "rsa_spearman": 0.7378906729402891,
+      "within_mean_distance": 0.05057286751061431,
+      "between_mean_distance": 0.532745185268718,
+      "between_minus_within": 0.48217231775810365
+    }
+  ]
+}

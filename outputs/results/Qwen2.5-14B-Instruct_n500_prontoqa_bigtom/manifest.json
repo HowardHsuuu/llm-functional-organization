@@ -1,0 +1,15 @@
+{
+  "run_tag": "Qwen2.5-14B-Instruct_n500_prontoqa_bigtom",
+  "created_at": "2026-05-04T02:08:55",
+  "config_path": "/workspace/new/brain-like-eval/configs/models/qwen25_14b_instruct.yaml",
+  "model": "Qwen/Qwen2.5-14B-Instruct",
+  "debug": false,
+  "random_init": false,
+  "phases": [
+    "phase0",
+    "phase1",
+    "phase2",
+    "phase3",
+    "phase4"
+  ]
+}

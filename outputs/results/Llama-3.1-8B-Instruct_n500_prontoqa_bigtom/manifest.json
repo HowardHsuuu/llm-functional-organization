@@ -1,0 +1,15 @@
+{
+  "run_tag": "Llama-3.1-8B-Instruct_n500_prontoqa_bigtom",
+  "created_at": "2026-05-04T15:16:05",
+  "config_path": "/workspace/new/brain-like-eval/configs/models/llama31_8b_instruct.yaml",
+  "model": "meta-llama/Llama-3.1-8B-Instruct",
+  "debug": false,
+  "random_init": false,
+  "phases": [
+    "phase0",
+    "phase1",
+    "phase2",
+    "phase3",
+    "phase4"
+  ]
+}

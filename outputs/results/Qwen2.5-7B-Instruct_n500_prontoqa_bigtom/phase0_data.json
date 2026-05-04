@@ -1,0 +1,26 @@
+{
+  "localizers": {
+    "language": {
+      "target": 240,
+      "control": 240
+    },
+    "reasoning": {
+      "target": 100,
+      "control": 100
+    },
+    "emotion": {
+      "target": 500,
+      "control": 500
+    },
+    "tom": {
+      "target": 200,
+      "control": 200
+    }
+  },
+  "analysis": {
+    "language": 240,
+    "reasoning": 500,
+    "emotion": 500,
+    "tom": 500
+  }
+}

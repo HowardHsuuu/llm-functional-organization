@@ -1,0 +1,74 @@
+{
+  "language": {
+    "probe_accuracy": 1.0,
+    "iou_with_ttest": 0.0,
+    "probe_ablation_effects": {
+      "language": {
+        "loss": 3.754065213715535
+      },
+      "reasoning": {
+        "loss": 2.160182726871151
+      },
+      "emotion": {
+        "loss": 3.1191128448405294
+      },
+      "tom": {
+        "loss": 2.3739590054814195
+      }
+    }
+  },
+  "reasoning": {
+    "probe_accuracy": 1.0,
+    "iou_with_ttest": 0.024390243902439025,
+    "probe_ablation_effects": {
+      "language": {
+        "loss": 3.844858969115438
+      },
+      "reasoning": {
+        "loss": 2.1759811004900254
+      },
+      "emotion": {
+        "loss": 3.038735688067554
+      },
+      "tom": {
+        "loss": 2.306593038490459
+      }
+    }
+  },
+  "emotion": {
+    "probe_accuracy": 1.0,
+    "iou_with_ttest": 0.07692307692307693,
+    "probe_ablation_effects": {
+      "language": {
+        "loss": 3.7210726165481613
+      },
+      "reasoning": {
+        "loss": 2.1877513064465446
+      },
+      "emotion": {
+        "loss": 3.09181626354543
+      },
+      "tom": {
+        "loss": 2.390705392377298
+      }
+    }
+  },
+  "tom": {
+    "probe_accuracy": 1.0,
+    "iou_with_ttest": 0.0,
+    "probe_ablation_effects": {
+      "language": {
+        "loss": 3.8784506259355864
+      },
+      "reasoning": {
+        "loss": 2.200859411467779
+      },
+      "emotion": {
+        "loss": 3.047447189563111
+      },
+      "tom": {
+        "loss": 2.2393417764301917
+      }
+    }
+  }
+}
