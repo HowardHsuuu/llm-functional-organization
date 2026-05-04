@@ -6,10 +6,19 @@ __pycache__/
 .DS_Store
 *.log
 *.orig
+*.egg-info/
 
-outputs/
-data/stimuli/language/*
+outputs/hidden_states/
+outputs/logs/
+outputs/cache/
+outputs/tmp/
+
+data/**
+!data/
+!data/.gitkeep
+!data/stimuli/
+!data/stimuli/**/
+!data/stimuli/**/.gitkeep
 !data/stimuli/language/.gitkeep
-data/stimuli/emotion_appraisal/*.jsonl
 
 lab_meeting_slides
