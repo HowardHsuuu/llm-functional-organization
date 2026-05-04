@@ -895,9 +895,9 @@ def plot_aggregate_adaptive_target_effect(
         ax.set_title(f"{_method_label(method)} localizer")
         _style_adaptive_heatmap_axis(ax, runs, show_y=method == "t_test")
     if image is not None:
-        fig.colorbar(image, ax=axes[0].tolist(), label="Best target effect above random", shrink=0.78)
+        _add_right_colorbar(fig, image, "Best target effect above random")
     fig.suptitle("Functional localization at domain-adaptive k", y=1.02)
-    fig.subplots_adjust(bottom=0.23, left=0.10, right=0.88, top=0.82, wspace=0.12)
+    fig.subplots_adjust(bottom=0.25, left=0.09, right=0.84, top=0.82, wspace=0.18)
     return _save(fig, figures_dir, "aggregate_adaptive_target_effect", formats)
 
 
@@ -921,9 +921,9 @@ def plot_aggregate_adaptive_specialization(
         ax.set_title(f"{_method_label(method)} localizer")
         _style_adaptive_heatmap_axis(ax, runs, show_y=method == "t_test")
     if image is not None:
-        fig.colorbar(image, ax=axes[0].tolist(), label="IC at target-effect k", shrink=0.78)
+        _add_right_colorbar(fig, image, "IC at target-effect k")
     fig.suptitle("Specialization at the same adaptive k", y=1.02)
-    fig.subplots_adjust(bottom=0.23, left=0.10, right=0.88, top=0.82, wspace=0.12)
+    fig.subplots_adjust(bottom=0.25, left=0.09, right=0.84, top=0.82, wspace=0.18)
     return _save(fig, figures_dir, "aggregate_adaptive_specialization", formats)
 
 
@@ -1012,9 +1012,9 @@ def plot_aggregate_adaptive_k_map(
         ax.set_title(f"{_method_label(method)} localizer")
         _style_adaptive_heatmap_axis(ax, runs, show_y=method == "t_test")
     if image is not None:
-        fig.colorbar(image, ax=axes[0].tolist(), label="log10(k*)", shrink=0.78)
+        _add_right_colorbar(fig, image, "log10(k*)")
     fig.suptitle("Selected domain-adaptive k*", y=1.02)
-    fig.subplots_adjust(bottom=0.23, left=0.10, right=0.88, top=0.82, wspace=0.12)
+    fig.subplots_adjust(bottom=0.25, left=0.09, right=0.84, top=0.82, wspace=0.18)
     return _save(fig, figures_dir, "aggregate_adaptive_k_map", formats)
 
 
@@ -1162,12 +1162,12 @@ def _adaptive_k_matrix(runs: list[AggregateRun], method: str) -> np.ndarray:
 
 
 def _aggregate_heatmap_size(runs: list[AggregateRun]) -> tuple[float, float]:
-    return (max(10.5, 0.54 * len(runs) + 6.0), max(4.8, 0.34 * len(runs) + 2.2))
+    return (max(12.8, 0.62 * len(runs) + 7.4), max(5.2, 0.36 * len(runs) + 2.4))
 
 
 def _style_adaptive_heatmap_axis(ax: Any, runs: list[AggregateRun], *, show_y: bool) -> None:
     ax.set_xticks(range(len(DOMAINS)))
-    ax.set_xticklabels([DOMAIN_LABELS[d] for d in DOMAINS], rotation=25, ha="right")
+    ax.set_xticklabels([DOMAIN_LABELS[d] for d in DOMAINS], rotation=18, ha="right")
     ax.set_yticks(range(len(runs)))
     ax.set_yticklabels([run.label for run in runs] if show_y else [])
     ax.tick_params(length=0)
@@ -1193,6 +1193,12 @@ def _annotate_adaptive_heatmap(
                 text = f"{text}\nk={int(k)}"
             color = "white" if abs(value) > limit * 0.55 else "#17202A"
             ax.text(j, i, text, ha="center", va="center", fontsize=8, color=color)
+
+
+def _add_right_colorbar(fig: Any, image: Any, label: str) -> None:
+    cax = fig.add_axes([0.89, 0.24, 0.018, 0.56])
+    colorbar = fig.colorbar(image, cax=cax)
+    colorbar.set_label(label, labelpad=8)
 
 
 def _symmetric_limit(matrices: list[np.ndarray]) -> float:
