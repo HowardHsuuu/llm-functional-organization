@@ -26,6 +26,15 @@ DOMAIN_COLORS = {
     "emotion": "#2ca02c",
     "tom": "#d62728",
 }
+FAMILY_COLORS = {
+    "Qwen2.5": "#2f6f8f",
+    "Llama-3.2": "#b96d2d",
+    "Llama": "#8f4f63",
+    "Gemma": "#6c757d",
+}
+SEQUENTIAL_CMAP = "cividis"
+OVERLAP_CMAP = "Blues"
+SIGNED_CMAP = "RdBu_r"
 PAIR_LABELS = {
     "language_vs_reasoning": "Language-Reasoning",
     "language_vs_tom": "Language-ToM",
@@ -57,8 +66,14 @@ class AggregateRun:
 
     @property
     def label(self) -> str:
+        family = {
+            "Qwen2.5": "Qwen",
+            "Llama-3.2": "L3.2",
+            "Llama": "L3.1",
+            "Gemma": "Gemma",
+        }.get(self.family, self.family)
         size = f"{self.size_b:g}B" if np.isfinite(self.size_b) else self.name
-        return f"{size}-I" if self.instruct else size
+        return f"{family} {size}-I" if self.instruct else f"{family} {size}"
 
 
 def generate_standard_figures(
@@ -118,6 +133,7 @@ def generate_aggregate_figures(
         require_dim=require_dim,
         p_threshold=p_threshold,
     )
+    runs = [run for run in runs if _run_has_aggregate_signal(run)]
     if not runs:
         return []
 
@@ -406,22 +422,34 @@ def plot_cka_heatmap(
     if random_data and "pairwise_cka" in random_data:
         panels.append(("Random init", _pair_matrix(random_data["pairwise_cka"])))
 
+    finite_off_diag = []
+    for _, matrix in panels:
+        off_diag = matrix.copy()
+        np.fill_diagonal(off_diag, np.nan)
+        finite_off_diag.extend(off_diag[np.isfinite(off_diag)].tolist())
+    vmax = max(0.16, float(np.max(finite_off_diag))) if finite_off_diag else 1.0
+
     fig, axes = plt.subplots(1, len(panels), figsize=(5.2 * len(panels), 4.4), squeeze=False)
     image = None
     for ax, (title, matrix) in zip(axes[0], panels):
-        image = ax.imshow(matrix, cmap="RdBu_r", vmin=0.0, vmax=1.0, aspect="equal")
+        plot_matrix = matrix.copy()
+        np.fill_diagonal(plot_matrix, np.nan)
+        cmap = _colormap_with_bad(plt, SEQUENTIAL_CMAP, "#f1f3f5")
+        image = ax.imshow(plot_matrix, cmap=cmap, vmin=0.0, vmax=vmax, aspect="equal")
         for i in range(len(DOMAINS)):
             for j in range(len(DOMAINS)):
                 value = matrix[i, j]
                 if not np.isnan(value):
-                    ax.text(j, i, f"{value:.2f}", ha="center", va="center", fontsize=9)
+                    text = "1.00" if i == j else f"{value:.2f}"
+                    color = "#6a737d" if i == j else _contrast_text_color(image, value)
+                    ax.text(j, i, text, ha="center", va="center", fontsize=9, color=color)
         ax.set_title(title)
         ax.set_xticks(range(len(DOMAINS)))
         ax.set_xticklabels([DOMAIN_LABELS[d] for d in DOMAINS], rotation=30, ha="right")
         ax.set_yticks(range(len(DOMAINS)))
         ax.set_yticklabels([DOMAIN_LABELS[d] for d in DOMAINS])
     if image is not None:
-        fig.colorbar(image, ax=axes[0].tolist(), label="CKA", shrink=0.75)
+        fig.colorbar(image, ax=axes[0].tolist(), label="CKA", shrink=0.75, pad=0.035)
     return _save(fig, figures_dir, "fig2_cka_heatmap", formats)
 
 
@@ -627,7 +655,7 @@ def plot_connectivity(
     labels = [labels[idx] for idx in order]
 
     fig, ax = plt.subplots(figsize=(6.0, 5.0))
-    image = ax.imshow(np.abs(matrix), cmap="viridis", aspect="auto")
+    image = ax.imshow(np.abs(matrix), cmap=SEQUENTIAL_CMAP, aspect="auto")
     starts = []
     for domain in DOMAINS:
         domain_positions = [i for i, label in enumerate(labels) if label[0] == domain]
@@ -865,9 +893,9 @@ def plot_aggregate_cka_scaling(
             ax.plot(
                 xs,
                 ys,
-                marker="o",
+                marker="^" if variant == "instruct" else "o",
                 linewidth=2,
-                color=_variant_color(variant),
+                color=_family_color(family),
                 linestyle="--" if variant == "instruct" else "-",
                 label=f"{family} {variant}",
             )
@@ -960,14 +988,19 @@ def plot_aggregate_adaptive_target_effect(
     image = None
     for ax, method in zip(axes[0], ("t_test", "dim")):
         matrix = matrices[method]
-        image = ax.imshow(matrix, cmap="RdBu_r", vmin=-vmax, vmax=vmax, aspect="auto")
-        _annotate_adaptive_heatmap(ax, matrix, _adaptive_k_matrix(runs, method), value_fmt="{:.2f}")
+        image = ax.imshow(
+            matrix,
+            cmap=SIGNED_CMAP,
+            norm=_two_slope_norm(-vmax, vmax),
+            aspect="auto",
+        )
+        _annotate_adaptive_heatmap(ax, matrix, _adaptive_k_matrix(runs, method), image=image, value_fmt="{:.2f}")
         ax.set_title(f"{_method_label(method)} localizer")
         _style_adaptive_heatmap_axis(ax, runs, show_y=method == "t_test")
     if image is not None:
-        _add_right_colorbar(fig, image, "Best target effect above random")
-    fig.suptitle("Functional localization at domain-adaptive k", y=1.02)
-    fig.subplots_adjust(bottom=0.25, left=0.09, right=0.84, top=0.82, wspace=0.18)
+        _add_bottom_colorbar(fig, image, "Best target effect above random")
+    fig.suptitle("Functional target effect at adaptive k*", y=0.98)
+    fig.subplots_adjust(bottom=0.27, left=0.09, right=0.98, top=0.86, wspace=0.18)
     return _save(fig, figures_dir, "aggregate_adaptive_target_effect", formats)
 
 
@@ -986,14 +1019,19 @@ def plot_aggregate_adaptive_specialization(
     image = None
     for ax, method in zip(axes[0], ("t_test", "dim")):
         matrix = matrices[method]
-        image = ax.imshow(matrix, cmap="RdBu_r", vmin=-vmax, vmax=vmax, aspect="auto")
-        _annotate_adaptive_heatmap(ax, matrix, _adaptive_k_matrix(runs, method), value_fmt="{:.2f}")
+        image = ax.imshow(
+            matrix,
+            cmap=SIGNED_CMAP,
+            norm=_two_slope_norm(-vmax, vmax),
+            aspect="auto",
+        )
+        _annotate_adaptive_heatmap(ax, matrix, _adaptive_k_matrix(runs, method), image=image, value_fmt="{:.2f}")
         ax.set_title(f"{_method_label(method)} localizer")
         _style_adaptive_heatmap_axis(ax, runs, show_y=method == "t_test")
     if image is not None:
-        _add_right_colorbar(fig, image, "IC at target-effect k")
-    fig.suptitle("Specialization at the same adaptive k", y=1.02)
-    fig.subplots_adjust(bottom=0.25, left=0.09, right=0.84, top=0.82, wspace=0.18)
+        _add_bottom_colorbar(fig, image, "IC at target-effect k")
+    fig.suptitle("Interaction contrast at adaptive k*", y=0.98)
+    fig.subplots_adjust(bottom=0.27, left=0.09, right=0.98, top=0.86, wspace=0.18)
     return _save(fig, figures_dir, "aggregate_adaptive_specialization", formats)
 
 
@@ -1074,17 +1112,25 @@ def plot_aggregate_adaptive_k_map(
         plot_matrix = np.full_like(k_matrix, np.nan, dtype=float)
         mask = np.isfinite(k_matrix) & (k_matrix > 0)
         plot_matrix[mask] = np.log10(k_matrix[mask])
-        image = ax.imshow(plot_matrix, cmap="viridis", vmin=vmin, vmax=vmax, aspect="auto")
+        image = ax.imshow(plot_matrix, cmap=SEQUENTIAL_CMAP, vmin=vmin, vmax=vmax, aspect="auto")
         for i in range(k_matrix.shape[0]):
             for j in range(k_matrix.shape[1]):
                 if np.isfinite(k_matrix[i, j]):
-                    ax.text(j, i, f"{int(k_matrix[i, j])}", ha="center", va="center", fontsize=8, color="white")
+                    ax.text(
+                        j,
+                        i,
+                        f"{int(k_matrix[i, j])}",
+                        ha="center",
+                        va="center",
+                        fontsize=6.8 if k_matrix.shape[0] > 12 else 8,
+                        color=_contrast_text_color(image, plot_matrix[i, j]),
+                    )
         ax.set_title(f"{_method_label(method)} localizer")
         _style_adaptive_heatmap_axis(ax, runs, show_y=method == "t_test")
     if image is not None:
-        _add_right_colorbar(fig, image, "log10(k*)")
-    fig.suptitle("Selected domain-adaptive k*", y=1.02)
-    fig.subplots_adjust(bottom=0.25, left=0.09, right=0.84, top=0.82, wspace=0.18)
+        _add_bottom_colorbar(fig, image, "log10(k*)")
+    fig.suptitle("Selected adaptive k*", y=0.98)
+    fig.subplots_adjust(bottom=0.27, left=0.09, right=0.98, top=0.86, wspace=0.18)
     return _save(fig, figures_dir, "aggregate_adaptive_k_map", formats)
 
 
@@ -1235,6 +1281,16 @@ def _pair_value(pairwise: dict[str, float], key: str) -> float | None:
     return None
 
 
+def _run_has_aggregate_signal(run: AggregateRun) -> bool:
+    if run.cka_mean is not None or run.rsa_rho is not None:
+        return True
+    for method in ("t_test", "dim"):
+        for domain in DOMAINS:
+            if _adaptive_value(run, method, domain, "target_effect") is not None:
+                return True
+    return False
+
+
 def _aggregate_groups(runs: list[AggregateRun]) -> list[tuple[str, str, list[AggregateRun]]]:
     groups: dict[tuple[str, str], list[AggregateRun]] = {}
     for run in runs:
@@ -1247,8 +1303,8 @@ def _aggregate_groups(runs: list[AggregateRun]) -> list[tuple[str, str, list[Agg
     return out
 
 
-def _variant_color(variant: str) -> str:
-    return "#72b7b2" if variant == "instruct" else "#4c78a8"
+def _family_color(family: str) -> str:
+    return FAMILY_COLORS.get(family, "#4c78a8")
 
 
 def _finite_sizes(runs: list[AggregateRun]) -> list[float]:
@@ -1278,7 +1334,7 @@ def _adaptive_k_matrix(runs: list[AggregateRun], method: str) -> np.ndarray:
 
 
 def _aggregate_heatmap_size(runs: list[AggregateRun]) -> tuple[float, float]:
-    return (max(12.8, 0.62 * len(runs) + 7.4), max(5.2, 0.36 * len(runs) + 2.4))
+    return (max(12.4, 0.48 * len(runs) + 6.6), max(4.8, 0.28 * len(runs) + 2.0))
 
 
 def _style_adaptive_heatmap_axis(ax: Any, runs: list[AggregateRun], *, show_y: bool) -> None:
@@ -1294,27 +1350,59 @@ def _annotate_adaptive_heatmap(
     values: np.ndarray,
     k_values: np.ndarray,
     *,
+    image: Any,
     value_fmt: str,
 ) -> None:
-    limit = _symmetric_limit([values])
+    fontsize = 6.8 if values.shape[0] > 12 else 8
     for i in range(values.shape[0]):
         for j in range(values.shape[1]):
             value = values[i, j]
             if not np.isfinite(value):
-                ax.text(j, i, "NA", ha="center", va="center", fontsize=8, color="#657786")
+                ax.text(j, i, "NA", ha="center", va="center", fontsize=fontsize, color="#657786")
                 continue
             k = k_values[i, j]
             text = value_fmt.format(value)
             if np.isfinite(k):
                 text = f"{text}\nk={int(k)}"
-            color = "white" if abs(value) > limit * 0.55 else "#17202A"
-            ax.text(j, i, text, ha="center", va="center", fontsize=8, color=color)
+            ax.text(
+                j,
+                i,
+                text,
+                ha="center",
+                va="center",
+                fontsize=fontsize,
+                color=_contrast_text_color(image, float(value)),
+            )
 
 
 def _add_right_colorbar(fig: Any, image: Any, label: str) -> None:
     cax = fig.add_axes([0.89, 0.24, 0.018, 0.56])
     colorbar = fig.colorbar(image, cax=cax)
     colorbar.set_label(label, labelpad=8)
+
+
+def _add_bottom_colorbar(fig: Any, image: Any, label: str) -> None:
+    cax = fig.add_axes([0.22, 0.075, 0.56, 0.024])
+    colorbar = fig.colorbar(image, cax=cax, orientation="horizontal")
+    colorbar.set_label(label, labelpad=4)
+
+
+def _two_slope_norm(vmin: float, vmax: float) -> Any:
+    from matplotlib.colors import TwoSlopeNorm
+
+    return TwoSlopeNorm(vmin=vmin, vcenter=0.0, vmax=vmax)
+
+
+def _colormap_with_bad(plt: Any, name: str, bad: str) -> Any:
+    cmap = plt.get_cmap(name).copy()
+    cmap.set_bad(bad)
+    return cmap
+
+
+def _contrast_text_color(image: Any, value: float) -> str:
+    rgba = image.cmap(image.norm(value))
+    luminance = 0.2126 * rgba[0] + 0.7152 * rgba[1] + 0.0722 * rgba[2]
+    return "white" if luminance < 0.48 else "#17202A"
 
 
 def _symmetric_limit(matrices: list[np.ndarray]) -> float:

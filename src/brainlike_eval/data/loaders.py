@@ -361,10 +361,14 @@ def load_tom_localizer(bigtom_dir: str | Path, n: int, seed: int) -> tuple[list[
                 if len(parts) < 3:
                     continue
                 story, question, answer = parts[:3]
+                distractor = parts[3] if len(parts) >= 4 else ""
+                options = {"A": answer}
+                if distractor:
+                    options["B"] = distractor
                 rows.append(Sample(
                     text=f"{story}\nQuestion: {question}\nAnswer: {answer}",
                     category="tom",
-                    meta={"source": "bigtom", "condition": name, "question": question},
+                    meta={"source": "bigtom", "condition": name, "question": question, "answer": answer, "options": options},
                 ))
         return rows
 
@@ -451,7 +455,7 @@ def load_arc_analysis(config: dict, n: int, seed: int) -> list[Sample]:
             samples.append(Sample(
                 text=prompt.format(question=item["question"], **choices),
                 category="reasoning",
-                meta={"source": "arc_challenge", "answer": item["answerKey"], "question": item["question"]},
+                meta={"source": "arc_challenge", "answer": item["answerKey"], "question": item["question"], "options": choices},
             ))
     rng.shuffle(samples)
     return samples[:n]
@@ -512,6 +516,10 @@ def load_bigtom_analysis(config: dict, n: int, seed: int) -> list[Sample]:
                 if len(parts) < 3:
                     continue
                 story, question, answer = parts[:3]
+                distractor = parts[3] if len(parts) >= 4 else ""
+                options = {"A": answer}
+                if distractor:
+                    options["B"] = distractor
                 samples.append(Sample(
                     text=prompts["tom_tomi"].format(story=story, question=question),
                     category="tom",
@@ -520,6 +528,7 @@ def load_bigtom_analysis(config: dict, n: int, seed: int) -> list[Sample]:
                         "condition": condition,
                         "question": question,
                         "answer": answer,
+                        "options": options,
                     },
                 ))
     rng.shuffle(samples)
@@ -546,13 +555,19 @@ def load_hf_tom_analysis(config: dict, n: int, seed: int) -> list[Sample]:
     ds = load_dataset("allenai/social_i_qa", split="validation", trust_remote_code=True)
     for item in ds:
         if item.get("context") and item.get("question"):
+            answer_label = {"1": "A", "2": "B", "3": "C"}.get(str(item.get("label", "")).strip(), str(item.get("label", "")).strip())
             samples.append(Sample(
                 text=prompts["tom_social_iqa"].format(
                     context=item["context"], question=item["question"],
                     answerA=item["answerA"], answerB=item["answerB"], answerC=item["answerC"],
                 ),
                 category="tom",
-                meta={"source": "social_iqa", "question": item["question"], "answer": item.get("label", "")},
+                meta={
+                    "source": "social_iqa",
+                    "question": item["question"],
+                    "answer": answer_label,
+                    "options": {"A": item["answerA"], "B": item["answerB"], "C": item["answerC"]},
+                },
             ))
         if len(samples) >= n:
             break

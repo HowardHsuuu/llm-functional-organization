@@ -1,4 +1,5 @@
 import numpy as np
+import torch
 
 from brainlike_eval.config import run_tag
 from brainlike_eval.data.loaders import (
@@ -7,6 +8,7 @@ from brainlike_eval.data.loaders import (
     load_envent_appraisal_localizer,
     prontoqa_sample_from_item,
 )
+from brainlike_eval.evaluation import choice_log_likelihoods
 from brainlike_eval.phases.geometry import linear_cka
 from brainlike_eval.phases.localization import iou, topk_mask
 from brainlike_eval.phases.directions import dim_select, mean_diff_direction
@@ -285,7 +287,42 @@ def test_bigtom_analysis_loader_uses_local_conditions(tmp_path):
     assert len(samples) == 1
     assert samples[0].meta["source"] == "bigtom_analysis"
     assert samples[0].meta["condition"] == "0_forward_belief_false_belief"
+    assert samples[0].meta["answer"] == "in the box"
+    assert samples[0].meta["options"] == {"A": "in the box", "B": "on the shelf"}
     assert "Ava put the book" in samples[0].text
+
+
+def test_choice_log_likelihood_scores_answer_suffixes():
+    class DummyTokenizer:
+        pad_token_id = 0
+        eos_token_id = 0
+
+        def __call__(self, text, add_special_tokens=True):
+            ids = [1] if add_special_tokens else []
+            ids.extend((ord(char) % 50) + 2 for char in text)
+            return {"input_ids": ids}
+
+    class DummyModel(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.anchor = torch.nn.Parameter(torch.zeros(()))
+
+        def forward(self, input_ids=None, attention_mask=None):
+            del attention_mask
+            batch, length = input_ids.shape
+            logits = torch.zeros(batch, length, 64, device=input_ids.device)
+            logits[..., (ord("A") % 50) + 2] = 3.0
+            return type("Output", (), {"logits": logits})
+
+    scores = choice_log_likelihoods(
+        DummyModel(),
+        DummyTokenizer(),
+        [("Question: pick one.\nAnswer:", ["A", "B"])],
+        max_length=64,
+    )
+    assert scores[0][0]["choice"] == "A"
+    assert scores[0][0]["score"] > scores[0][1]["score"]
+    assert scores[0][0]["token_count"] == scores[0][1]["token_count"]
 
 
 def test_domain_rsa_detects_domain_structure():

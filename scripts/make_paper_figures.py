@@ -1,0 +1,1052 @@
+from __future__ import annotations
+
+import csv
+import json
+import math
+import os
+from collections import defaultdict
+from itertools import combinations
+from pathlib import Path
+
+import numpy as np
+
+from brainlike_eval.plotting.paper import collect_aggregate_runs
+
+
+DOMAINS = ["language", "reasoning", "emotion", "tom"]
+DOMAIN_LABELS = {
+    "language": "Language",
+    "reasoning": "Reasoning",
+    "emotion": "Emotion",
+    "tom": "ToM",
+}
+COMPONENTS = ["attention_head", "attention_output", "mlp_gate", "mlp_intermediate", "residual"]
+COMPONENT_LABELS = {
+    "attention_head": "Attn heads",
+    "attention_output": "Attn output",
+    "mlp_gate": "MLP gate",
+    "mlp_intermediate": "MLP interm.",
+    "residual": "Residual",
+}
+FAMILY_COLORS = {
+    "Qwen2.5": "#2f6f8f",
+    "Llama-3.2": "#b96d2d",
+    "Llama": "#8f4f63",
+}
+METHOD_COLORS = {
+    "t_test": "#4c6f9f",
+    "dim": "#6aa89e",
+}
+AXIS_COLOR = "#2a2f36"
+GRID_COLOR = "#d9dde2"
+SEQUENTIAL_CMAP = "cividis"
+OVERLAP_CMAP = "Blues"
+CKA_STAT_METRICS = [
+    ("cka_mean", "Mean pairwise CKA"),
+    ("cka_language_tom", "Language-ToM CKA"),
+]
+
+
+def main() -> None:
+    root = Path("outputs/results")
+    figures_dir = Path("paper/figures")
+    figures_dir.mkdir(parents=True, exist_ok=True)
+
+    all_runs = collect_aggregate_runs(root, pattern="*_n500_prontoqa_bigtom")
+    runs, excluded = select_paper_runs(all_runs)
+    write_run_manifest(runs, excluded, figures_dir)
+    if os.environ.get("STRICT_PAPER_FIGURES") == "1" and excluded:
+        skipped = ", ".join(f"{row['model']}:{row['reason']}" for row in excluded)
+        raise SystemExit(f"STRICT_PAPER_FIGURES=1 refused to skip runs: {skipped}")
+    runs = sorted(runs, key=_run_sort_key)
+    if not runs:
+        raise SystemExit("No complete runs found.")
+
+    write_metrics_csv(runs, figures_dir / "paper_model_metrics.csv")
+    family_stats = write_family_stats_csv(runs, figures_dir / "paper_family_stats.csv")
+    language_scorecard = write_language_scorecard_csv(runs, figures_dir / "paper_language_scorecard.csv")
+    layerwise = write_family_layerwise_cka_csv(runs, figures_dir / "paper_family_layerwise_cka.csv")
+    plot_framework(figures_dir)
+    plot_cross_model_profile(runs, figures_dir)
+    plot_family_cka_statistics(runs, family_stats, figures_dir)
+    plot_localizer_profile(runs, figures_dir)
+    plot_component_example(Path("outputs/results/Qwen2.5-3B_n500_prontoqa_bigtom"), figures_dir)
+    plot_language_scorecard(language_scorecard, figures_dir)
+    plot_family_layerwise_cka(layerwise, figures_dir)
+    print(f"Included {len(runs)} runs; excluded {len(excluded)} runs. See {figures_dir / 'paper_figure_manifest.json'}")
+    print(f"Wrote paper figures to {figures_dir}")
+
+
+def select_paper_runs(runs) -> tuple[list[object], list[dict[str, object]]]:
+    included = []
+    excluded = []
+    for run in runs:
+        reasons = []
+        if run.family == "Gemma":
+            reasons.append("excluded_family_gemma_currently_incomplete")
+        if run.cka_mean is None:
+            reasons.append("missing_cka_mean")
+        if run.rsa_rho is None:
+            reasons.append("missing_rsa_target")
+        if reasons:
+            excluded.append(
+                {
+                    "model": run.name,
+                    "results_dir": str(run.results_dir),
+                    "family": run.family,
+                    "reason": ",".join(reasons),
+                }
+            )
+        else:
+            included.append(run)
+    return included, excluded
+
+
+def write_run_manifest(runs, excluded: list[dict[str, object]], figures_dir: Path) -> None:
+    manifest = {
+        "included": [
+            {
+                "model": run.name,
+                "results_dir": str(run.results_dir),
+                "family": run.family,
+                "size_b": run.size_b,
+                "instruct": run.instruct,
+            }
+            for run in sorted(runs, key=_run_sort_key)
+        ],
+        "excluded": excluded,
+    }
+    (figures_dir / "paper_figure_manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+    with (figures_dir / "paper_figure_manifest.csv").open("w", newline="", encoding="utf-8") as f:
+        fields = ["status", "model", "family", "size_b", "instruct", "results_dir", "reason"]
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        for row in manifest["included"]:
+            writer.writerow({"status": "included", **row, "reason": ""})
+        for row in excluded:
+            writer.writerow({"status": "excluded", **row, "size_b": "", "instruct": ""})
+
+
+def _plt():
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    plt.rcParams.update(
+        {
+            "font.family": "DejaVu Sans",
+            "font.size": 8.5,
+            "axes.titlesize": 9.5,
+            "axes.labelsize": 8.5,
+            "xtick.labelsize": 7.5,
+            "ytick.labelsize": 7.5,
+            "legend.fontsize": 8,
+            "figure.dpi": 160,
+            "savefig.dpi": 300,
+            "pdf.fonttype": 42,
+            "ps.fonttype": 42,
+            "axes.edgecolor": AXIS_COLOR,
+            "axes.linewidth": 0.8,
+            "axes.titleweight": "bold",
+            "xtick.color": AXIS_COLOR,
+            "ytick.color": AXIS_COLOR,
+            "text.color": AXIS_COLOR,
+        }
+    )
+    return plt
+
+
+def _save(fig, figures_dir: Path, stem: str) -> None:
+    for ext in ("png", "pdf"):
+        fig.savefig(figures_dir / f"{stem}.{ext}", bbox_inches="tight", pad_inches=0.03)
+    _plt().close(fig)
+
+
+def _panel_label(ax, label: str) -> None:
+    ax.text(
+        -0.13,
+        1.08,
+        label,
+        transform=ax.transAxes,
+        ha="left",
+        va="bottom",
+        fontsize=10,
+        fontweight="bold",
+        color=AXIS_COLOR,
+    )
+
+
+def _finish_axis(ax) -> None:
+    ax.grid(axis="y", color=GRID_COLOR, linewidth=0.7, alpha=0.75)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+
+
+def _run_sort_key(run) -> tuple[int, float, int, str]:
+    family_order = {"Qwen2.5": 0, "Llama-3.2": 1, "Llama": 2}
+    return (family_order.get(run.family, 99), run.size_b, int(run.instruct), run.name)
+
+
+def _short_label(run) -> str:
+    family = {
+        "Qwen2.5": "Qwen",
+        "Llama-3.2": "L3.2",
+        "Llama": "L3.1",
+    }.get(run.family, run.family)
+    suffix = "-I" if run.instruct else ""
+    return f"{family} {run.size_b:g}B{suffix}"
+
+
+def _marker(run) -> str:
+    return "^" if run.instruct else "o"
+
+
+def _family_color(run) -> str:
+    return FAMILY_COLORS.get(run.family, "#666666")
+
+
+def _family_label(family: str) -> str:
+    return {
+        "Qwen2.5": "Qwen2.5",
+        "Llama-3.2": "Llama-3.2",
+        "Llama": "Llama-3.1",
+        "Llama combined": "Llama combined",
+    }.get(family, family)
+
+
+def _metric_value(run, metric: str) -> float | None:
+    if metric == "cka_mean":
+        return run.cka_mean
+    if metric == "cka_language_tom":
+        return run.cka.get("language_vs_tom")
+    value = getattr(run, metric, None)
+    if isinstance(value, (int, float)) and math.isfinite(float(value)):
+        return float(value)
+    return None
+
+
+def _adaptive_value(run, method: str, domain: str, field: str) -> float | None:
+    value = run.adaptive.get(method, {}).get(domain, {}).get(field)
+    if isinstance(value, (int, float)) and math.isfinite(float(value)):
+        return float(value)
+    return None
+
+
+def _mean_iou(run, key: str) -> float | None:
+    values = [float(v) for v in run.validated_iou.get(key, {}).values() if isinstance(v, (int, float))]
+    return float(np.mean(values)) if values else None
+
+
+def _target_values(runs, method: str) -> list[float]:
+    values = []
+    for run in runs:
+        for domain in DOMAINS:
+            value = _adaptive_value(run, method, domain, "target_effect")
+            if value is not None:
+                values.append(value)
+    return values
+
+
+def _ic_values(runs, method: str) -> list[float]:
+    values = []
+    for run in runs:
+        for domain in DOMAINS:
+            value = _adaptive_value(run, method, domain, "ic")
+            if value is not None:
+                values.append(value)
+    return values
+
+
+def write_metrics_csv(runs, path: Path) -> None:
+    fields = [
+        "model",
+        "family",
+        "size_b",
+        "instruct",
+        "cka_mean",
+        "cka_language_tom",
+        "cka_language_reasoning",
+        "cka_reasoning_tom",
+        "rsa_target",
+        "rsa_between_within",
+        "t_test_iou",
+        "dim_iou",
+        "same_domain_iou",
+        "t_test_target_mean",
+        "dim_target_mean",
+        "t_test_ic_mean",
+        "dim_ic_mean",
+    ]
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        for run in runs:
+            writer.writerow(
+                {
+                    "model": run.name,
+                    "family": run.family,
+                    "size_b": run.size_b,
+                    "instruct": run.instruct,
+                    "cka_mean": run.cka_mean,
+                    "cka_language_tom": run.cka.get("language_vs_tom"),
+                    "cka_language_reasoning": run.cka.get("language_vs_reasoning"),
+                    "cka_reasoning_tom": run.cka.get("reasoning_vs_tom"),
+                    "rsa_target": run.rsa_rho,
+                    "rsa_between_within": run.rsa_between_within,
+                    "t_test_iou": _mean_iou(run, "t_test_pairwise"),
+                    "dim_iou": _mean_iou(run, "dim_pairwise"),
+                    "same_domain_iou": _mean_iou(run, "cross_method"),
+                    "t_test_target_mean": np.mean(
+                        [
+                            _adaptive_value(run, "t_test", domain, "target_effect")
+                            for domain in DOMAINS
+                            if _adaptive_value(run, "t_test", domain, "target_effect") is not None
+                        ]
+                    ),
+                    "dim_target_mean": np.mean(
+                        [
+                            _adaptive_value(run, "dim", domain, "target_effect")
+                            for domain in DOMAINS
+                            if _adaptive_value(run, "dim", domain, "target_effect") is not None
+                        ]
+                    ),
+                    "t_test_ic_mean": np.mean(
+                        [
+                            _adaptive_value(run, "t_test", domain, "ic")
+                            for domain in DOMAINS
+                            if _adaptive_value(run, "t_test", domain, "ic") is not None
+                        ]
+                    ),
+                    "dim_ic_mean": np.mean(
+                        [
+                            _adaptive_value(run, "dim", domain, "ic")
+                            for domain in DOMAINS
+                            if _adaptive_value(run, "dim", domain, "ic") is not None
+                        ]
+                    ),
+                }
+            )
+
+
+def write_family_stats_csv(runs, path: Path) -> dict[str, dict[str, float]]:
+    rng = np.random.default_rng(20260507)
+    rows: list[dict[str, object]] = []
+    stats: dict[str, dict[str, float]] = {}
+    families = ["Qwen2.5", "Llama-3.2", "Llama"]
+
+    for metric, label in CKA_STAT_METRICS:
+        for family in families:
+            values = [_metric_value(run, metric) for run in runs if run.family == family]
+            values = [float(v) for v in values if v is not None]
+            if not values:
+                continue
+            mean, lo, hi = _bootstrap_mean_ci(values, rng)
+            rows.append(
+                {
+                    "kind": "family_ci",
+                    "metric": metric,
+                    "label": label,
+                    "family": _family_label(family),
+                    "n": len(values),
+                    "mean": mean,
+                    "ci_low": lo,
+                    "ci_high": hi,
+                    "diff_qwen_minus_llama": "",
+                    "p_qwen_lower": "",
+                    "p_two_sided": "",
+                }
+            )
+            stats[f"{metric}:{family}:mean"] = {"mean": mean, "ci_low": lo, "ci_high": hi, "n": len(values)}
+
+        llama_values = [
+            _metric_value(run, metric)
+            for run in runs
+            if run.family in {"Llama-3.2", "Llama"}
+        ]
+        llama_values = [float(v) for v in llama_values if v is not None]
+        if llama_values:
+            mean, lo, hi = _bootstrap_mean_ci(llama_values, rng)
+            rows.append(
+                {
+                    "kind": "family_ci",
+                    "metric": metric,
+                    "label": label,
+                    "family": "Llama combined",
+                    "n": len(llama_values),
+                    "mean": mean,
+                    "ci_low": lo,
+                    "ci_high": hi,
+                    "diff_qwen_minus_llama": "",
+                    "p_qwen_lower": "",
+                    "p_two_sided": "",
+                }
+            )
+            stats[f"{metric}:Llama combined:mean"] = {"mean": mean, "ci_low": lo, "ci_high": hi, "n": len(llama_values)}
+
+        perm = _qwen_vs_llama_exact_permutation(runs, metric)
+        if perm:
+            rows.append(
+                {
+                    "kind": "qwen_vs_llama_permutation",
+                    "metric": metric,
+                    "label": label,
+                    "family": "Qwen2.5 vs Llama combined",
+                    "n": f"{perm['qwen_n']} vs {perm['llama_n']}",
+                    "mean": "",
+                    "ci_low": "",
+                    "ci_high": "",
+                    "diff_qwen_minus_llama": perm["diff"],
+                    "p_qwen_lower": perm["p_qwen_lower"],
+                    "p_two_sided": perm["p_two_sided"],
+                }
+            )
+            stats[f"{metric}:qwen_vs_llama"] = perm
+
+    fields = [
+        "kind",
+        "metric",
+        "label",
+        "family",
+        "n",
+        "mean",
+        "ci_low",
+        "ci_high",
+        "diff_qwen_minus_llama",
+        "p_qwen_lower",
+        "p_two_sided",
+    ]
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    return stats
+
+
+def write_language_scorecard_csv(runs, path: Path) -> list[dict[str, object]]:
+    raw_rows = []
+    for run in runs:
+        lang_tom = _metric_value(run, "cka_language_tom")
+        lang_reason = run.cka.get("language_vs_reasoning")
+        target_t = _adaptive_value(run, "t_test", "language", "target_effect")
+        target_dim = _adaptive_value(run, "dim", "language", "target_effect")
+        iou_t = _language_control_iou(run, "t_test_pairwise")
+        iou_dim = _language_control_iou(run, "dim_pairwise")
+        target_best = _nanmax([target_t, target_dim])
+        raw_rows.append(
+            {
+                "model": run.name,
+                "family": run.family,
+                "size_b": run.size_b,
+                "instruct": run.instruct,
+                "label": _short_label(run),
+                "language_tom_cka": lang_tom,
+                "language_reasoning_cka": lang_reason,
+                "language_control_cka_mean": _nanmean([lang_tom, lang_reason]),
+                "language_ttest_iou_controls": iou_t,
+                "language_dim_iou_controls": iou_dim,
+                "language_ttest_target_effect": target_t,
+                "language_dim_target_effect": target_dim,
+                "language_best_target_effect": target_best,
+            }
+        )
+
+    cka_scores = _minmax_scores([row["language_control_cka_mean"] for row in raw_rows], lower_is_better=True)
+    iou_scores = _minmax_scores([row["language_ttest_iou_controls"] for row in raw_rows], lower_is_better=True)
+    target_scores = _minmax_scores([row["language_best_target_effect"] for row in raw_rows], lower_is_better=False)
+    rows = []
+    for row, cka_score, iou_score, target_score in zip(raw_rows, cka_scores, iou_scores, target_scores):
+        components = [cka_score, iou_score, target_score]
+        score = _nanmean(components)
+        row = dict(row)
+        row.update(
+            {
+                "score_repr_separation": cka_score,
+                "score_sparse_overlap": iou_score,
+                "score_target_relevance": target_score,
+                "language_scorecard": score,
+            }
+        )
+        rows.append(row)
+    fields = list(rows[0]) if rows else []
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    return rows
+
+
+def write_family_layerwise_cka_csv(runs, path: Path) -> list[dict[str, object]]:
+    rows: list[dict[str, object]] = []
+    for run in runs:
+        geometry_path = run.results_dir / "phase2_geometry.json"
+        if not geometry_path.exists():
+            continue
+        layerwise = _load_json(geometry_path).get("layerwise_cka", {})
+        if not layerwise:
+            continue
+        n_layers = max((len(values) for values in layerwise.values() if isinstance(values, list)), default=0)
+        if n_layers < 2:
+            continue
+        for layer in range(n_layers):
+            pair_values = {
+                pair: float(values[layer])
+                for pair, values in layerwise.items()
+                if isinstance(values, list) and layer < len(values) and isinstance(values[layer], (int, float))
+            }
+            mean_pairwise = _nanmean(list(pair_values.values()))
+            rows.append(
+                {
+                    "model": run.name,
+                    "family": run.family,
+                    "size_b": run.size_b,
+                    "instruct": run.instruct,
+                    "layer": layer,
+                    "depth": layer / (n_layers - 1),
+                    "mean_pairwise_cka": mean_pairwise,
+                    "language_tom_cka": pair_values.get("language_vs_tom"),
+                    "language_reasoning_cka": pair_values.get("language_vs_reasoning"),
+                }
+            )
+    fields = list(rows[0]) if rows else []
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    return rows
+
+
+def _language_control_iou(run, key: str) -> float | None:
+    values = []
+    for pair, value in run.validated_iou.get(key, {}).items():
+        domains = set(pair.split("_vs_"))
+        if "language" in domains and domains & {"reasoning", "tom"} and isinstance(value, (int, float)):
+            values.append(float(value))
+    return _nanmean(values)
+
+
+def _minmax_scores(values: list[object], *, lower_is_better: bool) -> list[float | None]:
+    arr = np.asarray([np.nan if value is None else float(value) for value in values], dtype=float)
+    finite = arr[np.isfinite(arr)]
+    if finite.size == 0:
+        return [None for _ in values]
+    lo, hi = float(finite.min()), float(finite.max())
+    if abs(hi - lo) < 1e-12:
+        return [1.0 if np.isfinite(value) else None for value in arr]
+    scores = (arr - lo) / (hi - lo)
+    if lower_is_better:
+        scores = 1.0 - scores
+    return [float(value) if np.isfinite(value) else None for value in scores]
+
+
+def _nanmean(values: list[object]) -> float | None:
+    arr = np.asarray([np.nan if value is None else float(value) for value in values], dtype=float)
+    return float(np.nanmean(arr)) if np.isfinite(arr).any() else None
+
+
+def _nanmax(values: list[object]) -> float | None:
+    arr = np.asarray([np.nan if value is None else float(value) for value in values], dtype=float)
+    return float(np.nanmax(arr)) if np.isfinite(arr).any() else None
+
+
+def _bootstrap_mean_ci(values: list[float], rng: np.random.Generator, n_boot: int = 20000) -> tuple[float, float, float]:
+    arr = np.asarray(values, dtype=float)
+    if arr.size == 1:
+        mean = float(arr[0])
+        return mean, mean, mean
+    draws = rng.choice(arr, size=(n_boot, arr.size), replace=True).mean(axis=1)
+    mean = float(arr.mean())
+    lo, hi = np.quantile(draws, [0.025, 0.975])
+    return mean, float(lo), float(hi)
+
+
+def _qwen_vs_llama_exact_permutation(runs, metric: str) -> dict[str, float] | None:
+    qwen = [
+        _metric_value(run, metric)
+        for run in runs
+        if run.family == "Qwen2.5"
+    ]
+    llama = [
+        _metric_value(run, metric)
+        for run in runs
+        if run.family in {"Llama-3.2", "Llama"}
+    ]
+    qwen = [float(v) for v in qwen if v is not None]
+    llama = [float(v) for v in llama if v is not None]
+    if not qwen or not llama:
+        return None
+
+    values = np.asarray(qwen + llama, dtype=float)
+    qwen_n = len(qwen)
+    obs = float(np.mean(qwen) - np.mean(llama))
+    diffs = []
+    all_idx = np.arange(values.size)
+    for idx_tuple in combinations(range(values.size), qwen_n):
+        idx = np.asarray(idx_tuple)
+        mask = np.zeros(values.size, dtype=bool)
+        mask[idx] = True
+        diff = float(values[mask].mean() - values[~mask].mean())
+        diffs.append(diff)
+    null = np.asarray(diffs)
+    eps = 1e-12
+    return {
+        "qwen_n": qwen_n,
+        "llama_n": len(llama),
+        "qwen_mean": float(np.mean(qwen)),
+        "llama_mean": float(np.mean(llama)),
+        "diff": obs,
+        "p_qwen_lower": float(np.mean(null <= obs + eps)),
+        "p_two_sided": float(np.mean(np.abs(null) >= abs(obs) - eps)),
+    }
+
+
+def plot_framework(figures_dir: Path) -> None:
+    plt = _plt()
+    fig, ax = plt.subplots(figsize=(8.8, 2.65))
+    ax.axis("off")
+    boxes = [
+        ("Encoding\npredictivity", "Can model states predict\nneural responses?"),
+        ("Functional\nlocalization", "Where is a candidate\nfunctional substrate?"),
+        ("Causal\nvalidation", "Does intervention harm\nthe target function?"),
+        ("Organization\nprofile", "How are substrates\ncoupled or dissociated?"),
+    ]
+    xs = np.linspace(0.09, 0.91, len(boxes))
+    for i, (title, body) in enumerate(boxes):
+        ax.text(
+            xs[i],
+            0.58,
+            title,
+            ha="center",
+            va="center",
+            weight="bold",
+            bbox=dict(boxstyle="round,pad=0.35", fc="#f7f8fa", ec="#56616f", lw=0.9),
+            transform=ax.transAxes,
+        )
+        ax.text(xs[i], 0.18, body, ha="center", va="center", color=AXIS_COLOR, fontsize=8, transform=ax.transAxes)
+        if i < len(boxes) - 1:
+            ax.annotate(
+                "",
+                xy=(xs[i + 1] - 0.095, 0.58),
+                xytext=(xs[i] + 0.095, 0.58),
+                arrowprops=dict(arrowstyle="->", lw=1.1, color="#56616f"),
+                xycoords=ax.transAxes,
+            )
+    ax.text(
+        0.5,
+        0.96,
+        "Brain-likeness beyond encoding scores: profile functional organization",
+        ha="center",
+        va="top",
+        fontsize=10,
+        weight="bold",
+        transform=ax.transAxes,
+    )
+    _save(fig, figures_dir, "fig1_framework")
+
+
+def plot_cross_model_profile(runs, figures_dir: Path) -> None:
+    plt = _plt()
+    x = np.arange(len(runs))
+    labels = [_short_label(run) for run in runs]
+    fig, axes = plt.subplots(1, 3, figsize=(10.9, 3.15), sharex=True)
+    panels = [
+        ("Mean pairwise CKA", [run.cka_mean for run in runs], (0, 0.10)),
+        ("Language-ToM CKA", [run.cka.get("language_vs_tom") for run in runs], (0, 0.16)),
+        ("RSA domain structure", [run.rsa_rho for run in runs], (0.68, 0.77)),
+    ]
+    for panel_i, (ax, (title, values, ylim)) in enumerate(zip(axes, panels)):
+        for family in sorted({run.family for run in runs}):
+            idx = [i for i, run in enumerate(runs) if run.family == family and values[i] is not None]
+            if idx:
+                mean = float(np.mean([values[i] for i in idx]))
+                ax.hlines(
+                    mean,
+                    min(idx) - 0.34,
+                    max(idx) + 0.34,
+                    color=FAMILY_COLORS.get(family, "#666666"),
+                    linewidth=2.2,
+                    alpha=0.55,
+                    zorder=2,
+                )
+        for i, (run, value) in enumerate(zip(runs, values)):
+            if value is None:
+                continue
+            ax.scatter(
+                i,
+                value,
+                s=44,
+                marker=_marker(run),
+                color=_family_color(run),
+                edgecolor="white",
+                linewidth=0.8,
+                zorder=3,
+            )
+        _panel_label(ax, chr(ord("A") + panel_i))
+        if title == "RSA domain structure":
+            best = []
+            for run in runs:
+                rsa = _load_json(run.results_dir / "summary.json").get("rsa_best_layer", {})
+                best.append(rsa.get("rsa_spearman"))
+            ax.scatter(
+                x,
+                best,
+                s=18,
+                marker="_",
+                color="#20252b",
+                linewidth=1.3,
+                label="best layer",
+                zorder=4,
+            )
+            ax.legend(frameon=False, loc="lower right")
+        ax.set_title(title)
+        ax.set_ylim(*ylim)
+        _finish_axis(ax)
+    axes[0].set_ylabel("Similarity")
+    for ax in axes:
+        ax.set_xticks(x)
+        ax.set_xticklabels(labels, rotation=50, ha="right")
+    handles = [
+        plt.Line2D([0], [0], marker="o", color="w", markerfacecolor=FAMILY_COLORS["Qwen2.5"], label="Qwen base", markersize=6),
+        plt.Line2D([0], [0], marker="^", color="w", markerfacecolor=FAMILY_COLORS["Qwen2.5"], label="Qwen instruct", markersize=6),
+        plt.Line2D([0], [0], marker="o", color="w", markerfacecolor=FAMILY_COLORS["Llama-3.2"], label="L3.2 base", markersize=6),
+        plt.Line2D([0], [0], marker="^", color="w", markerfacecolor=FAMILY_COLORS["Llama-3.2"], label="L3.2 instruct", markersize=6),
+        plt.Line2D([0], [0], marker="o", color="w", markerfacecolor=FAMILY_COLORS["Llama"], label="L3.1 base", markersize=6),
+        plt.Line2D([0], [0], marker="^", color="w", markerfacecolor=FAMILY_COLORS["Llama"], label="L3.1 instruct", markersize=6),
+        plt.Line2D([0], [0], color="#444444", linewidth=2.0, alpha=0.55, label="family mean"),
+    ]
+    fig.legend(handles=handles, frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.5, 1.05))
+    fig.subplots_adjust(left=0.06, right=0.99, top=0.78, bottom=0.30, wspace=0.30)
+    _save(fig, figures_dir, "fig2_cross_model_profile")
+
+
+def plot_family_cka_statistics(runs, family_stats: dict[str, dict[str, float]], figures_dir: Path) -> None:
+    plt = _plt()
+    fig, axes = plt.subplots(1, 2, figsize=(7.3, 2.9), sharey=False)
+    families = ["Qwen2.5", "Llama-3.2", "Llama"]
+    x = np.arange(len(families))
+
+    for panel_i, (ax, (metric, label)) in enumerate(zip(axes, CKA_STAT_METRICS)):
+        means, lows, highs = [], [], []
+        for family in families:
+            stat = family_stats[f"{metric}:{family}:mean"]
+            means.append(stat["mean"])
+            lows.append(stat["mean"] - stat["ci_low"])
+            highs.append(stat["ci_high"] - stat["mean"])
+        colors = [FAMILY_COLORS[family] for family in families]
+        ax.bar(x, means, yerr=[lows, highs], color=colors, alpha=0.86, capsize=3, width=0.62, edgecolor="white", linewidth=0.8)
+        for i, family in enumerate(families):
+            values = [
+                _metric_value(run, metric)
+                for run in runs
+                if run.family == family and _metric_value(run, metric) is not None
+            ]
+            jitter = np.linspace(-0.12, 0.12, len(values)) if values else []
+            ax.scatter(
+                np.full(len(values), i) + jitter,
+                values,
+                s=18,
+                color="#232a31",
+                alpha=0.65,
+                linewidth=0,
+                zorder=4,
+            )
+        perm = family_stats[f"{metric}:qwen_vs_llama"]
+        ax.text(
+            0.02,
+            0.96,
+            f"Qwen-Llama = {perm['diff']:.3f}\nperm. {_format_p(perm['p_qwen_lower'])}",
+            transform=ax.transAxes,
+            ha="left",
+            va="top",
+            fontsize=7.2,
+            bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="#c8ced6", lw=0.6, alpha=0.92),
+        )
+        _panel_label(ax, chr(ord("A") + panel_i))
+        ax.set_title(label)
+        ax.set_xticks(x)
+        ax.set_xticklabels([_family_label(family) for family in families], rotation=18, ha="right")
+        ax.set_ylim(0, max(0.16, max(means) * 1.45))
+        ax.set_ylabel("CKA")
+        _finish_axis(ax)
+
+    fig.subplots_adjust(left=0.08, right=0.985, top=0.83, bottom=0.24, wspace=0.34)
+    _save(fig, figures_dir, "fig5_family_cka_statistics")
+
+
+def _format_p(value: float) -> str:
+    if value < 0.001:
+        return "p<.001"
+    return f"p={value:.3f}".replace("0.", ".")
+
+
+def plot_language_scorecard(rows: list[dict[str, object]], figures_dir: Path) -> None:
+    if not rows:
+        return
+    plt = _plt()
+    clean_rows = [
+        row for row in rows
+        if isinstance(row.get("language_scorecard"), (int, float)) and math.isfinite(float(row["language_scorecard"]))
+    ]
+    if not clean_rows:
+        return
+    clean_rows = sorted(clean_rows, key=lambda row: float(row["language_scorecard"]))
+    y = np.arange(len(clean_rows))
+    scores = np.asarray([float(row["language_scorecard"]) for row in clean_rows])
+    labels = [str(row["label"]) for row in clean_rows]
+    colors = [FAMILY_COLORS.get(str(row["family"]), "#666666") for row in clean_rows]
+
+    fig, ax = plt.subplots(figsize=(8.3, 4.9))
+    ax.barh(y, scores, color=colors, alpha=0.78, edgecolor="white", linewidth=0.7, height=0.62)
+    component_specs = [
+        ("score_repr_separation", "repr. separation", "#1d3557", "o"),
+        ("score_sparse_overlap", "sparse overlap", "#457b9d", "s"),
+        ("score_target_relevance", "target relevance", "#e76f51", "D"),
+    ]
+    for key, label, color, marker in component_specs:
+        values = [
+            float(row[key]) if isinstance(row.get(key), (int, float)) and math.isfinite(float(row[key])) else np.nan
+            for row in clean_rows
+        ]
+        ax.scatter(values, y, s=22, color=color, marker=marker, label=label, zorder=4, edgecolor="white", linewidth=0.35)
+    ax.set_yticks(y)
+    ax.set_yticklabels(labels)
+    ax.set_xlim(0, 1.04)
+    ax.set_xlabel("Normalized score within completed model set")
+    ax.set_title("Language-focused scorecard, not a global brain score")
+    handles = [
+        plt.Line2D([0], [0], color=FAMILY_COLORS["Qwen2.5"], lw=6, alpha=0.78, label="Qwen2.5"),
+        plt.Line2D([0], [0], color=FAMILY_COLORS["Llama-3.2"], lw=6, alpha=0.78, label="Llama-3.2"),
+        plt.Line2D([0], [0], color=FAMILY_COLORS["Llama"], lw=6, alpha=0.78, label="Llama-3.1"),
+    ]
+    handles.extend(ax.get_legend_handles_labels()[0])
+    labels_out = ["Qwen2.5", "Llama-3.2", "Llama-3.1"] + [spec[1] for spec in component_specs]
+    ax.legend(handles, labels_out, frameon=False, loc="center left", bbox_to_anchor=(1.01, 0.50), ncol=1)
+    _finish_axis(ax)
+    fig.text(
+        0.22,
+        0.03,
+        "Higher means lower Language-ToM/MD CKA, lower t-test overlap with controls, and stronger target effect.",
+        ha="left",
+        va="bottom",
+        fontsize=7.2,
+        color="#4b5563",
+    )
+    fig.subplots_adjust(left=0.20, right=0.78, top=0.88, bottom=0.16)
+    _save(fig, figures_dir, "fig6_language_scorecard")
+
+
+def plot_family_layerwise_cka(rows: list[dict[str, object]], figures_dir: Path) -> None:
+    if not rows:
+        return
+    plt = _plt()
+    families = ["Qwen2.5", "Llama-3.2", "Llama"]
+    metrics = [
+        ("mean_pairwise_cka", "Mean pairwise CKA"),
+        ("language_tom_cka", "Language-ToM CKA"),
+    ]
+    grid = np.linspace(0.0, 1.0, 80)
+    fig, axes = plt.subplots(1, 2, figsize=(8.2, 3.05), sharex=True)
+    for panel_i, (ax, (metric, title)) in enumerate(zip(axes, metrics)):
+        ymax = 0.0
+        for family in families:
+            by_model: dict[str, list[tuple[float, float]]] = defaultdict(list)
+            for row in rows:
+                if row.get("family") != family:
+                    continue
+                value = row.get(metric)
+                depth = row.get("depth")
+                if not isinstance(value, (int, float)) or not isinstance(depth, (int, float)):
+                    continue
+                if not math.isfinite(float(value)) or not math.isfinite(float(depth)):
+                    continue
+                by_model[str(row["model"])].append((float(depth), float(value)))
+            curves = []
+            for points in by_model.values():
+                points = sorted(points)
+                if len(points) < 2:
+                    continue
+                xp = np.asarray([point[0] for point in points])
+                fp = np.asarray([point[1] for point in points])
+                curves.append(np.interp(grid, xp, fp))
+            if not curves:
+                continue
+            arr = np.vstack(curves)
+            mean = arr.mean(axis=0)
+            sem = arr.std(axis=0, ddof=1) / math.sqrt(arr.shape[0]) if arr.shape[0] > 1 else np.zeros_like(mean)
+            color = FAMILY_COLORS.get(family, "#666666")
+            ax.plot(grid, mean, color=color, lw=1.8, label=_family_label(family))
+            ax.fill_between(grid, mean - 1.96 * sem, mean + 1.96 * sem, color=color, alpha=0.14, linewidth=0)
+            ymax = max(ymax, float(np.nanmax(mean + 1.96 * sem)))
+        ax.set_title(title)
+        ax.set_xlabel("Normalized layer depth")
+        ax.set_ylim(0, max(0.08, ymax * 1.15))
+        _panel_label(ax, chr(ord("A") + panel_i))
+        _finish_axis(ax)
+    axes[0].set_ylabel("CKA")
+    axes[1].legend(frameon=False, loc="upper right")
+    fig.subplots_adjust(left=0.08, right=0.985, top=0.84, bottom=0.22, wspace=0.30)
+    _save(fig, figures_dir, "fig7_family_layerwise_cka")
+
+
+def plot_localizer_profile(runs, figures_dir: Path) -> None:
+    plt = _plt()
+    fig, axes = plt.subplots(1, 3, figsize=(11.4, 3.15))
+
+    ax = axes[0]
+    positions = {"t_test_pairwise": 0, "dim_pairwise": 1, "cross_method": 2}
+    labels = ["t-test\nbetween domains", "DiM\nbetween domains", "t-test vs DiM\nsame domain"]
+    for key, pos in positions.items():
+        values = [_mean_iou(run, key) for run in runs]
+        values = [v for v in values if v is not None]
+        ax.boxplot(
+            values,
+            positions=[pos],
+            widths=0.45,
+            patch_artist=True,
+            showfliers=False,
+            medianprops=dict(color=AXIS_COLOR, linewidth=1.1),
+            boxprops=dict(facecolor="#f5f6f8", color="#697586", linewidth=0.9),
+            whiskerprops=dict(color="#697586", linewidth=0.8),
+            capprops=dict(color="#697586", linewidth=0.8),
+        )
+        jitter = np.linspace(-0.12, 0.12, len(values)) if values else []
+        ax.scatter(np.array([pos] * len(values)) + jitter, values, s=22, color="#455a64", alpha=0.75, zorder=3)
+    ax.set_xticks(list(positions.values()))
+    ax.set_xticklabels(["t-test\ncross-domain", "DiM\ncross-domain", "same-domain\nlocalizer\nagreement"], fontsize=7)
+    ax.set_ylabel("Mean IoU at adaptive k")
+    ax.set_title("Validated-substrate overlap")
+    ax.set_ylim(bottom=0)
+    _panel_label(ax, "A")
+    _finish_axis(ax)
+
+    ax = axes[1]
+    xs, ys, colors = [], [], []
+    for run in runs:
+        for domain in DOMAINS:
+            x = _adaptive_value(run, "t_test", domain, "target_effect")
+            y = _adaptive_value(run, "dim", domain, "target_effect")
+            if x is None or y is None:
+                continue
+            xs.append(x)
+            ys.append(y)
+            colors.append(_family_color(run))
+    limit = max(1.0, np.nanmax(xs + ys))
+    ax.plot([0, limit], [0, limit], "--", lw=1, color="#8c98a4")
+    ax.scatter(xs, ys, s=26, c=colors, alpha=0.78, edgecolor="white", linewidth=0.4)
+    ax.set_xlim(0, limit * 1.03)
+    ax.set_ylim(0, limit * 1.03)
+    ax.set_xlabel("t-test target effect")
+    ax.set_ylabel("DiM target effect")
+    ax.set_title("Causal effect above random")
+    ax.grid(color=GRID_COLOR, linewidth=0.7, alpha=0.75)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    _panel_label(ax, "B")
+
+    ax = axes[2]
+    vals = [
+        _target_values(runs, "t_test"),
+        _target_values(runs, "dim"),
+        _ic_values(runs, "t_test"),
+        _ic_values(runs, "dim"),
+    ]
+    bp = ax.boxplot(vals, widths=0.5, patch_artist=True, showfliers=False)
+    for patch, color in zip(bp["boxes"], [METHOD_COLORS["t_test"], METHOD_COLORS["dim"], METHOD_COLORS["t_test"], METHOD_COLORS["dim"]]):
+        patch.set_facecolor(color)
+        patch.set_alpha(0.35)
+        patch.set_edgecolor("#44505c")
+    ax.axhline(0, color="#8c98a4", lw=0.9)
+    ax.set_xticklabels(["t-test\ntarget", "DiM\ntarget", "t-test\nIC", "DiM\nIC"])
+    ax.set_title("Target validation vs. IC")
+    ax.set_ylabel("Effect size")
+    _panel_label(ax, "C")
+    _finish_axis(ax)
+
+    fig.subplots_adjust(left=0.07, right=0.99, top=0.83, bottom=0.27, wspace=0.34)
+    _save(fig, figures_dir, "fig3_localizer_profile")
+
+
+def plot_component_example(results_dir: Path, figures_dir: Path) -> None:
+    plt = _plt()
+    path = results_dir / "component_localization" / "component_localization.json"
+    if not path.exists():
+        return
+    data = _load_json(path)
+    peak = np.full((len(DOMAINS), len(COMPONENTS)), np.nan)
+    concentration = np.full_like(peak, np.nan, dtype=float)
+    for i, domain in enumerate(DOMAINS):
+        for j, comp in enumerate(COMPONENTS):
+            payload = data.get(domain, {}).get(comp, {})
+            layers = payload.get("per_layer", {})
+            if layers:
+                best_layer, best_row = max(layers.items(), key=lambda item: item[1].get("mean_top1pct", float("-inf")))
+                peak[i, j] = float(best_layer)
+                concentration[i, j] = _top100_layer_share(payload, int(best_layer))
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 2.85))
+    im0 = axes[0].imshow(peak, cmap=SEQUENTIAL_CMAP, aspect="auto")
+    _annotate_image_matrix(axes[0], peak, im0, fmt="{:.0f}")
+    axes[0].set_title("Peak layer")
+    im1 = axes[1].imshow(concentration, cmap=OVERLAP_CMAP, vmin=0, vmax=1, aspect="auto")
+    _annotate_image_matrix(axes[1], concentration, im1, fmt="{:.0f}%", display_scale=100.0)
+    axes[1].set_title("Top-100 units in peak layer")
+    for ax in axes:
+        ax.set_xticks(np.arange(len(COMPONENTS)))
+        ax.set_xticklabels([COMPONENT_LABELS[c] for c in COMPONENTS], rotation=35, ha="right")
+        ax.set_yticks(np.arange(len(DOMAINS)))
+        ax.set_yticklabels([DOMAIN_LABELS[d] for d in DOMAINS])
+        ax.tick_params(length=0)
+    _panel_label(axes[0], "A")
+    _panel_label(axes[1], "B")
+    fig.colorbar(im0, ax=axes[0], fraction=0.042, pad=0.025, label="Layer")
+    fig.colorbar(im1, ax=axes[1], fraction=0.042, pad=0.025, label="Share")
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.86, bottom=0.30, wspace=0.35)
+    _save(fig, figures_dir, "fig4_component_profile_qwen3b")
+
+
+def _top100_layer_share(payload: dict, layer: int) -> float:
+    ranking = payload.get("global_ranking", [])[:100]
+    if not ranking:
+        return float("nan")
+    return sum(1 for row in ranking if int(row[0]) == layer) / len(ranking)
+
+
+def _annotate_image_matrix(
+    ax,
+    matrix: np.ndarray,
+    image,
+    *,
+    fmt: str,
+    display_scale: float = 1.0,
+) -> None:
+    for i in range(matrix.shape[0]):
+        for j in range(matrix.shape[1]):
+            value = matrix[i, j]
+            if np.isfinite(value):
+                ax.text(
+                    j,
+                    i,
+                    fmt.format(value * display_scale),
+                    ha="center",
+                    va="center",
+                    color=_contrast_text_color(image, value),
+                    fontsize=8,
+                )
+
+
+def _contrast_text_color(image, value: float) -> str:
+    rgba = image.cmap(image.norm(value))
+    luminance = 0.2126 * rgba[0] + 0.7152 * rgba[1] + 0.0722 * rgba[2]
+    return "white" if luminance < 0.48 else "#17202a"
+
+
+def _load_json(path: Path) -> dict:
+    import json
+
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    main()

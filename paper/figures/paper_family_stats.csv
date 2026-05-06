@@ -1,0 +1,11 @@
+kind,metric,label,family,n,mean,ci_low,ci_high,diff_qwen_minus_llama,p_qwen_lower,p_two_sided
+family_ci,cka_mean,Mean pairwise CKA,Qwen2.5,10,0.04124058741035003,0.03679640020894598,0.0458102640500415,,,
+family_ci,cka_mean,Mean pairwise CKA,Llama-3.2,4,0.0736133660234588,0.06186811404878674,0.08323313477104545,,,
+family_ci,cka_mean,Mean pairwise CKA,Llama-3.1,2,0.07290160295251286,0.07111142020185633,0.07469178570316938,,,
+family_ci,cka_mean,Mean pairwise CKA,Llama combined,6,0.07337611166647683,0.06535169899657288,0.0803325567007821,,,
+qwen_vs_llama_permutation,cka_mean,Mean pairwise CKA,Qwen2.5 vs Llama combined,10 vs 6,,,,-0.0321355242561268,0.00012487512487512488,0.00012487512487512488
+family_ci,cka_language_tom,Language-ToM CKA,Qwen2.5,10,0.07016539123631833,0.06198573410787895,0.07578522351224286,,,
+family_ci,cka_language_tom,Language-ToM CKA,Llama-3.2,4,0.11438097722916335,0.08591734106815163,0.13745664033787058,,,
+family_ci,cka_language_tom,Language-ToM CKA,Llama-3.1,2,0.10777474584541254,0.10173247380585508,0.11381701788496999,,,
+family_ci,cka_language_tom,Language-ToM CKA,Llama combined,6,0.11217890010124641,0.09320314266057193,0.1297377880328113,,,
+qwen_vs_llama_permutation,cka_language_tom,Language-ToM CKA,Qwen2.5 vs Llama combined,10 vs 6,,,,-0.04201350886492808,0.001123876123876124,0.001123876123876124

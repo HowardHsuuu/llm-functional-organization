@@ -7,6 +7,12 @@ __pycache__/
 *.log
 *.orig
 *.egg-info/
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
 
 outputs/hidden_states/
 outputs/logs/

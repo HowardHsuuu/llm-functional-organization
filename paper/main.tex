@@ -1,0 +1,438 @@
+\documentclass{article}
+\usepackage{neurips_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{multirow}
+
+\title{Beyond Encoding Scores: Profiling Functional Organization in Large Language Models}
+
+\author{%
+  Anonymous Author(s)
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Most brain and language-model comparisons ask whether model activations predict neural responses to the same stimuli. This is an important test, but cognitive neuroscience also asks how functions are localized, causally supported, represented, and dissociated inside the system. We introduce a neuro-anchored framework for profiling functional organization in large language models. The pipeline builds domain contrasts, localizes candidate substrates, validates them with causal interventions, and then measures overlap, shared activation geometry, and specialization. Each measurement is tied to a neuroscience counterpart: localizer selectivity, representational similarity, perturbation relevance, substrate overlap, and selective impairment are different tests with different expected directions. We apply the framework to 16 completed Qwen2.5 and Llama models across scale and instruction tuning, using language, reasoning, emotion appraisal, and Theory of Mind domains. RSA reveals a stable four-domain structure across models, with target-layer correlations from .7054 to .7473, which validates coarse domain organization but does not strongly distinguish models. CKA exposes larger model-family differences: Qwen2.5 models show lower cross-domain representational similarity than Llama models, especially for Language-ToM. On this metric, lower values are more consistent with separable neural representational systems. Comparing Welch $t$-test and difference-in-means (DiM) localizers shows that sparse fROI-like units and population-direction-like shifts often identify different, causally validated substrates. DiM overlap is therefore not automatic failure. It may indicate that some LLM functions are better described as distributed direction-like substrates than as sparse fROI-like modules. The result is a metric-specific functional organization profile, not a single brain-likeness score.
+\end{abstract}
+
+\section{Introduction}
+
+Encoding models have become the standard interface between language models and the human brain. A model processes the same stimulus as a participant, a linear mapping is fit from model activations to neural responses, and alignment is measured by held-out prediction accuracy \citep{schrimpf2021neural,caucheteux2022brains,goldstein2022shared,antonello2023scaling}. These studies have been valuable. They show that LLM representations contain information relevant to brain activity during language comprehension.
+
+They also leave a gap. Encoding accuracy is a stimulus-level predictivity measure. It does not tell us whether a model organizes functions in a brain-comparable way. Recent critiques sharpen this point by showing that lexical, positional, and low-dimensional stimulus structure can explain a substantial part of neural predictivity \citep{kauf2024lexical,antonello2024predictive,hadidi2025illusions,feghhi2024}. These results do not make encoding models uninformative. They show that a high brain score is not the same as a theory of functional organization.
+
+The distinction matters because two models can be similar under encoding prediction while differing in how they allocate, share, or causally use internal resources. One model may contain separable language and social-inference substrates. Another may solve both probes through a shared set of directions. A third may show strong representational clustering but no clean intervention profile. These are different hypotheses about internal organization, and they are not resolved by a single predictivity number.
+
+Cognitive neuroscience usually asks a richer question. It asks whether language, Multiple Demand reasoning, Theory of Mind, and emotion-related processes occupy distinct response profiles, how those profiles are localized in individual brains, how networks interact during natural cognition, and what happens when part of the system is perturbed \citep{fedorenko2010new,fedorenko2011functional,duncan2010multiple,saxe2003people,lindquist2012brain,fedorenko2024language}. The baseline is not one monotonic direction for every measure. Language and ToM networks are representationally and functionally distinct under localizers and naturalistic tracking analyses \citep{paunov2022inter,shain2023notom}, yet they can synchronize during rest and language comprehension \citep{paunov2019functionally}. Emotion concepts are represented in distributed and context-sensitive patterns rather than a single clean module \citep{lindquist2012brain,skerry2015neural,saarimaki2018distributed}. Different measurement levels therefore reveal different parts of the same system.
+
+We propose to treat brain-LLM comparison as a profiling problem. The aim is not to declare a model brain-like with one scalar score. Neuroscience itself does not yet provide a complete quantitative baseline for every domain, localizer, and measurement level. Instead, we ask organization-level questions that encoding models do not answer: which model dimensions or components are task-relevant, whether interventions on them affect the intended function, and whether the resulting substrates are sparse, distributed, shared, or specialized. The profile is not a license to explain any direction after the fact. Each metric needs its own neural counterpart, expected direction, and claim boundary. Lower CKA can support representational separability; a positive target effect can support causal relevance; positive IC can support selective impairment; low IoU can support sparse substrate separation; a distributed component profile can support population-level organization. These are related claims, but they are not interchangeable.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig1_framework.pdf}
+  \caption{The framework separates three questions that are often conflated. Localization asks where a candidate functional substrate is. Causal validation asks whether intervention on that substrate harms the target function. Organization profiling asks whether validated substrates are representationally similar, overlapping, or specialized.}
+  \label{fig:framework}
+\end{figure}
+
+Figure~\ref{fig:framework} summarizes the framework. First, we localize candidate substrates using domain contrasts. Second, we validate them by ablating selected dimensions and measuring target-domain loss relative to random ablation. Third, we analyze the relationships among validated substrates using representational similarity, overlap, and cross-domain causal effects. The ordering matters. If ablating a substrate reliably harms the target function above random ablation, then the substrate is functionally relevant. Whether the same ablation also affects other domains is a later question about organization.
+
+We instantiate the framework on 16 complete decoder-only models: Qwen2.5 base and instruct models from 0.5B to 14B, Llama-3.2 base and instruct models at 1B and 3B, and Llama-3.1 base and instruct models at 8B \citep{yang2024qwen2,grattafiori2024llama}. We evaluate four domains: language, reasoning, emotion appraisal, and Theory of Mind. We compare two localizer families. A Welch $t$-test localizer follows the logic of univariate fMRI contrasts and fROIs: it selects dimensions with strong target-vs-control response differences. A difference-in-means localizer (DiM) follows a direction-based view common in mechanistic interpretability, where functions can be encoded as population shifts rather than sparse units \citep{marks2023geometry,arditi2024refusal,panickssery2024caa}.
+
+The paper makes three contributions. First, it formulates brain-likeness beyond encoding predictivity as a functional organization profiling problem. Second, it gives a reproducible pipeline for moving from stimulus contrasts to localized substrates, causal target validation, and organization descriptors. Third, it reports cross-model evidence that model family and localization level shape the apparent organization of language, reasoning, emotion, and ToM substrates.
+
+The results support three claims. First, domain structure is robust but not diagnostic: RSA is consistently high across models. Second, model family changes representational separability: Llama models show stronger cross-domain CKA than Qwen models, especially for Language-ToM. Because CKA measures shared activation geometry, this is evidence for greater representational entanglement, not automatically for brain-like interaction. Third, localizer choice changes the apparent level of organization: $t$-test substrates are sparse and fROI-like, while DiM often produces stronger causal target effects and more overlap. We interpret this as a level-of-analysis result, not as a simple win for one localizer.
+
+\section{Related Work and Positioning}
+
+\paragraph{Encoding scores and their limits.}
+Brain-score style evaluation has shown that modern language models predict neural responses better than earlier model classes and that scaling improves some forms of neural alignment \citep{schrimpf2021neural,antonello2023scaling,tuckute2024driving}. This work is an important starting point, but it is not designed to adjudicate functional organization. A good encoder can exploit stimulus statistics, shared lexical structure, or task-irrelevant low-dimensional factors \citep{kauf2024lexical,feghhi2024,hadidi2025illusions}. Our goal is complementary. We do not replace encoding evaluation. We ask what kind of internal organization is exposed after a domain contrast has been localized and causally perturbed.
+
+\paragraph{Functional localization in models.}
+Recent work has started to localize cognitive and affective functions in language models using probes, sparse features, activation directions, and causal interventions \citep{tak2025mechanistic,rozner2025mechanistic,alkhamissi2024llm,jamaa2025cognitive}. Mechanistic interpretability has also shown that directions can encode refusal, sentiment, arithmetic, and other behavioral properties \citep{marks2023geometry,arditi2024refusal,tigges2023sentiment,nikankin2025arithmetic}. These results motivate comparing two levels of localization. A sparse contrast localizer asks whether a small set of dimensions behaves like an fROI analogue. A direction-style localizer asks whether the relevant information is carried by a population shift. Both can be meaningful, but they support different claims.
+
+\paragraph{Why not define a single score now?}
+The long-term goal could be a brain-likeness score that aggregates localization, causal validation, representational similarity, topology, and task competence. We do not take that step here. The neuroscience baseline is itself method-dependent. fMRI fROIs, MVPA, RSA, functional connectivity, and lesions each answer different questions. A premature scalar score would hide the very distinctions that make the comparison interesting. We therefore report a profile. The profile can later become a score if the field agrees on which neural anchors should be weighted, for which domain, and at which measurement level.
+
+\section{Neuroscience Anchors}
+
+\paragraph{Functional selectivity is strongest for language.}
+Individual-subject functional localizers identify language-selective regions that are robustly dissociated from Multiple Demand and Theory of Mind networks \citep{fedorenko2010new,fedorenko2011functional,blank2014functional,mineroff2018robust,fedorenko2024language}. This is the cleanest neural anchor for an fROI-like LLM analysis. It motivates sparse contrast-based localizers, but it should not be generalized to every domain. The language network is unusually selective: it responds strongly to meaningful linguistic input and weakly to nonword, arithmetic, working-memory, and many non-linguistic reasoning controls. If an LLM analysis claims a brain-like language substrate, this is the strongest place to demand selectivity.
+
+\paragraph{Representational separability is not functional isolation.}
+Language and ToM are distinct networks, and naturalistic tracking analyses show that they track different information: language regions track linguistic content, while ToM regions track mental-state content \citep{paunov2022inter,shain2023notom}. This is the relevant neural anchor for CKA, because CKA is a representational similarity measure. At the same time, separable networks can interact. Language and ToM regions synchronize during rest and language comprehension, and they are jointly recruited by discourse and pragmatic tasks \citep{paunov2019functionally,hauptman2023nonliteral,jacoby2020discourse}. These findings are not contradictory. They imply that representational similarity and functional connectivity are different measurement levels. High CKA should not be justified by citing functional synchrony; it indicates more shared activation geometry. Multiple Demand regions are also separable from language, but they become engaged by many difficult tasks \citep{duncan2010multiple,fedorenko2013broad,diachek2020mdnetwork}. Cross-domain causal effects are therefore expected in a connected system, but cross-domain representational similarity still has a directional interpretation when the neural systems are known to be separable.
+
+\paragraph{Population codes can overlap.}
+Distributed representations are a standard result in systems neuroscience. Ventral temporal cortex carries overlapping object-category information even when some regions are category selective \citep{haxby2001distributed,haxby2014decoding}. Emotion and social emotion inference are also distributed and high-dimensional \citep{lindquist2012brain,skerry2015neural,saarimaki2018distributed}. This matters for LLMs. A DiM direction with high overlap can still be a valid functional substrate if intervention on it affects the target task. Its overlap is then evidence about organization, not evidence that localization failed. In other words, the baseline depends on the level of analysis: sparse localizers can reveal selective peaks, while multivariate analyses can reveal shared population codes.
+
+\paragraph{Measurement level changes the baseline.}
+Univariate localizers, fROIs, functional connectivity, MVPA, RSA, perturbation evidence, and lesion studies are not interchangeable. They expose different properties of the system \citep{kriegeskorte2008representational,haxby2014decoding,mcintosh2020simple}. Our framework mirrors that caution. CKA belongs with RSA-style representational comparisons, not with functional connectivity. Target effects belong with perturbation-style causal relevance. IC belongs with selective impairment or dissociation after controlling for general fragility. IoU belongs with substrate overlap across localizers or domains. Steering and ablation curves are intervention diagnostics: they make causal effects visible, but they are not direct neural analogues unless the perturbation being modeled is specified. The expected direction is therefore metric-specific. Between systems that neuroscience treats as representationally separable, lower cross-domain CKA is more neuro-aligned. For a localized substrate, a positive target effect is required before we interpret its organization. For fROI-like language, low overlap and positive specificity are stronger evidence. For distributed affect or social cognition, higher overlap can be compatible with the neural baseline if the substrate is causally relevant.
+
+\section{Framework}
+
+\paragraph{Overview.}
+The framework has four stages:
+\[
+  \mathrm{stimulus\ contrasts}
+  \rightarrow
+  \mathrm{localization}
+  \rightarrow
+  \mathrm{causal\ target\ validation}
+  \rightarrow
+  \mathrm{organization\ profiling}.
+\]
+The first two stages identify a candidate substrate. The third stage tests whether the substrate is causally relevant for the target benchmark. The fourth stage asks how the validated substrate relates to other domains. This ordering prevents a common interpretive error: requiring clean dissociation before accepting that a substrate is functionally relevant.
+
+\paragraph{Stimulus contrasts and localizers.}
+For each domain $d$, we build target and control stimuli. Given hidden activations $X_d \in \mathbb{R}^{n_d \times D}$ and controls $X_{\bar d}$, the $t$-test localizer ranks dimensions by the absolute Welch statistic. The DiM localizer ranks dimensions by
+\[
+  s_j^{\mathrm{DiM}}(d) =
+  \left|
+  \frac{1}{n_d}\sum_i X_{d,ij}
+  -
+  \frac{1}{n_{\bar d}}\sum_i X_{\bar d,ij}
+  \right|.
+\]
+The top-$k$ dimensions define a candidate substrate.
+
+The two localizers intentionally make different assumptions. The $t$-test localizer is closest to a univariate neuroimaging contrast. It rewards dimensions whose mean response differs strongly between a domain and its controls. DiM rewards the magnitude of the population shift in raw activation coordinates. In practice, these criteria can select different dimensions even for the same domain. We treat this disagreement as a result to analyze, not as a nuisance to eliminate.
+
+\paragraph{Causal target validation.}
+For each localizer, domain, and $k \in \{1,2,5,10,20,50,100,200,500,1000\}$, we ablate the selected dimensions and evaluate loss. We compare against random-$k$ ablations to control for generic fragility. The target effect is
+\[
+  T_d(k) =
+  \Delta L_{d \rightarrow d}(k)
+  -
+  \mathbb{E}_{r \sim \mathrm{Random}(k)}
+  [\Delta L_{r \rightarrow d}(k)].
+\]
+We choose an adaptive operating point
+\[
+  k_d^\star = \arg\max_k T_d(k).
+\]
+This adaptive $k^\star$ is used to analyze the validated substrate. It is chosen by target relevance, not by specificity.
+
+The random-ablation comparison is important because language models can be fragile. Ablating any large set of dimensions may increase loss, especially for broad domains or larger $k$. The target effect asks whether the localized substrate is worse than size-matched random damage. We therefore interpret a positive $T_d(k)$ as evidence for a task-relevant substrate. It is not yet evidence for a cleanly isolated module.
+
+\paragraph{Organization metrics.}
+After validation, we compute organization and intervention descriptors. CKA compares the geometry of two centered domain activation spaces:
+\[
+  \mathrm{CKA}(X,Y)
+  =
+  \frac{\lVert \tilde X^\top \tilde Y\rVert_F^2}
+       {\lVert \tilde X^\top \tilde X\rVert_F \lVert \tilde Y^\top \tilde Y\rVert_F},
+\]
+where $\tilde X$ and $\tilde Y$ subtract the feature-wise mean. This is a representational similarity measure over activation geometry. It is not a measure of functional connectivity or temporal synchrony. RSA correlates the model distance matrix with a four-domain target matrix \citep{kriegeskorte2008representational}. IoU measures overlap between validated dimension sets. Ablation sweeps show whether target effects are stable as substrate size changes. Steering curves test whether moving along the localized direction systematically modulates loss. Component localization asks whether the contrast signal is concentrated in particular transformer components or distributed across them. The interaction contrast measures specialization at the same $k^\star$:
+\[
+  \mathrm{IC}_d =
+  \left(\Delta L_{d \rightarrow d} - F_d\right)
+  -
+  \frac{1}{|\mathcal{D}|-1}
+  \sum_{e \neq d}
+  \left(\Delta L_{d \rightarrow e} - F_e\right),
+\]
+where $F_e$ is the random-ablation fragility baseline for test domain $e$. Positive IC means the substrate hurts its own domain more than other domains after fragility correction. Mixed IC means sharing or shared fragility. It does not negate a positive target effect.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}p{0.12\linewidth}p{0.20\linewidth}p{0.26\linewidth}p{0.29\linewidth}@{}}
+\toprule
+Quantity & Question & Neuroscience counterpart & Interpretation in this paper \\
+\midrule
+$t$-test localizer & Is there sparse target-vs-control selectivity? & Univariate contrast map or individual-subject fROI. & Strongest for language-style selectivity; weaker as a baseline for MD, emotion, or distributed social cognition. \\
+DiM localizer & Is there a population mean shift? & Multivariate effect-size or population-axis analysis. & Meaningful if causally validated; overlap suggests distributed or shared coding, not automatic failure. \\
+Target effect $T_d$ & Does the localized substrate matter for the target task? & Perturbation-style causal relevance. & Positive values support task relevance, not clean dissociation or human-like competence. \\
+IC & Is the validated substrate more important for its own domain than for others? & Selective impairment after controlling general fragility. & Positive values support dissociation; mixed values indicate sharing, broad task dependence, or fragility. \\
+CKA & Do two domains share activation geometry? & RSA-style representational similarity or representational connectivity. & Lower values are expected between separable systems such as language and ToM or MD. \\
+RSA & Does the model preserve the coarse four-domain structure? & Representational dissimilarity comparison. & Domain-structure check. High values alone do not rank brain-likeness. \\
+IoU & Do two validated substrates use the same dimensions? & Spatial or feature overlap across localizers. & Low is expected for fROI-like language; higher overlap can be plausible for distributed affect/social codes. \\
+Ablation curve & Is the effect robust across substrate sizes? & Perturbation dose-response diagnostic. & Stable target loss supports causal relevance; broad off-target loss signals shared resources or fragility. \\
+Steering curve & Does moving along a direction modulate behavior? & Intervention diagnostic, not a direct fMRI analogue. & Directional modulation supports the substrate's functional role but does not by itself prove neural alignment. \\
+Component profile & Where is the signal concentrated mechanistically? & Anatomical or circuit-distribution analogy at a coarse level. & Concentrated peaks support compact substrates; diffuse profiles support distributed computation. \\
+\bottomrule
+\end{tabular}
+\caption{Interpretive roles of the main quantities. Each metric has a different neural counterpart, expected direction, and claim boundary. The profile is constrained by these metric-specific baselines rather than interpreted freely after results are observed.}
+\label{tab:metrics}
+\end{table}
+
+\section{Experimental Setup}
+
+\paragraph{Models.}
+We report 16 complete runs: Qwen2.5 0.5B, 1.5B, 3B, 7B, and 14B in base and instruct form; Llama-3.2 1B and 3B in base and instruct form; and Llama-3.1 8B in base and instruct form. Gemma runs were attempted but did not complete cleanly in the current pipeline, so they are excluded from the main analysis.
+
+\paragraph{Domains and stimuli.}
+Language uses sentence-vs-nonword contrasts inspired by the Fedorenko localizer \citep{fedorenko2010new,alkhamissi2024llm}. Reasoning uses synthetic entailment-style stimuli. Emotion uses appraisal-style scenarios rather than the older lexical emotion contrast \citep{tak2025mechanistic,rozner2025mechanistic}. Theory of Mind uses BigToM-style belief reasoning \citep{gandhi2024understanding}. These are operational model probes. They do not imply that every model has human-level competence, especially at 0.5B scale.
+
+All domains are evaluated with the same sample budget in the main runs. This makes cross-domain comparisons easier to interpret, but it also means that the benchmark is not a full behavioral evaluation suite. The model may have a localizable substrate for the loss induced by a prompt family without solving the cognitive task in the human sense. This is most important for reasoning and ToM, where small models can be sensitive to stimulus form while still lacking reliable task competence.
+
+\paragraph{Intervention target.}
+We intervene on hidden dimensions rather than attention heads, MLP neurons, or sparse autoencoder features in the main causal analysis. This choice keeps the pipeline comparable across architectures and sizes. It is also deliberately conservative: hidden-dimension ablation is a blunt intervention, so positive target effects are not an artifact of choosing a highly specialized component class. Component-level analyses are reported separately to give mechanistic resolution after the main substrate has been localized.
+
+\paragraph{Localizer comparison.}
+The $t$-test and DiM localizers are run through the same causal validation procedure. This matters because the paper is not asking which score looks larger at localization time. It is asking whether different localization levels produce different validated organizations. The same adaptive-$k$ rule and the same random-ablation baseline are used for both localizers.
+
+\paragraph{Outputs.}
+The pipeline stores hidden states, localizer scores, validated substrates, causal sweeps, cross-task matrices, geometry metrics, topology summaries, and component-level localization files. This allows the same run to support later steering or downstream behavioral analyses without recomputing activations.
+
+\section{Results}
+
+\subsection{Domain Structure Is Stable But Weakly Discriminative}
+
+RSA is consistently high across completed models. Target-layer Spearman correlations range from .7054 to .7473, and best-layer values are similarly stable (Figure~\ref{fig:cross_model}). This shows that the four-domain structure is present across family, scale, and instruction tuning. It also means RSA is not the main discriminator in this dataset. It validates that domain structure exists, but it does not explain how the domains relate.
+
+Table~\ref{tab:family_summary} gives the family-level picture. Qwen2.5 and Llama models have similar RSA, but they differ in cross-domain CKA. Qwen2.5 has lower mean CKA and lower Language-ToM CKA than the Llama families. This separation is useful because it shows why RSA alone is not enough. RSA says the broad domain partition is present. CKA says whether the domain activation geometries remain separated or become representationally entangled.
+
+We quantify this family difference with the model as the resampling unit. An exact family-label permutation test comparing Qwen2.5 models against all completed Llama models gives a Qwen-minus-Llama difference of $-.032$ for mean pairwise CKA ($p=1.25\times 10^{-4}$, one-sided for Qwen lower) and $-.042$ for Language-ToM CKA ($p=.0011$). Bootstrap 95\% intervals show the same separation: Qwen2.5 mean CKA is .037--.046, while the combined Llama interval is .065--.080; Qwen2.5 Language-ToM CKA is .062--.076, while the combined Llama interval is .093--.130. These tests do not turn CKA into a global brain-likeness score. They only support the metric-specific claim that Qwen2.5 is more representationally separated than Llama on the cross-domain CKA axes we measured.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Family & $n$ & Mean CKA & Lang-ToM CKA & RSA & $T_{t}$ & $T_{\mathrm{DiM}}$ & DiM IoU \\
+\midrule
+Qwen2.5 & 10 & .041 & .070 & .728 & 2.99 & 5.54 & .098 \\
+Llama-3.2 & 4 & .074 & .114 & .731 & 1.25 & .65 & .040 \\
+Llama-3.1 & 2 & .073 & .108 & .745 & 1.78 & 1.46 & .043 \\
+\bottomrule
+\end{tabular}
+\caption{Family-level summary over completed runs. $T_t$ and $T_{\mathrm{DiM}}$ are mean adaptive target effects for the $t$-test and DiM localizers. DiM IoU is mean cross-domain overlap among validated DiM substrates.}
+\label{tab:family_summary}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/diagnostics/aggregate_cka_scaling.pdf}
+  \caption{Aggregate scaling profiles across completed models. CKA and RSA do not tell the same story: RSA remains high across families, while cross-domain CKA, especially Language-ToM representational similarity, changes with model family and scale.}
+  \label{fig:aggregate_scaling}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig2_cross_model_profile.pdf}
+  \caption{Cross-model organization profile. Mean pairwise CKA and Language-ToM CKA vary substantially across model families, while RSA remains high and relatively stable. This makes RSA a useful structure check but not the main source of model differences.}
+  \label{fig:cross_model}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.78\linewidth]{figures/fig5_family_cka_statistics.pdf}
+  \caption{Family-level CKA statistics with bootstrap 95\% confidence intervals over models. Dots are individual completed models. Exact family-label permutation tests compare Qwen2.5 against the combined Llama set. The result supports a metric-specific representational separability difference, not a global model-family ranking.}
+  \label{fig:family_cka_stats}
+\end{figure}
+
+\subsection{CKA Reveals Family-Specific Representational Separability}
+
+CKA gives a clearer organization signal. Qwen models generally have lower mean cross-domain CKA than Llama models. Qwen base models also show lower shared geometry at larger scale, with Qwen2.5-14B base reaching the lowest mean CKA among completed models. Llama models are more representationally entangled overall.
+
+Figure~\ref{fig:family_cka_stats} shows that this is not only a visual trend in the scatterplot. The bootstrap intervals separate for both mean pairwise CKA and Language-ToM CKA when Llama-3.1 and Llama-3.2 are treated as the comparison family. Because the permutation test shuffles family labels across completed models, the inference is deliberately conservative: it asks whether a family difference this large would be expected if the same CKA values were exchangeable across Qwen and Llama labels. The answer is no for both CKA summaries.
+
+The Language-ToM relationship is the clearest neuro-facing axis. In humans, Language and ToM are distinct systems whose responses track different information in naturalistic stimuli \citep{paunov2022inter,shain2023notom}. That makes lower Language-ToM representational similarity the more direct neural expectation for CKA. In our models, Llama shows relatively high Language-ToM CKA, often around .10 to .14. Qwen is lower, often around .04 to .08. This is not a verdict that one family is globally more brain-like. It is a metric-specific comparison: on the CKA axis, Qwen is more consistent with representational separability, while Llama is more representationally entangled.
+
+This does not contradict evidence that Language and ToM networks synchronize during rest and comprehension \citep{paunov2019functionally}. Synchrony is functional connectivity. CKA is representational similarity. A model could be brain-like by having separable Language and ToM representations while still allowing downstream interaction between those systems. Our present CKA analysis tests the first property, not the second.
+
+The same logic applies to reasoning. Multiple Demand regions in the brain are broad and task-general, but they are still separable from the language network in localizer and effect-size correlation analyses \citep{blank2014functional,mineroff2018robust,diachek2020mdnetwork}. High language-reasoning CKA therefore means more shared activation geometry, not better neural alignment by default. CKA does not by itself say whether the sharing is functional, incidental, or competence-related. That is why the next step is causal target validation.
+
+Figure~\ref{fig:aggregate_scaling} makes this point at the aggregate level. Scaling does not simply make every quantity more brain-like. Qwen2.5 models tend to reduce cross-domain CKA at larger sizes, while Llama models remain more representationally similar across domains. RSA, by contrast, stays high over the same range. The result is not a monotonic scaling law. It is a profile showing which organization descriptors are sensitive to family and scale.
+
+\subsection{Target Effects Validate Substrates Before Specificity Is Tested}
+
+Both localizers identify substrates with positive target effects above random ablation (Figure~\ref{fig:localizer}). This is the core validation result. It supports the claim that the selected dimensions are behaviorally relevant for the target-domain loss, not merely correlated with the localizer stimuli.
+
+The neural counterpart is perturbation-style evidence. In the brain, a region or network becomes more than a response correlate when stimulation, lesion, or other perturbation evidence links it to behavior. Our ablation test is much simpler, but it plays the same logical role inside the model: it asks whether damaging the selected substrate harms the target benchmark more than size-matched random damage. The direction is therefore clear. Positive target effects are required for a substrate claim. They do not imply selectivity, and they do not prove that the model performs the task with a human-like algorithm.
+
+DiM often yields larger target effects than the $t$-test localizer. This is consistent with a direction-like view of LLM internals: the relevant computation may be distributed across a population shift rather than concentrated in a few high-contrast dimensions. The interpretation is not that DiM is more brain-like. The interpretation is that DiM is often a stronger causal localizer for LLMs, while $t$-test remains closer to the fROI-style neuroscience analogy.
+
+Across completed models, mean adaptive target effects are larger for DiM than for the $t$-test localizer in Qwen2.5 models. The difference is not uniform across all Llama models, which is important. It suggests that localizer choice interacts with model family. Qwen models often expose strong target effects through population-direction shifts. Llama models show stronger cross-domain representational similarity, but not always stronger DiM target effects. This is exactly the kind of distinction the framework is meant to expose.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.96\linewidth]{figures/diagnostics/qwen3b_ablation_sweep.pdf}
+  \caption{Ablation sweeps for the Qwen2.5-3B case study. For each domain, loss change is plotted over $k$ for localized dimensions, anti-selective dimensions, and random ablation controls. These sweeps are the direct causal validation layer of the framework.}
+  \label{fig:qwen3b_ablation}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.96\linewidth]{figures/diagnostics/qwen3b_steering.pdf}
+  \caption{Steering diagnostics for Qwen2.5-3B. Steering tests whether moving along localized directions modulates target-domain loss. This is not a substitute for ablation-based validation, but it provides an additional causal manipulation view of the same substrates.}
+  \label{fig:qwen3b_steering}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig3_localizer_profile.pdf}
+  \caption{Localizer-level profile at adaptive $k^\star$. Left: validated cross-domain overlap is modest, while same-domain agreement between $t$-test and DiM can be higher. Middle: DiM often produces larger target effects above random ablation. Right: target effects are generally more stable than IC specialization effects, supporting the separation between causal validation and dissociation analysis.}
+  \label{fig:localizer}
+\end{figure}
+
+\subsection{Specificity Is An Organization Descriptor, Not A Gate}
+
+At the adaptive $k^\star$ chosen by target effect, IC values are mixed. Some model-domain-localizer pairs show positive specialization. Others are weak or negative. This does not mean the localization failed. It means the validated substrate is embedded in a broader shared system, or that the task shares resources with other domains. That pattern is compatible with neuroscience, where dissociation and interaction coexist.
+
+The neuro-facing counterpart for IC is selective impairment, not causal relevance. A positive IC is strongest when the neural baseline expects a selective substrate, as in language fROIs relative to MD or ToM controls. A weak or negative IC has a different meaning for broad systems. For MD-like reasoning, off-target effects are less surprising because the human MD network is explicitly domain-general. For emotion and social cognition, overlap and cross-domain effects are compatible with distributed population coding. IC therefore has a direction, but the interpretation of that direction depends on the domain being tested.
+
+Qwen2.5-3B base is a useful case study because several diagnostic views are interpretable in the same model. Under the $t$-test localizer, all four domains have positive target effects above random ablation, although the language effect at adaptive $k^\star$ is small. ToM shows the clearest positive specialization at the same adaptive operating point. Under DiM, target effects are stronger across domains, while IC remains mixed. Qwen2.5-3B-Instruct differs again: DiM produces many more positive specialization windows than the $t$-test localizer. We do not interpret 3B as a universal optimum. We use it as an example showing that scale, instruction tuning, and localizer level can change whether a function appears sparse, directional, or shared.
+
+This also explains why we avoid treating positive-IC counts over all $k$ values as the primary endpoint. Such counts are useful as a robustness summary, but they can be misleading if read as the main result. The primary endpoint is target relevance at the adaptive $k^\star$. IC at that same $k^\star$ then describes whether the validated substrate is specialized or shared. Counting every positive IC setting can overemphasize models whose effect persists across many neighboring $k$ values, even when the underlying organization story is better captured by the adaptive operating point.
+
+The strongest current interpretation is therefore not that one model size is best. Instead, the data suggest a tradeoff among separability, causal target strength, and sharing. Qwen2.5-3B is useful because ablation, steering, and component diagnostics can be read together. Qwen2.5-14B is more separated by CKA, especially for Language-ToM, but does not make every localizer-level profile cleaner. Llama models show stronger cross-domain representational similarity, which is less aligned with separable-system CKA expectations but may coexist with other useful computational properties.
+
+The ablation and steering diagnostics are important here (Figures~\ref{fig:qwen3b_ablation} and \ref{fig:qwen3b_steering}). The paper should not rely only on aggregate boxes and scatterplots. Ablation sweeps are dose-response diagnostics: they show whether target loss emerges smoothly, abruptly, or only after large damage. Steering curves are directional intervention diagnostics: they test whether moving along the localized direction modulates target loss. These tests strengthen the causal interpretation of a substrate, but they do not create an independent neural-alignment claim unless they are judged against a specific neural perturbation analogue.
+
+\subsection{Component Localization Adds Mechanistic Detail}
+
+Component-level localization shows that domains are not implemented with the same profile (Figure~\ref{fig:components}). In Qwen2.5-3B base, emotion appraisal is sharply concentrated in mid-late attention output. ToM is distributed across nearby attention, MLP, and residual components. Reasoning has an early attention-head peak but later MLP and residual peaks. Language is broader and later.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figures/fig4_component_profile_qwen3b.pdf}
+  \caption{Component-level localization in Qwen2.5-3B. Peak layers and top-unit concentration differ by domain and component. Emotion appraisal is sharply concentrated in attention output, while ToM and reasoning show more distributed component profiles.}
+  \label{fig:components}
+\end{figure}
+
+This component view helps explain why localizers disagree. Its neuro-facing counterpart is coarse circuit or anatomical distribution, not an anatomical match between transformer parts and cortical tissue. The direction is still meaningful. Concentrated component peaks support a compact substrate hypothesis. Diffuse profiles support a distributed-computation hypothesis. A sparse localizer and a direction localizer can both index the same functional system, but at different granularity. For LLMs, the right level of analysis may vary by domain, model family, and training regime.
+
+The component result also gives a bridge to future mechanistic work. The main pipeline identifies validated hidden-state substrates, while the component analysis asks where the contrast signal is concentrated inside the transformer computation. If a domain has a strong hidden-state target effect and a concentrated component profile, it becomes a good candidate for more detailed head, MLP, or sparse-feature analysis. If the hidden-state substrate validates but the component profile is diffuse, then the more plausible hypothesis is a distributed computation rather than a compact module.
+
+\section{Discussion}
+
+\paragraph{The main object is organization, not a score.}
+The framework is not a new scalar brain score. It is a way to make organization-level claims explicit. This is not only a philosophical preference. It follows from the empirical pattern in the results. No model family or scale is a general winner. Qwen is more aligned with representational separability on the CKA axis. DiM often gives stronger target effects, especially for Qwen. IC and IoU tell a more mixed story about specialization and sharing. Component profiles show compact structure for some domains and distributed structure for others. Collapsing these outcomes into one number would discard the main finding: current models win on different neural-facing properties.
+
+This choice is methodological, not modesty for its own sake. A scalar score would have to decide whether sparse selectivity, distributed coding, cross-domain representational similarity, topology, behavioral competence, and causal specificity should be rewarded or penalized. Neuroscience does not give one answer across all domains or all metrics. Language has a strong fROI baseline. Emotion and social cognition have a more distributed baseline. Multiple Demand is broad by design. A profile lets the comparison remain faithful to those differences while still requiring each metric to have a directional interpretation.
+
+This is the central rule for interpreting the results. The profile is constrained, not permissive. For CKA, lower cross-domain similarity is the neuro-aligned direction when the comparison is between separable representational systems. For target effects, positive values are the neuro-aligned direction for causal relevance, but they say nothing about dissociation. For IC, positive values support selective impairment, especially when the domain has a selective neural baseline. For IoU, low overlap is stronger for fROI-like language, while higher overlap can be plausible for distributed affect or social cognition. For component profiles, concentration and diffuseness are both interpretable, but they answer different questions. We therefore avoid a global winner not because every direction can be defended, but because each metric judges a different neural property.
+
+The practical implication is that brain-likeness evaluation should be question-driven. If the goal is to predict neural responses, encoding-based scores are useful and may be the right tool. They should be described as predictive alignment, not as evidence of brain-like functional organization by themselves. If the goal is to ask whether a model separates language from ToM, CKA and localizer overlap are more relevant. If the goal is to ask whether a localized substrate matters for a task, target effects and ablation curves are more relevant. If the goal is to ask whether the substrate is selective, IC is the relevant test. The right evaluation therefore depends on the scientific or practical question, not on a generic desire for a larger brain-likeness number.
+
+\paragraph{DiM overlap is informative.}
+High DiM overlap should not be read as automatic failure. If the DiM substrate has a target causal effect, it is part of the target task mechanism. Its overlap then tells us that the mechanism is distributed, shared, or direction-like. This may be a real LLM-brain difference. Human language fROIs are highly selective under standard localizers, while LLM task substrates may be cleaner in population directions than in individual dimensions.
+
+This is the central localizer result. The same model can look more sparse under a $t$-test and more distributed under DiM. That does not force us to choose one as the only correct localizer. It suggests that LLMs may organize some functions at a direction level that is not well captured by sparse unit-level selectivity. In neuroscience terms, this is closer to the difference between a univariate effect-size map and a multivariate population code.
+
+\paragraph{Language-ToM representational separability is the strongest current comparison.}
+The neuroscience baseline is clear enough to make a meaningful comparison on the CKA axis: Language and ToM are distinct systems whose representations track different kinds of information, even though the systems interact during communication. Our CKA results suggest a family-level difference along this axis. Llama is more Language-ToM entangled; Qwen is more separated. This is a sharper finding than simply saying that all models have low or high CKA.
+
+The claim is intentionally narrow. We are saying that Qwen is more neuro-aligned on this CKA-specific separability axis, not that Qwen is globally more brain-like. We are also not saying that Llama is more brain-like because its Language-ToM CKA is higher. Higher CKA means more shared activation geometry. If one wants to test the Paunov-style interaction result directly, the closer analogue would be a functional-connectivity or intervention-mediated communication analysis, not CKA.
+
+\paragraph{Model capability remains a caveat.}
+A localized substrate in a small model does not prove that the model performs human-like reasoning or mental-state inference. It proves that the selected dimensions are relevant to the operational benchmark loss. This distinction matters most for 0.5B models and for difficult ToM or reasoning probes. Future work should pair this pipeline with behavioral accuracy thresholds and downstream intervention tests.
+
+This caveat affects interpretation but not the utility of the pipeline. Even a weak model can reveal whether a prompt family recruits separable or shared internal resources. What it cannot establish is that the resource supports the same computation a human performs. For that reason, the strongest claims should come from models that both pass behavioral competence checks and show interpretable organization profiles.
+
+\section{Limitations and Next Steps}
+
+The present work does not include direct fMRI fitting. That is a possible extension, especially if the goal becomes calibrating a quantitative score. It is not required for the current claim, because the paper compares LLM organization to established neuroscience findings rather than fitting new neural data. We also exclude incomplete Gemma runs, evaluate only decoder-only transformers, and use hidden-dimension ablation as a relatively blunt intervention.
+
+Three next steps are immediate, and they have different roles. First, connect the profile to behavioral competence so that weak models are not overinterpreted. This should include per-domain accuracy or task-success thresholds, especially for reasoning and ToM. Second, add null-localizer controls that should break the causal signal if localization is meaningful. A shuffled-label localizer or random-domain localizer should reduce target effects toward random ablation. If it does not, then the pipeline is detecting stimulus fragility rather than a functional substrate. Third, validate the adaptive $k^\star$ rule on held-out data. Choosing $k^\star$ on one split and reporting target effect and IC on another would remove the concern that the same sweep both selects and evaluates the operating point.
+
+The larger extension is to compare this organization profile directly against encoding-based rankings on the same set of models. That experiment would not replace the present framework. It would ask whether representational predictivity and functional organization rank models differently. If the rankings diverge, the framework identifies what encoding scores miss. If they agree, the profile explains why a high-scoring model is organized in a more or less brain-like way. This is the cleanest path toward a stronger quantitative comparison without prematurely turning the profile into a single score.
+
+A fourth step is to make the neuroscience comparison more quantitative without collapsing it too early. One option is to define domain-specific scorecards rather than a global score. For language, the scorecard could emphasize selectivity against MD and ToM controls. For ToM, it could emphasize low representational similarity to language under CKA-style tests, plus a separate connectivity or communication test for discourse-dependent interaction. For emotion, it could emphasize distributed population structure and context sensitivity. This would preserve the main lesson of the present paper: brain-likeness is not one property, and the correct baseline depends on what cognitive system, metric, and measurement level are being compared.
+
+\section{Conclusion}
+
+Brain-LLM comparison should go beyond asking whether model activations predict neural responses. We need to ask how functions are localized, validated, represented, and specialized. The proposed framework separates these questions. Applied to 16 Qwen and Llama models, it reveals robust domain structure, family-specific representational separability, and a systematic difference between sparse $t$-test substrates and direction-like DiM substrates. The result is not a final ranking of brain-likeness. It is a neuro-anchored profile of where LLMs resemble, diverge from, and complicate the functional organization principles studied in the brain.
+
+The broader lesson is that ``more brain-like'' is not a well-posed question until the neural property is specified. For some applications, predictive encoding may be enough. For mechanistic and cognitive claims, the more useful question is: which property of the brain do we want to compare, and which test measures that property? This question-driven view is why we resist reducing the framework to a single score. The profile is the result.
+
+\clearpage
+\appendix
+
+\section{Additional Case-Study Diagnostics}
+
+The main text reports the Qwen2.5-3B case because several organization descriptors align. This appendix provides the supporting diagnostic plots that are useful for auditing the claim. These figures are not decorative. They show the localization profile, representational geometry, coarse embedding visualization, RSA over layers, and validated connectivity matrix for the same model.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.92\linewidth]{figures/diagnostics/qwen3b_per_layer_selectivity.pdf}
+  \caption{Per-layer selectivity for Qwen2.5-3B. Peaks differ by domain, which motivates treating functional organization as layer- and domain-dependent rather than as a single global property.}
+  \label{fig:app_per_layer}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.72\linewidth]{figures/diagnostics/qwen3b_cka_heatmap.pdf}
+  \caption{Pairwise CKA heatmap for Qwen2.5-3B. The heatmap provides the per-model view underlying the aggregate CKA trends in the main text.}
+  \label{fig:app_cka_heatmap}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.82\linewidth]{figures/diagnostics/qwen3b_tsne.pdf}
+  \caption{t-SNE visualization for Qwen2.5-3B hidden states. This figure is a qualitative diagnostic, not a primary metric. It is useful for checking whether the domain structure seen in RSA and CKA is visible in a low-dimensional projection.}
+  \label{fig:app_tsne}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.82\linewidth]{figures/diagnostics/qwen3b_rsa_layer.pdf}
+  \caption{Layerwise RSA for Qwen2.5-3B. RSA remains useful as a domain-structure check, but its stability across models is why it is not the main discriminator in the paper.}
+  \label{fig:app_rsa_layer}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.78\linewidth]{figures/diagnostics/qwen3b_connectivity.pdf}
+  \caption{Selected-dimension co-activation matrix for Qwen2.5-3B. This is an internal organization diagnostic, not a functional-connectivity analogue. It shows whether validated dimensions form separable or shared co-activation structure.}
+  \label{fig:app_connectivity}
+\end{figure}
+
+\clearpage
+\section{Aggregate Organization Diagnostics}
+
+The main text focuses on the most interpretable aggregate views. The full aggregate diagnostics are included here because they are necessary to audit the framework choices. In particular, target-effect heatmaps, IC heatmaps, selected adaptive $k^\star$, and localizer-comparison plots show why the paper treats causal validation and specialization as separate steps.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/diagnostics/aggregate_validated_iou.pdf}
+  \caption{Validated-substrate IoU across models. The neuro counterpart is localizer or substrate overlap. Low overlap is the expected direction for fROI-like language selectivity, while higher overlap can be plausible for distributed affect, social cognition, or direction-like LLM substrates if target effects validate.}
+  \label{fig:app_validated_iou}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/diagnostics/aggregate_adaptive_target_effect.pdf}
+  \caption{Adaptive target effects across models, domains, and localizers. The neuro counterpart is perturbation-style causal relevance. Positive values support task-relevant substrates, but they do not by themselves imply clean dissociation or human-like competence.}
+  \label{fig:app_target_effect}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/diagnostics/aggregate_adaptive_specialization.pdf}
+  \caption{Interaction contrast at the same adaptive $k^\star$. The neuro counterpart is selective impairment after controlling for general fragility. Positive values support dissociation; mixed values indicate sharing, broad task dependence, or fragility rather than failed localization.}
+  \label{fig:app_ic}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/diagnostics/aggregate_adaptive_k_map.pdf}
+  \caption{Selected adaptive $k^\star$ values. This is a substrate-scale diagnostic. Different domains and localizers validate at different sizes, so a single fixed $k$ can distort both causal relevance and specialization comparisons.}
+  \label{fig:app_kmap}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/diagnostics/aggregate_localizer_comparison.pdf}
+  \caption{Direct comparison of $t$-test and DiM localizers over adaptive target effects and IC values. The neuro counterparts differ: $t$-test is closer to sparse univariate selectivity, while DiM is closer to a population-axis effect. Their disagreement is an organization result.}
+  \label{fig:app_localizer_comparison}
+\end{figure}
+
+\bibliography{references}
+\bibliographystyle{plainnat}
+
+\end{document}

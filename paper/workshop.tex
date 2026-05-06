@@ -1,0 +1,404 @@
+\documentclass{article}
+\usepackage{neurips_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{multirow}
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{Functional Dissociation in LLMs: An Organization-Level Lens for Brain--LLM Alignment}
+
+\author{%
+  Anonymous Author(s)
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Brain--LLM alignment research is dominated by encoding models: a linear map from LLM activations to neural recordings. This paradigm answers a stimulus-level question but is silent on whether the model's internal organization parallels the brain's, and recent work shows positional and lexical confounds explain much of the reported predictivity \citep{hadidi2025illusions, antonello2024predictive}. We argue for a complementary lens that asks about functional organization directly: does an LLM develop dissociated networks for distinct cognitive domains, with brain-comparable inter-network structure? We propose a three-scale framework---selectivity, geometry, topology---decoupled from any specific unit-selection method, and add a fourth causal-validation scale. Within the causal scale we introduce two methodological contributions motivated by human network neuroscience: \emph{domain-adaptive $k$}, recognizing that different cognitive networks have intrinsically different sizes (language compact, multiple-demand distributed) and should not be forced into a uniform ablation budget; and \emph{behavioral dissociation without independence}, operationalized as a fragility-normalized specificity matrix $\sigma$ and an interaction-contrast test that follows the classical double-dissociation criterion \citep{shallice1988paired, mcintosh2020simple} rather than the overly strict ``zero off-target effect'' standard implicit in recent critiques. Instantiated with the simplest traditional localizer (Welch's $t$-test, top-$k\%$) on LLaMA-3.2-1B and LLaMA-3.1-8B, the framework reveals: (i) near-non-overlapping networks with hierarchical layer profiles; (ii) low inter-network CKA in trained models, high in random controls; (iii) small-world co-activation graphs with community-task alignment; (iv) causal effects that pass the interaction-contrast dissociation test at domain-appropriate $k$ for three of four cognitive domains---Language, Reasoning, and ToM---on both model scales, with ToM showing a strikingly wider operating window on the larger model (8B: $k\in[10,500]$ with $p<.001$; 1B: $k\in[10,20]$). LLMs diverge from the brain in lacking the context-dependent Language--ToM coupling observed in human pragmatic and narrative comprehension \citep{paunov2019functionally, hauptman2023nonliteral}.
+\end{abstract}
+
+\section{Introduction}
+
+Brain-Score--style encoding models \citep{schrimpf2021neural, caucheteux2022brains, goldstein2022shared} have shown LLM activations can predict substantial variance in fMRI and ECoG recordings during language processing, motivating claims of convergence between artificial and biological language systems. But this entire paradigm operates at a single level of analysis: \emph{stimulus-level representational alignment}. High predictivity does not entail that the model \emph{organizes} its internal computation the way the brain does; a model could achieve high brain scores while lacking any functional specialization, or vice versa. Recent critiques make this gap concrete: positional signals and word rate explain most of the reported predictivity \citep{hadidi2025illusions, feghhi2024}, and many representations with similar low-dimensional structure predict the brain equally well \citep{antonello2024predictive}.
+
+Cognitive neuroscience does not establish that two brains implement the same computation by regressing one onto the other. It establishes it by showing both brains exhibit the same \emph{functional organization}: selective response profiles, dissociable networks, and characteristic inter-network structure \citep{fedorenko2024language, blank2014functional}. The LLM analogue---does a model develop dissociable internal networks for distinct cognitive domains, with relational structure paralleling the brain?---can be asked without any neural data, by using the brain's four-network architecture (language \citep{fedorenko2011functional}, domain-general reasoning / Multiple Demand \citep{duncan2010multiple}, theory of mind \citep{saxe2003people}, emotion \citep{lindquist2012brain}) as \emph{structural predictions} rather than regression targets.
+
+We propose a three-scale framework, plus a causal-validation scale:
+\begin{enumerate}
+    \item \textbf{Scale 1 — Selectivity:} contrast-based localization to identify task-selective units and measure their overlap.
+    \item \textbf{Scale 2 — Geometry:} inter-network similarity (CKA) to test whether trained models develop distinct representational structures per domain.
+    \item \textbf{Scale 3 — Topology:} co-activation graphs analyzed for small-worldness and community structure.
+    \item \textbf{Scale 4 — Causal validation:} ablation sweep and representation steering to test that selected dimensions are causally relevant, not merely selective. We introduce two methodological contributions: (a)~\emph{domain-adaptive $k$}, because cognitive networks have intrinsically different sizes; (b)~a \emph{fragility-normalized specificity matrix} $\sigma$ with interaction-contrast testing, operationalizing the classical double-dissociation criterion from neuropsychology.
+\end{enumerate}
+
+A position paper about a framework should be upfront about what is the framework and what is an instantiation. The four scales above are the framework. The specific tools we use---Welch's $t$-test for unit selection, linear CKA for geometry, Pearson correlation for co-activation, mean-ablation and linear steering for causal tests---are \emph{an} instantiation, chosen for simplicity and comparability with Fedorenko-lab localizers (which are also univariate contrasts). Alternative instantiations are possible: linear probes, diff-in-means vectors \citep{marks2023geometry, arditi2024refusal}, sparse-autoencoder features \citep{bricken2023monosemanticity}. Our claim is not that $t$-test localization is the right tool, but that \emph{even the simplest traditional localizer reveals rich, brain-comparable functional organization}, and that better localizers should sharpen rather than overturn the picture.
+
+We evaluate two decoder-only models at different scales (LLaMA-3.2-1B and LLaMA-3.1-8B; $8\times$ parameter range), each paired with a randomly initialized control. Our findings: (i) trained models develop selective, near-non-overlapping networks with hierarchical layer profiles, absent in controls; (ii) inter-network CKA is uniformly low in trained models and uniformly high in random ones; (iii) co-activation graphs show small-world topology and community structure aligned with domain labels; (iv) under our adaptive-$k$ + interaction-contrast test, three of four cognitive domains---Language, Reasoning, ToM---exhibit significant behavioral dissociation on both model scales ($p<.01$ after permutation correction), with ToM dissociable across a much wider range of ablation budgets on the 8B model than on 1B (8B: $k\in[10,500]$; 1B: $k\in[10,20]$). Residual cross-task interference matches the coupled-network pattern documented in human lesion studies \citep{fedorenko2024language, siegel2016disruptions, carrera2014diaschisis}. Emotion is the exception, for reasons we diagnose. One structural difference from the human brain: we observe no preferential Language--ToM coupling, which in humans is a hallmark of pragmatic and narrative comprehension \citep{paunov2019functionally, hauptman2023nonliteral}.
+
+\section{Related work}
+
+\paragraph{Encoding-model paradigm.} Linear maps from LLM activations to neural recordings \citep{jain2018incorporating, toneva2019interpreting, schrimpf2021neural, caucheteux2022brains, goldstein2022shared, antonello2023scaling, aw2024instruction, alkhamissi2025language, tuckute2024driving}. Powerful predictors, but now seriously critiqued for positional and lexical confounds \citep{hadidi2025illusions, feghhi2024, antonello2024predictive, kauf2024lexical}. Our framework is orthogonal: rather than asking how much of the brain's response is predictable, we ask how the model's internal computation is organized.
+
+\paragraph{Brain-inspired localization in LLMs.} \citet{alkhamissi2024llm} transplant the Fedorenko-lab sentence-vs-nonword localizer to 18 LLMs, identifying language-selective units in early-to-middle layers and showing ablation collapses language tasks. \citet{jamaa2025cognitive} extend this to Multiple Demand and Theory of Mind and report a more fragile picture: top-$1\%$ ablation does not reliably outperform random or bottom-$1\%$ controls, and cross-task lesions entangle. This is a methodological challenge we address directly in Scale 4 (Section~\ref{sec:causal}). \citet{alkhamissi2025language} show language-network alignment saturates early in training and decouples from downstream capability, suggesting additional cognitive networks carry capabilities beyond language.
+
+\paragraph{Domain-specific mechanistic evidence.} Arithmetic localizes to sparse MLP-neuron populations acting as heuristic detectors \citep{stolfo2023mechanistic, nikankin2025arithmetic}. Belief states are linearly decodable from intermediate layers \citep{zhu2024language}; Contrastive Activation Addition \citep{panickssery2024caa} improves ToM benchmarks \citep{bortoletto2024brittle}. Emotion inference localizes to mid-layer attention sublayers when probed with appraisal-theory-matched vignettes \citep{tak2025mechanistic}. Each domain has a preferred unit of analysis, motivating a method-agnostic framework.
+
+\paragraph{Beyond-stimulus alignment.} TopoLM induces brain-like spatial topography via training \citep{rathi2025topolm}; \citet{liu2024brain} align LLM neuron subgroups to human functional networks via fMRI encoding; MiCRo imposes cognitive-network specialization by architecture \citep{sun2025micro}. No prior work, to our knowledge, computes inter-network geometry or co-activation topology between cognitive-localizer-defined networks within a single LLM---the direct LLM analogue of multi-network fMRI functional connectivity.
+
+\section{Methods}
+
+\paragraph{Framework and instantiation.} Each cognitive domain is operationalized by paired \emph{localizer stimuli} (target vs.\ control) and \emph{analysis stimuli} (standard benchmarks). Scale 1 yields a set of network members per domain; Scales 2--4 operate on those members. The framework does not dictate how to select members; we use Welch's $t$-test on hidden-stream dimensions with top-$k\%$ selection by $|t|$ (so that both positively and negatively responsive dimensions count as part of the network).
+
+\paragraph{Models and stimuli.} LLaMA-3.2-1B and LLaMA-3.1-8B \citep{grattafiori2024llama}; each paired with an architecturally identical random-init control. Localizer stimuli: 240 sentences vs.\ 240 nonwords \citep{alkhamissi2024llm, fedorenko2010new}; 100 hard vs.\ 100 easy arithmetic \citep{fedorenko2013broad}; 500 emotional vs.\ 500 neutral GoEmotions \citep{demszky2020goemotions} (weakest of our four; diagnosis and planned replacement in Section~\ref{sec:discussion}); 200 false-belief vs.\ 200 true-belief BigToM \citep{gandhi2024understanding}. Analysis stimuli: same sentences for language, ARC-Challenge \citep{clark2018think} for reasoning, same emotional texts for emotion, ExploreToM \citep{sclar2025exploretom} + Social IQa \citep{sap2019socialiqa} for ToM. For each input we extract the last-token hidden state at every layer, yielding $(N,L,D)$. Extension to additional architectures (Qwen2.5) and training regimes (instruction-tuning) is deferred to the full paper; the two-scale comparison reported here already spans an $8\times$ parameter range.
+
+\paragraph{Scale 1 — Selectivity.} Welch's $t_d$ between target and control at each dimension; top-$k\%$ by $|t|$ defines the network mask ($k=1\%$). Pairwise IoU measures overlap. Per-layer localization identifies selectivity peaks.
+
+\paragraph{Scale 2 — Geometry.} Linear CKA \citep{kornblith2019similarity} over mean-centered activation matrices, sampled to the minimum $N$ across domains. With rows drawn independently per domain, CKA reduces to a Gram-matrix covariance comparison (permutation-invariant to within 0.001, verified). Computed at last layer, across layers, and restricted to Scale-1 dimensions.
+
+\paragraph{Scale 3 — Topology.} Scale-1 dimensions as graph nodes; Pearson-correlation edges across concatenated analysis samples ($N_{\text{total}}=2{,}340$); 95th-percentile threshold; Louvain modularity $Q$ \citep{blondel2008fast}; NMI with domain labels; small-world index $\sigma$ versus degree-matched random graphs.
+
+\paragraph{Scale 4 — Causal validation.}
+\label{sec:causal_methods}
+\emph{Ablation sweep}: rank dims by $|t|$, ablate top-$k$ (distributed mean across layers), compare against random-$k$ (5 resamples, 95\% CI) and anti-selective (bottom-$k$ by $|t|$). \emph{Representation steering}: add $\alpha\cdot v$ along the target--control mean-difference direction, restricted to Scale-1 dimensions; $\alpha\in\{-2,-1,-0.5,0,0.5,1,2\}$. An effective direction produces a U-shaped loss curve in trained models and a monotonic or flat curve in random controls.
+
+\paragraph{Cross-domain specificity: two conceptual extensions.} We extend \citet{jamaa2025cognitive}'s cross-task design with two changes motivated by how dissociation is evaluated in human neuropsychology.
+
+\emph{(a) Domain-adaptive $k$.} Rather than forcing all domains into a uniform ablation budget, we evaluate the interaction contrast (below) across a full sweep of $k \in \{1, 2, 5, 10, 20, 50, 100, 200, 500, 1000\}$ and report the range of $k$ at which each domain dissociates on each model, as well as peak $\text{IC}$ per model. This respects the empirical fact that human functional networks vary in size---the language network occupies roughly $5\%$ of cortex, the Multiple Demand network roughly $8\%$ \citep{fedorenko2013broad}---and the corresponding expectation that LLM network sizes may similarly vary by domain. Because residual-stream dimensionality itself varies across models (1B: $D{=}2048$; 8B: $D{=}4096$), absolute $k$ is not directly comparable across model scales; the meaningful cross-model comparison is at matched $k/D$ ratio (e.g.\ $1B$ $k{=}20$ vs.\ $8B$ $k{=}50$ at $\approx 1\%$ of $D$).
+
+\emph{(b) Fragility-normalized specificity $\sigma$ and interaction contrast.} Let $\Delta L_{\text{abl}(A)}[B]$ be the loss change on test domain $B$ when ablating domain-$A$-selective dimensions, and $\overline{\Delta L_{\text{rand}}[B]}$ the expected loss change on $B$ under random-$k$ ablation (averaged over 5 runs per ablation domain, pooled across ablation domains; this is the task-fragility baseline). We define
+\[
+\sigma[A \to B] \;=\; \frac{\Delta L_{\text{abl}(A)}[B] \;-\; \overline{\Delta L_{\text{rand}}[B]}}{\Delta L_{\text{abl}(B)}[B] \;-\; \overline{\Delta L_{\text{rand}}[B]}}
+\]
+Diagonal entries are $1$ by construction; off-diagonal entries close to $0$ indicate specificity, close to $1$ indicate non-specific effects. The \emph{interaction contrast} for domain $A$ is the excess of self-effect over mean off-target effect, both measured relative to task-fragility baseline:
+\[
+\text{IC}[A] \;=\; \bigl(\Delta L_{\text{abl}(A)}[A] - \overline{\Delta L_{\text{rand}}[A]}\bigr) \;-\; \tfrac{1}{3}\!\sum_{B \neq A}\!\bigl(\Delta L_{\text{abl}(A)}[B] - \overline{\Delta L_{\text{rand}}[B]}\bigr)
+\]
+which translates the classical double-dissociation interaction test \citep{shallice1988paired, mcintosh2020simple} to the LLM setting. $\text{IC} > 0$ indicates that ablating $A$-selective units harms $A$ more than it harms non-$A$ tasks beyond shared task fragility. Significance is assessed by permutation test: under the null ``specific ablation on $A$ is behaviorally exchangeable with a random-$k$ ablation on $A$,'' we resample one of the 5 random runs for $A$ as the putative ``specific'' row and recompute $\text{IC}$; we report the fraction of 5{,}000 permutations with null $\text{IC}\geq$ observed. Ninety-five percent confidence intervals are constructed by bootstrapping the fragility estimate (2{,}000 resamples of the 20 random-run samples). This is the criterion neuropsychology actually uses: the dissociation requires a \emph{significant between-task difference}, not zero off-target effect \citep{mcintosh2020simple, fedorenko2024language}.
+
+\section{Results}
+
+\subsection{Scale 1: Selectivity}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Contrast-based localization (top 1\%, $|t|$-ranked). $\bar{t}$: mean $|t|$ across selected dims. Peak: layer of strongest mean $|t|$. Random baselines peak at L0 with $\bar{t}<8$.}
+\label{tab:scale1}
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{LLaMA-3.2-1B} & \multicolumn{2}{c}{LLaMA-3.1-8B} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+& $\bar{t}$ & Peak & $\bar{t}$ & Peak \\
+\midrule
+Language  & 46.0 & L2  & 57.0 & L23 \\
+Reasoning & 18.8 & L15 & 14.2 & L6  \\
+Emotion   & 6.5  & L5  & 5.4  & L7  \\
+ToM       & 4.9  & L7  & 10.7 & L12 \\
+\midrule
+Max IoU   & \multicolumn{2}{c}{0.000} & \multicolumn{2}{c}{0.012} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across both trained models, the four networks occupy near-non-overlapping dimensions (Table~\ref{tab:scale1}; max pairwise IoU $<0.03$). Language selectivity is consistently strongest ($\bar{t}>40$), followed by reasoning and ToM. Emotion is the weakest ($\bar{t}\approx5$--$7$)---a finding we return to in the Discussion. Random models show much weaker selectivity (language $\bar{t}=4.7$ for 8B random vs.\ 57.0 for 8B trained) with all peaks at L0. In trained models, different domains peak at different depths (Figure~\ref{fig:per_layer}): emotion earliest (L5--L10), ToM mid (L7--L17), language and reasoning mid-to-late.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_per_layer_selectivity.png}
+\caption{Per-layer selectivity: mean $|t|$ of top 1\% dims per domain. Trained (left) shows hierarchical specialization; random (right) is uniformly weak with L0 peaks. LLaMA-3.1-8B.}
+\label{fig:per_layer}
+\end{figure}
+
+\subsection{Scale 2: Geometry}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Pairwise CKA at the last layer. Trained models show low CKA ($<0.14$) across all pairs; random baselines show high CKA, especially among Language, Reasoning, Emotion.}
+\label{tab:cka}
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{Trained} & \multicolumn{2}{c}{Random} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+Pair & 1B & 8B & 1B & 8B \\
+\midrule
+Lang--Reas & 0.133 & 0.125 & 0.801 & 0.927 \\
+Lang--Emo  & 0.059 & 0.064 & 0.811 & 0.925 \\
+Lang--ToM  & 0.068 & 0.052 & 0.401 & 0.671 \\
+Reas--Emo  & 0.048 & 0.045 & 0.637 & 0.851 \\
+Reas--ToM  & 0.047 & 0.033 & 0.254 & 0.520 \\
+Emo--ToM   & 0.024 & 0.019 & 0.260 & 0.518 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trained models show low CKA across all pairs (Table~\ref{tab:cka}, Figure~\ref{fig:cka_heatmap}). Two consistent patterns across model scales: Lang--Reas is the highest pair (likely because ARC-Challenge requires language comprehension), Emo--ToM the lowest (most independent). Restricted CKA on Scale-1 dims preserves the pattern (Appendix~\ref{app:robustness}); t-SNE over last-layer states shows four well-separated clusters in trained models, diffuse in random; cross-layer CKA decreases with depth in trained models but stays high in random.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.55\textwidth]{figures/fig2_cka_heatmap.png}
+\caption{Pairwise CKA in the trained LLaMA-3.1-8B. All off-diagonal values are low ($<0.14$), indicating strong inter-network dissociation. Corresponding random-init values (see Table~\ref{tab:cka}) are all $>0.5$.}
+\label{fig:cka_heatmap}
+\end{figure}
+
+\paragraph{Comparison with the human brain.} Strong inter-network dissociation is consistent with the brain, where between-network BOLD correlations are much lower than within-network \citep{blank2014functional, mineroff2018robust, fedorenko2024language}. Modern neuroscience holds that language and ToM networks are \emph{strongly dissociated}---they can be selectively damaged, and the language network shows no differential response to non-verbal ToM when linguistic confounds are controlled \citep{shain2023distinct, paunov2022inter}. \emph{However, dissociation is not independence}: the two networks show above-baseline coupling at rest, during narrative comprehension \citep{paunov2019functionally}, and during non-literal language \citep{hauptman2023nonliteral, jacoby2020discourse}. This context-dependent coupling reflects the social nature of language: comprehension often requires inferring communicative intent. Our LLMs show the dissociation (Lang--ToM CKA $<0.1$) but no sign of coupling---Lang--ToM CKA (0.02--0.07) is comparable to or lower than other pairs. LLMs trained on next-token prediction without a communicative partner appear to develop ToM-like capabilities through distributional statistics over narrative rather than online interaction between language and social inference.
+
+\subsection{Scale 3: Topology}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Network topology. NMI: alignment between Louvain communities and domain labels. $\sigma>1$ indicates small-worldness (generic; cf.\ \citealp{hallquist2019graph}).}
+\label{tab:topology}
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{Trained} & \multicolumn{2}{c}{Random} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+& 1B & 8B & 1B & 8B \\
+\midrule
+NMI      & 0.37 & 0.29 & 0.26 & 0.04 \\
+$\sigma$ & 1.63 & 2.01 & 3.54 & 3.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both models show small-world topology ($\sigma>1$; Table~\ref{tab:topology}). Trained models show moderate NMI (0.29--0.37); the 8B random baseline shows near-zero NMI; the 1B random baseline is higher (0.26), possibly because lower dimensionality lets input-format-driven structure persist without training. Random models show higher $\sigma$ than trained, but $\sigma$ is generic across biological networks \citep{hallquist2019graph} and only measures topological regularity. Our interpretation rests on NMI, which is hypothesis-driven.
+
+\subsection{Scale 4: Causal validation}
+\label{sec:causal}
+
+\paragraph{Ablation sweep.} Figure~\ref{fig:ablation} shows loss as a function of the number of ablated dimensions for LLaMA-3.1-8B trained. Domain-specific ablation produces steep, monotonically increasing curves: at $k=1{,}000$ (24\% of $D=4{,}096$), loss rises from baseline 2--4 to 10--14, approaching the $\sim$12.5 uniform-distribution upper bound. Random ablation produces a much shallower curve; anti-selective ($|t|$-bottom) ablation is shallowest. Ordering domain-specific $>$ random $>$ anti-selective holds for Language, Reasoning, and ToM; Emotion does not cleanly separate (see Discussion). Whether the domain-specific vs.\ random gap is ``enough'' to support a dissociation claim is addressed next under the interaction-contrast framework.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_ablation_sweep.png}
+\caption{Ablation sweep: loss on each domain vs.\ $k$ dims ablated. LLaMA-3.1-8B trained. Solid: domain-specific; dashed: anti-selective; band: random (95\% CI).}
+\label{fig:ablation}
+\end{figure}
+
+\paragraph{Cross-domain specificity.} We now turn to the central methodological question: do the Scale-1 networks exhibit \emph{dissociable} computation, or does ablating any subset merely produce generic damage? Figure~\ref{fig:cross_task} reports the domain-adaptive analysis across ten ablation budgets $k\in\{1,2,5,10,20,50,100,200,500,1000\}$, with supplementary IC sweeps in Figure~\ref{fig:ic_sweep_all}.
+
+\emph{Three of four domains pass the dissociation test on both models.} Under the fragility-normalized interaction contrast, Language, Reasoning, and ToM all reach $\text{IC}>0$ with $p<.001$ by permutation test at at least one ablation budget on each model scale (Figure~\ref{fig:cross_task}B; full sweeps in Figure~\ref{fig:ic_sweep_all}). On 1B, the passing budgets are $k=1, 20, 200, 1000$ for Language (peak $\text{IC}=+0.34$ at $k=200$; $p<.001$), $k=20$ for Reasoning ($\text{IC}=+0.022$; $p<.001$), and $k\in\{10, 20\}$ for ToM (peak $\text{IC}=+0.073$ at $k=20$; $p<.001$). On 8B, the passing budgets are $k\in\{5, 100\}$ for Language (peak $\text{IC}=+0.12$ at $k=100$; $p<.001$), $k=10$ for Reasoning ($\text{IC}=+0.013$; $p<.001$), and $k\in\{10, 20, 50, 100, 200, 500\}$ for ToM (peak $\text{IC}=+0.62$ at $k=500$; $p<.001$). Random-init baseline controls pass at chance rates consistent with the permutation null: for the trained 8B ToM column, six of ten tested $k$ reach $p<.001$; for the matched 8B-random baseline, none do (visualized in Figure~\ref{fig:cross_task}C, where the dashed random-init lines hug zero across the entire $k$ range). This confirms IC with permutation null is not over-liberal. Residual off-diagonal $\sigma$ entries are nonzero (Figure~\ref{fig:cross_task}A)---consistent with the network-coupling pattern documented in human lesion studies, where focal damage produces graded remote effects via connectivity \citep{carrera2014diaschisis, siegel2016disruptions}---but significantly smaller than self-effects on the relevant row.
+
+\emph{Dissociability has a wider operating window in larger models.} ToM exhibits a striking scale-dependent pattern: on 8B, the dissociation holds across $k\in[10, 500]$ (fifty-fold span) with $\text{IC}\in[+0.21, +0.62]$ and $p<.001$ throughout; on 1B, it is restricted to $k\in[10, 20]$ with $\text{IC}<+0.08$ (Figure~\ref{fig:cross_task}C). A complementary observation (Appendix~\ref{app:ic_sweep}, Figure~\ref{fig:fragility}) is that task-fragility itself---the mean loss change under random-$k$ ablation---scales inversely with model size at matched $k/D$: 1B's fragility at $k/D{=}1\%$ averages $+0.16$ across test domains, whereas 8B's fragility at the same ratio averages only $+0.03$. Larger models thus tolerate larger ablations while still preserving a coherent dissociation signal, because they have greater network redundancy: the specific-vs-random contrast retains structure before catastrophic damage dominates.
+
+\emph{Localizer compactness explains the Scale-1-vs-Scale-4 ordering.} Our four domains exhibit a striking discrepancy between Scale-1 and Scale-4 rankings. On Scale 1, Language has by far the strongest selectivity ($\bar{t}=57$ on 8B), an order of magnitude higher than ToM ($\bar{t}=10.7$); yet on Scale 4, ToM dissociates across a fifty-fold wider $k$ range than Language ($[10,500]$ vs.\ $\{5,100\}$ on 8B) with substantially larger IC magnitudes (+0.62 vs.\ +0.12 at peak). We interpret this as Scale 1 and Scale 4 probing different properties of the same network. Scale 1 asks ``are there dimensions whose activity reliably distinguishes this task from a control?''; Scale 4 asks ``do those dimensions, when ablated, uniquely disrupt this task?'' A compact, modular network can satisfy both: the high-$|t|$ dimensions are also the dimensions that carry computation, so ablating them is consequential. A distributed network can have strong Scale-1 signal at the top-$1\%$ tier while keeping most of the computation outside that tier, so ablation at $k{=}100$ removes only a small share of the network and the task routes around the lesion. This maps onto the focal-vs-distributed distinction in the human cortex: ToM is among the most focal cortical networks, while language is anatomically extensive and highly redundant \citep{fedorenko2024language, fedorenko2013broad}.
+
+\emph{Emotion is the exception.} Under our GoEmotions-based localizer, emotion does not pass the interaction-contrast test at any tested $k$ within the small-to-mid budget range, and the isolated significant entries at $k=1000$ (1B) and $k=500$ (8B) coincide with configurations where random baseline models also yield false positives ($p<.01$ at 1B-random $k=500, 1000$, 8B-random $k=5, 10, 20$; see Appendix~\ref{app:random_baseline_fp}), indicating these are not dissociation signal but noise crossing threshold when fragility is saturated. We interpret the overall failure as a limitation of the contrast-based localizer rather than of the framework: GoEmotions emotional-vs-neutral is a stimulus-property contrast, not a task-structured inference contrast. Appraisal-theory-matched vignettes \citep{tak2025mechanistic} are our planned replacement (see Discussion).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig7_sigma_ic.png}
+\caption{Cross-task specificity and interaction contrast. \textbf{(A)} $\sigma$ matrix for LLaMA-3.1-8B at $k{=}100$; diagonal is $1$ by construction, off-diagonal near $0$ indicates domain specificity. Out-of-range values clipped to $[-3, +3]$ for display. \textbf{(B)} Interaction contrast $\text{IC}[A]$ per domain, at ratio-matched $k/D{\approx}1\%$--$2.5\%$ (1B $k{=}20$ vs.\ 8B $k{=}100$), with bootstrap $95\%$ CI and permutation-test significance ($^{***}$: $p<.001$). Language, Reasoning, and ToM pass on both models; Emotion fails on both. \textbf{(C)} ToM interaction contrast as a function of $k$ for both trained models (solid) and their random-init counterparts (dashed). Open circles mark $p<.001$. Trained 8B clears $p<.001$ at six consecutive $k$ (10 to 500) while neither random-init baseline clears at any $k$---confirming the trained pattern is not a permutation-null artifact. The 8B operating window spans $k\in[10, 500]$ (fifty-fold), versus $k\in[10, 20]$ on 1B.}
+\label{fig:cross_task}
+\end{figure}
+
+\paragraph{Representation steering.} Figure~\ref{fig:steering} shows loss vs.\ steering strength $\alpha$. In trained models, Language, Reasoning, and ToM all show clear U-shaped curves---loss minimized at $\alpha=0$, rising in both directions---indicating that the selected direction is causally aligned with the task. For Language, $\alpha=-2$ raises loss from 4.07 to 14.0; $\alpha=+2$ to 8.75. In random baselines, curves are monotonic or flat. \emph{Emotion is again the exception}: the emotion direction produces a nearly flat curve even in trained models, mirroring the interaction-contrast failure and reinforcing the diagnosis that the GoEmotions contrast does not isolate a causally potent emotion direction. The steering result thus provides a second, independent signal consistent with the $\sigma$/IC verdict: Language, Reasoning, and ToM have causally-aligned directions; Emotion (under this localizer) does not.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig6_steering.png}
+\caption{Steering: loss vs.\ $\alpha$. Trained: U-shapes for language, reasoning, ToM. Emotion flat. Random: monotonic or flat.}
+\label{fig:steering}
+\end{figure}
+
+Robustness analyses (permutation test, mean-vs-last-token pooling, threshold sensitivity, top-$k\%$ sensitivity, IoU chance baseline) are in Appendix~\ref{app:robustness}.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{A framework, not a verdict.} Our central contribution is a framework for asking organization-level questions about brain--LLM alignment. The Scale-1 instantiation uses the simplest traditional localizer, chosen for comparability with fMRI and minimal free parameters. Even this simple choice reveals non-trivial brain-comparable organization across four scales; better localizers should refine, not overturn, this picture.
+
+\paragraph{Convergent differentiation across scale.} Consistent findings across an $8\times$ parameter range (LLaMA-3.2-1B and LLaMA-3.1-8B) suggest functional dissociation is a convergent property of language-model training. Extension to additional architectures (Qwen, Gemma) and training regimes (instruction-tuning, continued pretraining) is the natural next step. The parallel with the brain is structural, not mechanistic: both systems develop specialized, dissociated processing streams for distinct cognitive functions, though the substrates differ.
+
+\paragraph{A wider operating window with scale.} Our adaptive-$k$ analysis reveals an empirical regularity that, to our knowledge, has not been reported: dissociability widens with model size. On 8B, ToM dissociation holds across a fifty-fold range of ablation budgets ($k\in[10, 500]$ with $p<.001$); on 1B, only a three-fold range ($k\in[10, 20]$). This is mirrored by an inverse relationship between model size and task-fragility at matched $k/D$: 1B sustains $3$--$5\times$ more random-ablation damage than 8B at the same budget ratio (Appendix~\ref{app:ic_sweep}, Figure~\ref{fig:fragility}). Together these suggest that larger models encode specialized networks with more redundancy, so a matching fraction of dimensions carries proportionally less of the representation and is correspondingly less fragile to ablation. If this pattern holds on further scales and architectures, it implies that prior work using fixed-$k$ ablation protocols systematically underestimates dissociability in smaller models and overestimates how ``catastrophic'' large ablations are in larger ones. The complementary angle---that Scale-1 and Scale-4 rankings disagree (Language has the strongest $\bar{t}$ but a narrower dissociability window than ToM)---maps onto the focal-vs-distributed distinction in the human cortex \citep{fedorenko2024language}.
+
+\paragraph{Emotion is the hard case---and it is informative.} Of the four domains, emotion is where our instantiation is weakest (Scale-1 $\bar{t}\approx5$, steering flat, interaction-contrast test fails at all small-to-mid $k$, with isolated large-$k$ passes that coincide with random-baseline false-positive configurations). Two explanations are not mutually exclusive. First, \emph{our localizer is operationally weak}: GoEmotions emotional-vs-neutral is a stimulus-property contrast, not a task-structured inference contrast. Appraisal-theory-matched vignettes \citep{tak2025mechanistic} localize emotion sharply to mid-layer attention sublayers and permit compositional steering. We plan to substitute this design. Second, \emph{the human neuroscience itself does not support a single discrete emotion network} \citep{lindquist2012brain}; constructionist accounts treat emotion as distributed, context-dependent, and partially overlapping with ToM and salience. If a stronger localizer still shows overlap with ToM and salience-like graph neighborhoods, that is a prediction met, not a failure. The honest reading of our current result: the framework (adaptive $k$, $\sigma$, IC) correctly \emph{identifies} that the emotion localizer is under-powered to support a dissociation claim---exactly the diagnostic role such methods should play.
+
+\paragraph{The Language--ToM divergence.} Our LLMs show dissociation but not the context-dependent coupling observed in human pragmatic and narrative processing. This is the kind of claim our framework supports that encoding-model paradigms cannot: it is about inter-network relationships within the model, not about stimulus-level decodability. Whether dialogue-grounded or RLHF training modifies this is open.
+
+\paragraph{Dissociation without independence, and the Jamaa critique.} \citet{jamaa2025cognitive} report that top-$1\%$ ablation of MD or ToM units does not reliably outperform random or bottom-$1\%$ controls, and that ablating units from one localizer can impair tasks from another. Framed as a test of ``localizer success,'' these results are discouraging. We argue the framing rests on a criterion that modern network neuroscience explicitly rejects. Human functional networks are \emph{dissociated but not independent}: they can be selectively lesioned and they show distinct response profiles, but focal lesions nonetheless produce graded cross-network effects through connectivity (diaschisis; \citealp{carrera2014diaschisis}), single strokes disrupt multiple behavioral domains \citep{siegel2016disruptions}, and even clearly specialized systems co-activate during complex tasks \citep{fedorenko2024language, diachek2020mdnetwork}. As \citet{fedorenko2024language} put it, dissociations between linguistic and non-linguistic abilities---not clean isolation---``are much more informative.'' The formal neuropsychological criterion for a dissociation is a \emph{significant between-task difference}, not zero off-target effect \citep{shallice1988paired, mcintosh2020simple}.
+
+Our two methodological contributions operationalize this. The domain-adaptive $k$ allows each network's ablation budget to match its intrinsic size, preventing large distributed networks (Reasoning/MD) from being judged by the budget appropriate for compact networks (Language). The fragility-normalized $\sigma$ matrix and interaction contrast $\text{IC}$ implement the between-task difference test against a random-ablation baseline. Under this analysis, three of four domains pass with $p<.001$ on both model scales (Section~\ref{sec:causal}), and the residual cross-task effects are not evidence against dissociation---they are the expected signature of coupled specialized systems. Notably, the pattern is \emph{not} that one IC value at one specific $k$ happens to clear the threshold: on 8B, ToM clears at six consecutive $k$ values from 10 to 500 while its random-init baseline clears at none; Language clears at two well-separated $k$ while its random-init baseline clears at none. The signal is coherent across the ablation-budget space, not an artifact of any single choice.
+
+\paragraph{The broader program.} (i) Stronger localizers: diff-in-means \citep{marks2023geometry, arditi2024refusal}, probes, SAE features \citep{bricken2023monosemanticity}. (ii) Training dynamics: track CKA and co-activation across checkpoints. (iii) Data diets: natural-language vs.\ code-only vs.\ multimodal. (iv) Interactive objectives: test whether dialogue-grounded training produces Language--ToM coupling. Each uses the same four-scale logic with different ingredients.
+
+\paragraph{Limitations.} Two-model evaluation; extension to Qwen/Gemma/instruction-tuned variants is the natural next step. Emotion localizer is weak as discussed. ToM localizer uses true-belief rather than false-photograph controls. We evaluate only decoder-only transformers. The $\sigma$ metric requires a random-ablation baseline and is unstable when the denominator (self-effect above random) is small or negative---a property we exploit as a diagnostic, but which means $\sigma$ and $\text{IC}$ should be reported together with raw deltas. CKA vs.\ direction-based metric analysis is in Appendix~\ref{app:metric_comparison}.
+
+\section{Conclusion}
+
+Brain--LLM alignment research has been dominated by stimulus-level encoding models, powerful predictors but silent on whether LLMs share the brain's functional organization. We propose a three-scale organization-level framework plus a causal-validation scale, instantiated with the simplest traditional localizer. Two methodological contributions sharpen the causal test: \emph{domain-adaptive $k$}, recognizing that cognitive networks have intrinsically different sizes, and a \emph{fragility-normalized specificity matrix} with \emph{interaction-contrast} test, operationalizing the classical double-dissociation criterion rather than the overly strict ``zero off-target effect'' standard. Applied to LLaMA-3.2-1B and LLaMA-3.1-8B, three of four cognitive domains pass the dissociation test across both model scales, with residual cross-task effects matching the coupled-network pattern documented in human lesion studies. Emotion fails, which we interpret as the framework correctly flagging a weak localizer rather than a failure of dissociation itself. LLMs diverge from the brain in lacking the Language--ToM coupling observed during pragmatic and narrative comprehension. These findings are an existence proof that the framework produces non-trivial, brain-comparable claims; the broader agenda is to triangulate across stronger localizers, different training regimes, and additional cognitive domains.
+
+\bibliography{references}
+\bibliographystyle{plainnat}
+
+% ============================================================
+% APPENDIX ADDITIONS — paste before \end{document}
+% ============================================================
+
+\appendix
+
+\section{Why CKA: failure of direction-based metrics}
+\label{app:metric_comparison}
+
+We evaluated three metrics for inter-network similarity on LLaMA-3.2-1B (500 samples per category, restricted to the 84 functionally selective dimensions from Scale 1): centroid difference cosines, one-vs-all LDA concept vector cosines, and pairwise CKA. For each metric, we computed all six between-network values for both the trained model and a randomly initialized control with identical architecture. A useful metric should produce qualitatively different values for trained vs.\ random models. Table~\ref{tab:metrics} reports the pairwise values.
+
+\begin{table}[h]
+\centering
+\caption{Inter-network similarity values for trained (T) and random (R) LLaMA-3.2-1B across three metrics, computed on the 84 functionally selective dimensions. Centroid difference and LDA cosines are large in magnitude for both trained and random models, with no consistent direction of difference. CKA produces low values for trained and high values for random, clearly separating the two.}
+\label{tab:metrics}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{2}{c}{Centroid diff cos} & \multicolumn{2}{c}{LDA cos} & \multicolumn{2}{c}{CKA} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+Pair & T & R & T & R & T & R \\
+\midrule
+Lang--Reas    & $-0.80$ & $-0.64$ & $-0.90$ & $-0.32$ & 0.09 & 0.25 \\
+Lang--Emo     & $ 0.73$ & $ 0.61$ & $-0.97$ & $-0.19$ & 0.06 & 0.26 \\
+Lang--ToM     & $-0.67$ & $-0.22$ & $ 0.90$ & $-0.14$ & 0.06 & 0.17 \\
+Reas--Emo     & $-0.92$ & $-0.81$ & $ 0.87$ & $-0.39$ & 0.04 & 0.13 \\
+Reas--ToM     & $ 0.43$ & $-0.35$ & $-0.98$ & $-0.53$ & 0.03 & 0.09 \\
+Emo--ToM      & $-0.66$ & $-0.21$ & $-0.90$ & $-0.28$ & 0.02 & 0.09 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Centroid difference and LDA cosines both produce large-magnitude values for both trained and random models. Their signs and magnitudes are unstable and show no systematic trained-vs-random difference. On the full $D = 2048$ dimensional space (not shown), these direction-based metrics instead produce near-zero values for both conditions due to concentration of measure: in high-dimensional spaces, any two random directions are approximately orthogonal, so cosine-based metrics report near-zero similarity regardless of training. Either way, these metrics fail to discriminate.
+
+CKA avoids this problem by operating on the $N \times N$ Gram matrix rather than comparing directions in $\mathbb{R}^D$. This makes it sensitive to the \textit{structure} of representations (which samples are similar to which) rather than to directional alignment, and allows it to detect the large difference in representational structure between trained and random models.
+
+We additionally ran a permutation test on the LDA metric (full $D = 2048$ space). Shuffling category labels and recomputing LDA directions 200 times yielded a null distribution with mean $2.4 \pm 1.1$ out of 6 pairs showing apparent dissociation ($p = 0.55$ for the observed value of 3/6). This confirms that the one-vs-all LDA construction produces near-orthogonal directions as a mathematical artifact when the number of categories is small, regardless of whether any genuine functional specialization exists.
+
+\section{Top-$k$\% sensitivity}
+\label{app:topk}
+
+The choice of $k = 1\%$ for the network mask threshold follows \citet{alkhamissi2024llm}. To verify that our results are not sensitive to this choice, we repeated the localization and CKA analyses across $k \in \{0.5, 1, 2, 5, 10\}$ on LLaMA-3.2-1B. Table~\ref{tab:topk} reports the results.
+
+\begin{table}[h]
+\centering
+\caption{Sensitivity to the top-$k$\% threshold (LLaMA-3.2-1B). Network overlap (IoU) increases with $k$ as expected, but remains low. The relative ordering of CKA pairs and the trained-vs-random gap are stable across all values of $k$.}
+\label{tab:topk}
+\small
+\begin{tabular}{lccccc}
+\toprule
+$k$\% & Dims/network & Max IoU & Lang--Reas CKA & Emo--ToM CKA & CKA range (trained) \\
+\midrule
+0.5  & 11  & 0.000 & 0.14 & 0.03 & 0.03--0.14 \\
+1.0  & 21  & 0.024 & 0.13 & 0.02 & 0.02--0.13 \\
+2.0  & 41  & 0.038 & 0.13 & 0.02 & 0.02--0.13 \\
+5.0  & 103 & 0.051 & 0.13 & 0.02 & 0.02--0.13 \\
+10.0 & 205 & 0.082 & 0.13 & 0.02 & 0.02--0.13 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+IoU increases with $k$ (from 0.000 at 0.5\% to 0.082 at 10\%), reflecting the mechanical effect of selecting more dimensions. The pairwise CKA values and their relative ordering remain stable across all thresholds. The restricted CKA (computed on only the selected dimensions) also preserves the same pattern, though at $k = 10\%$ the restricted analysis becomes less meaningful as the mask covers a substantial fraction of all dimensions.
+
+\section{Robustness analyses}
+\label{app:robustness}
+
+\subsection{CKA permutation test}
+
+To test whether the observed pattern of inter-network CKA values could arise from input statistics alone, we conducted a permutation test on LLaMA-3.1-8B. We concatenated all analysis samples ($N = 2{,}340$), shuffled domain labels while preserving group sizes, and recomputed all six pairwise CKA values. We repeated this 1,000 times to build a null distribution.
+
+The null distribution has mean CKA of $0.012 \pm 0.002$ and mean spread (max $-$ min CKA) of $0.015 \pm 0.007$. The observed mean CKA is $0.056$ and the observed spread is $0.105$. The probability of observing a spread $\geq 0.105$ under the null is $p < 0.001$, confirming that the specific ordering of pairwise CKA values (Language--Reasoning highest at 0.125, Emotion--ToM lowest at 0.019) reflects genuine structure in how the model organizes representations across domains, not an artifact of input grouping.
+
+\subsection{Mean-pooling robustness}
+
+Table~\ref{tab:mean_pooling} compares CKA values obtained with last-token pooling (main results) and mean pooling over all non-padding positions. The relative ordering is preserved, and absolute values are similar, confirming that our findings are not an artifact of the pooling strategy.
+
+\begin{table}[h]
+\centering
+\caption{Pairwise CKA under last-token vs.\ mean pooling (LLaMA-3.1-8B, last layer).}
+\label{tab:mean_pooling}
+\small
+\begin{tabular}{lcc}
+\toprule
+Pair & Last-token & Mean pooling \\
+\midrule
+Lang--Reas    & 0.125 & 0.140 \\
+Lang--Emo     & 0.064 & 0.129 \\
+Lang--ToM     & 0.052 & 0.052 \\
+Reas--Emo     & 0.045 & 0.056 \\
+Reas--ToM     & 0.033 & 0.019 \\
+Emo--ToM      & 0.019 & 0.025 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Scale 1 selectivity is preserved or strengthened under mean pooling: language mean $|t|$ increases from 57.0 to 61.8, and maximum pairwise IoU remains near zero.
+
+\subsection{Scale 3 threshold and sample-size sensitivity}
+
+Table~\ref{tab:threshold} shows that small-world topology ($\sigma > 1$) and community-task alignment (NMI $> 0$) hold across edge-density thresholds from 90th to 99th percentile and under downsampling to 240 samples per domain.
+
+\begin{table}[h]
+\centering
+\caption{Scale 3 sensitivity to graph threshold and sample size (LLaMA-3.1-8B).}
+\label{tab:threshold}
+\small
+\begin{tabular}{lccc}
+\toprule
+Condition & Edges & NMI & $\sigma$ \\
+\midrule
+90th percentile   & 100{,}182 & 0.11 & 3.40 \\
+95th percentile   & 50{,}091  & 0.20 & 3.26 \\
+99th percentile   & 10{,}019  & 0.27 & 3.70 \\
+\midrule
+Downsample to 240 & 50{,}093  & 0.17 & 3.89 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{IoU chance baseline}
+
+Under a hypergeometric null model where each network independently selects $k = 41$ dimensions (top 1\%) from $D = 4{,}096$, the expected IoU is 0.005 and $P(\text{IoU} = 0) = 0.67$. The 99th percentile of the null IoU distribution is 0.026. The observed maximum IoU of 0.025 is at the boundary of this null, suggesting marginal but not substantial overlap.
+
+\section{GoEmotions localizer and planned appraisal-vignette follow-up}
+\label{app:emotion_followup}
+
+\paragraph{Why our GoEmotions localizer is weak.}
+Our emotion localizer contrasts GoEmotions \citep{demszky2020goemotions} emotional vs.\ neutral texts. We report its results in the main text because it is the simplest possible off-the-shelf emotion contrast, but we diagnose three specific weaknesses. First, it is a \textit{stimulus-property} contrast (does this text contain emotion vocabulary?) rather than a \textit{task-structured} inference contrast (given a scenario, what emotion would a character feel?). The top-$1\%$ dimensions it selects may therefore localize emotion-\textit{lexicon detectors} rather than emotion-\textit{inference} machinery. Second, length, syntax, and punctuation differ between emotional and neutral texts, introducing stimulus-level confounds of the kind identified by \citet{hadidi2025illusions} for encoding models. Third, \citet{tigges2023sentiment} show that sentiment in transformers concentrates at intermediate punctuation and entity tokens via a ``summarization motif''; last-token probing at emotion words may miss the representation.
+
+\paragraph{Planned replacement.}
+\citet{tak2025mechanistic} use appraisal-theory-matched scenario-emotion vignettes (``Character X did Y. They felt \_\_\_'') with minimal pairs that differ only on specific appraisal dimensions (e.g., self-agency for guilt vs.\ sadness). They find emotion representations localize to mid-layer multi-head attention (peak around layer 9 in LLaMA-3.2-1B) and permit compositional causal steering. We plan to substitute this design for GoEmotions in a follow-up. We expect (i) stronger Scale-1 selectivity and more distinct per-layer peaks, (ii) sharper localization to attention sublayers rather than the residual stream, and (iii) non-trivial causal steering effects absent under GoEmotions.
+
+\paragraph{On the four-network analogy for emotion.}
+Independently of localizer quality, modern neuroscience does not support a single discrete emotion network \citep{lindquist2012brain}. Emotion inference in the brain is distributed, overlaps with mentalizing (ToM) and salience systems, and is highly context-dependent. If a stronger emotion localizer still reveals partial overlap with our ToM network and with salience-like graph neighborhoods in Scale 3, that is a prediction of modern constructionist accounts---not a failure of the framework.
+
+\section{Interaction contrast across the full $k$ sweep}
+\label{app:ic_sweep}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/fig8_ic_sweep_all_domains.png}
+\caption{Interaction contrast $\text{IC}$ vs.\ ablation budget $k$ for all four domains, both model scales. Solid lines with circle markers: trained models (1B orange, 8B blue). Dashed lines with square markers: random-init baselines (desaturated). Error bars show bootstrap $95\%$ CI over fragility estimation; open circles mark $k$ values where $\text{IC}>0$ with permutation $p<.01$. Random baselines hug zero across the sweep; the few stray random passes cluster at the same configurations flagged in Appendix~\ref{app:random_baseline_fp} (1B-random at large $k$, 8B-random at small-to-mid $k$ on Emotion/Reasoning). Note the scale difference: ToM on 8B reaches $\text{IC}{>}{+}0.6$ while 1B stays under $+0.10$ at all $k$. Emotion is negative across most $k$ on both trained models; its isolated large-$k$ positive spikes coincide with the random-baseline false-positive configurations and are not dissociation signal.}
+\label{fig:ic_sweep_all}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.7\textwidth]{figures/fig9_fragility_scaling.png}
+\caption{Task fragility ($\overline{\Delta L_{\text{random}}}$ averaged across test domains) vs.\ $k/D$ ratio on both models. At matched $k/D$, the 1B model's random-ablation damage is roughly $3$--$5\times$ the 8B model's, reflecting greater network redundancy in the larger model. The wider ToM operating window on 8B (Figure~\ref{fig:cross_task}C) is consistent with this: dissociation signal survives larger ablations before catastrophic loss dominates.}
+\label{fig:fragility}
+\end{figure}
+
+\section{Random-baseline false positives}
+\label{app:random_baseline_fp}
+
+Across the ten tested $k$ values on random-init controls (1B-random and 8B-random), a small number of cells reach $p<.01$ by permutation test: 1B-random shows positive passes at $k=500$ (reasoning, emotion) and $k=1000$ (language); 8B-random shows positive passes at $k=5$--$20$ (emotion) and $k=50$--$100$ (reasoning). These configurations share two features: (i) the IC magnitudes are small ($<0.11$), much smaller than the trained-model passes ($+0.22$--$+0.62$ for ToM 8B), and (ii) they cluster at specific $k$ ranges that are in the tail of the fragility sweep. We interpret them as expected false-positive rates from 10 tested $k\times$ 4 domains $=$ 40 cells per model under an $\alpha{=}.01$ criterion, plus a mild inflation from pooling random-run samples across ablation domains. Crucially, no domain on a random-init model passes in both models at the same $k$; the ToM pattern on trained 8B passes at six consecutive $k$ values with large IC, which is not compatible with chance.
+
+\end{document}
