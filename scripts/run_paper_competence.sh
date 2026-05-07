@@ -154,7 +154,6 @@ record_status() {
 run_competence() {
   local config="$1"
   local tag="$2"
-  local estimate="$3"
   local out_json="outputs/results/${tag}/behavioral_competence.json"
   local log_file="${LOG_DIR}/${tag}.log"
   local started
@@ -162,7 +161,6 @@ run_competence() {
 
   echo "================================================================================"
   echo "Model: $tag"
-  echo "Estimate: $estimate"
   echo "Config: $config"
   echo "Output: $out_json"
 
@@ -217,9 +215,9 @@ run_competence() {
   return "$exit_code"
 }
 
-while IFS='|' read -r config tag estimate; do
+while IFS='|' read -r config tag; do
   [[ -z "$config" || "$config" == \#* ]] && continue
-  if run_competence "$config" "$tag" "$estimate"; then
+  if run_competence "$config" "$tag"; then
     :
   else
     exit_code="$?"
@@ -231,27 +229,26 @@ while IFS='|' read -r config tag estimate; do
     fi
   fi
 done <<'MODELS'
-configs/models/qwen25_0p5b.yaml|Qwen2.5-0.5B_n500_prontoqa_bigtom|3-8 min
-configs/models/qwen25_0p5b_instruct.yaml|Qwen2.5-0.5B-Instruct_n500_prontoqa_bigtom|3-8 min
-configs/models/qwen25_1p5b.yaml|Qwen2.5-1.5B_n500_prontoqa_bigtom|5-12 min
-configs/models/qwen25_1p5b_instruct.yaml|Qwen2.5-1.5B-Instruct_n500_prontoqa_bigtom|5-12 min
-configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|8-18 min
-configs/models/qwen25_3b_instruct.yaml|Qwen2.5-3B-Instruct_n500_prontoqa_bigtom|8-18 min
-configs/models/qwen25_7b.yaml|Qwen2.5-7B_n500_prontoqa_bigtom|15-35 min
-configs/models/qwen25_7b_instruct.yaml|Qwen2.5-7B-Instruct_n500_prontoqa_bigtom|15-35 min
-configs/models/qwen25_14b.yaml|Qwen2.5-14B_n500_prontoqa_bigtom|35-80 min
-configs/models/qwen25_14b_instruct.yaml|Qwen2.5-14B-Instruct_n500_prontoqa_bigtom|35-80 min
-configs/models/llama32_1b.yaml|Llama-3.2-1B_n500_prontoqa_bigtom|4-10 min
-configs/models/llama32_1b_instruct.yaml|Llama-3.2-1B-Instruct_n500_prontoqa_bigtom|4-10 min
-configs/models/llama32_3b.yaml|Llama-3.2-3B_n500_prontoqa_bigtom|8-18 min
-configs/models/llama32_3b_instruct.yaml|Llama-3.2-3B-Instruct_n500_prontoqa_bigtom|8-18 min
-configs/models/llama31_8b.yaml|Llama-3.1-8B_n500_prontoqa_bigtom|20-45 min
-configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom|20-45 min
+configs/models/qwen25_0p5b.yaml|Qwen2.5-0.5B_n500_prontoqa_bigtom
+configs/models/qwen25_0p5b_instruct.yaml|Qwen2.5-0.5B-Instruct_n500_prontoqa_bigtom
+configs/models/qwen25_1p5b.yaml|Qwen2.5-1.5B_n500_prontoqa_bigtom
+configs/models/qwen25_1p5b_instruct.yaml|Qwen2.5-1.5B-Instruct_n500_prontoqa_bigtom
+configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom
+configs/models/qwen25_3b_instruct.yaml|Qwen2.5-3B-Instruct_n500_prontoqa_bigtom
+configs/models/qwen25_7b.yaml|Qwen2.5-7B_n500_prontoqa_bigtom
+configs/models/qwen25_7b_instruct.yaml|Qwen2.5-7B-Instruct_n500_prontoqa_bigtom
+configs/models/qwen25_14b.yaml|Qwen2.5-14B_n500_prontoqa_bigtom
+configs/models/qwen25_14b_instruct.yaml|Qwen2.5-14B-Instruct_n500_prontoqa_bigtom
+configs/models/llama32_1b.yaml|Llama-3.2-1B_n500_prontoqa_bigtom
+configs/models/llama32_1b_instruct.yaml|Llama-3.2-1B-Instruct_n500_prontoqa_bigtom
+configs/models/llama32_3b.yaml|Llama-3.2-3B_n500_prontoqa_bigtom
+configs/models/llama32_3b_instruct.yaml|Llama-3.2-3B-Instruct_n500_prontoqa_bigtom
+configs/models/llama31_8b.yaml|Llama-3.1-8B_n500_prontoqa_bigtom
+configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom
 MODELS
 
 echo
 echo "Done. CSV files are next to each model's behavioral_competence.json."
-echo "Full serial estimate: 4-9 hours, depending on GPU and cache."
 if [[ "${#FAILED_MODELS[@]}" -gt 0 ]]; then
   echo
   echo "Failed models:"

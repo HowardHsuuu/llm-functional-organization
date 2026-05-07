@@ -3,12 +3,14 @@ import torch
 
 from brainlike_eval.config import run_tag
 from brainlike_eval.data.loaders import (
+    load_benchmark_sets,
     load_bigtom_analysis,
     load_emotion_analysis,
     load_envent_appraisal_localizer,
     prontoqa_sample_from_item,
 )
-from brainlike_eval.evaluation import choice_log_likelihoods
+from brainlike_eval.data.schemas import Sample
+from brainlike_eval.evaluation import choice_log_likelihoods, evaluate_forced_choice_samples
 from brainlike_eval.phases.causal import mean_values_by_layer_unit, random_layer_units_like, rank_dims, rank_layer_units
 from brainlike_eval.phases.contrastive import _split_localizer_indices
 from brainlike_eval.phases.geometry import linear_cka
@@ -386,6 +388,71 @@ def test_choice_log_likelihood_scores_answer_suffixes():
     assert scores[0][0]["choice"] == "A"
     assert scores[0][0]["score"] > scores[0][1]["score"]
     assert scores[0][0]["token_count"] == scores[0][1]["token_count"]
+
+
+def test_forced_choice_samples_report_accuracy_and_margin():
+    class DummyTokenizer:
+        pad_token_id = 0
+        eos_token_id = 0
+
+        def __call__(self, text, add_special_tokens=True):
+            ids = [1] if add_special_tokens else []
+            ids.extend((ord(char) % 50) + 2 for char in text)
+            return {"input_ids": ids}
+
+    class DummyModel(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.anchor = torch.nn.Parameter(torch.zeros(()))
+
+        def forward(self, input_ids=None, attention_mask=None):
+            del attention_mask
+            batch, length = input_ids.shape
+            logits = torch.zeros(batch, length, 64, device=input_ids.device)
+            logits[..., (ord("A") % 50) + 2] = 3.0
+            return type("Output", (), {"logits": logits})
+
+    samples = [
+        Sample(
+            text="Question: pick one.\nAnswer:",
+            category="reasoning",
+            meta={"answer": "A", "options": {"A": "true", "B": "false"}},
+        )
+    ]
+    result = evaluate_forced_choice_samples(
+        DummyModel(),
+        DummyTokenizer(),
+        "reasoning",
+        samples,
+        max_length=64,
+        keep_examples=1,
+    )
+    assert result["accuracy"] == 1.0
+    assert result["mean_margin"] > 0
+    assert result["examples"][0]["correct"] is True
+
+
+def test_benchmark_loader_only_loads_requested_domains(monkeypatch):
+    import brainlike_eval.data.loaders as loaders
+
+    called = []
+
+    def boom_language(*args, **kwargs):
+        raise AssertionError("language benchmark should not load when language is not requested")
+
+    def fake_reasoning(*args, **kwargs):
+        called.append("reasoning")
+        return [Sample(text="Reasoning", category="reasoning", meta={"answer": "A", "options": {"A": "yes", "B": "no"}})]
+
+    monkeypatch.setattr(loaders, "load_language_benchmark", boom_language)
+    monkeypatch.setattr(loaders, "load_reasoning_analysis", fake_reasoning)
+    config = {
+        "data": {"samples_per_category": 1, "debug_samples": 1, "seed": 0},
+        "prompts": {"emotion": ""},
+    }
+    out = load_benchmark_sets(config, domains=["reasoning"])
+    assert list(out) == ["reasoning"]
+    assert called == ["reasoning"]
 
 
 def test_domain_rsa_detects_domain_structure():

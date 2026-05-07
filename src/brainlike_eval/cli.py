@@ -10,11 +10,12 @@ from pathlib import Path
 import numpy as np
 
 from brainlike_eval.config import load_config, output_dirs, phase_list, run_tag
-from brainlike_eval.data.loaders import EKMAN, ENVENT_EMOTIONS, load_analysis_sets, load_localizers
-from brainlike_eval.evaluation import choice_log_likelihoods, texts_from_config
+from brainlike_eval.data.loaders import load_analysis_sets, load_localizers
+from brainlike_eval.evaluation import accepted_answers, evaluate_forced_choice_samples, texts_from_config
 from brainlike_eval.io import ensure_dir, load_json, save_json
 from brainlike_eval.models.hidden_states import load_model_and_tokenizer
 from brainlike_eval.phases.causal import run_causal_suite
+from brainlike_eval.phases.benchmark import run_benchmark_causal_validation
 from brainlike_eval.phases.contrastive import run_contrastive_causal_validation
 from brainlike_eval.phases.directions import run_directional_localization
 from brainlike_eval.phases.dissociation import extract_cross_task_matrix
@@ -364,6 +365,57 @@ def contrastive_causal_command(args: argparse.Namespace) -> None:
     logging.info("contrastive validation domains: %s", ", ".join(result.get("domains", {}).keys()))
 
 
+def benchmark_causal_command(args: argparse.Namespace) -> None:
+    config = load_config(args.config)
+    if args.outputs_dir:
+        config["paths"]["outputs_dir"] = args.outputs_dir
+    hidden_dir = Path(args.hidden_states_dir)
+    results_dir = Path(args.results_dir)
+    output_dir = Path(args.output_dir) if args.output_dir else results_dir / "benchmark_validation_layer_unit"
+    localizer_hs = load_localizer_arrays(hidden_dir)
+    analysis_hs = load_analysis_arrays(hidden_dir)
+    _require_localizer_arrays(localizer_hs, context=f"hidden states at {hidden_dir}")
+    if not analysis_hs:
+        raise KeyError(f"Missing analysis arrays in hidden states at {hidden_dir}")
+
+    methods = _csv(args.localizer_methods) if args.localizer_methods else [
+        "layer_unit_abs_t",
+        "layer_unit_signed_t",
+        "layer_unit_dim",
+    ]
+    _validate_localizer_methods(methods)
+    domains = _csv(args.domains) if args.domains else ["reasoning", "emotion", "tom"]
+    _validate_domains(domains)
+    model, tokenizer = load_model_and_tokenizer(
+        config["model"]["name"],
+        dtype=config["model"]["dtype"],
+        random_init=args.random_init,
+        output_hidden_states=False,
+    )
+    phase4_cfg = config.get("phase4", {})
+    result = run_benchmark_causal_validation(
+        model,
+        tokenizer,
+        config,
+        localizer_hs,
+        analysis_hs,
+        output_dir,
+        domains=domains,
+        localizer_methods=methods,
+        k_values=[int(x) for x in _csv(args.k_values)] if args.k_values else phase4_cfg.get("k_values", [10, 20, 50, 100, 200]),
+        n_random=args.n_random if args.n_random is not None else phase4_cfg.get("n_random", 5),
+        max_length=args.max_length or config["model"]["max_seq_length"],
+        batch_size=args.batch_size or phase4_cfg.get("batch_size", config["model"]["batch_size"]),
+        choice_normalization=args.choice_normalization,
+        score_metric=args.score_metric,
+        max_eval_samples=args.max_eval_samples,
+        seed=args.seed,
+        debug=args.debug,
+    )
+    logging.info("wrote benchmark causal validation to %s", output_dir)
+    logging.info("benchmark validation domains: %s", ", ".join(result.get("domains", {}).keys()))
+
+
 def competence_command(args: argparse.Namespace) -> None:
     config = load_config(args.config)
     if args.outputs_dir:
@@ -394,7 +446,7 @@ def competence_command(args: argparse.Namespace) -> None:
         samples = analysis_sets.get(domain, [])
         if not samples:
             raise ValueError(f"No analysis samples found for requested competence domain {domain!r}")
-        labeled = [sample for sample in samples if _accepted_answers(domain, sample)]
+        labeled = [sample for sample in samples if accepted_answers(domain, sample)]
         labeled = labeled[: args.max_samples]
         if not labeled:
             if domain != "language":
@@ -450,60 +502,16 @@ def _forced_choice_competence(
     choice_normalization: str,
     keep_examples: int,
 ) -> dict:
-    candidate_sets = [_choice_candidates(domain, sample, samples) for sample in samples]
-    prompts_and_choices = [
-        (sample.text, [candidate["score_text"] for candidate in candidates])
-        for sample, candidates in zip(samples, candidate_sets)
-    ]
-    scored_sets = choice_log_likelihoods(
+    return evaluate_forced_choice_samples(
         model,
         tokenizer,
-        prompts_and_choices,
+        domain,
+        samples,
         max_length=max_length,
         batch_size=batch_size,
         normalize=choice_normalization,
+        keep_examples=keep_examples,
     )
-    rows = []
-    correct = 0
-    for sample, candidates, scored in zip(samples, candidate_sets, scored_sets):
-        scored_by_index = {int(row["choice_index"]): row for row in scored}
-        merged = []
-        for idx, candidate in enumerate(candidates):
-            score = scored_by_index[idx]
-            merged.append(
-                {
-                    "label": candidate["label"],
-                    "text": candidate["text"],
-                    "score_text": candidate["score_text"],
-                    "correct_candidate": candidate["correct"],
-                    "score": score["score"],
-                    "sum_logprob": score["sum_logprob"],
-                    "avg_logprob": score["avg_logprob"],
-                    "token_count": score["token_count"],
-                }
-            )
-        prediction = max(merged, key=lambda row: float(row["score"]))
-        hit = bool(prediction["correct_candidate"])
-        correct += int(hit)
-        rows.append(
-            {
-                "prompt": sample.text,
-                "prediction": prediction["label"],
-                "prediction_text": prediction["text"],
-                "accepted_answers": _accepted_answers(domain, sample),
-                "correct": hit,
-                "candidates": merged,
-                "meta": sample.meta,
-            }
-        )
-    return {
-        "n": len(rows),
-        "accuracy": float(correct / max(1, len(rows))),
-        "correct": correct,
-        "scoring": "forced_choice",
-        "choice_normalization": choice_normalization,
-        "examples": rows[:keep_examples],
-    }
 
 
 def _generation_competence(
@@ -529,7 +537,7 @@ def _generation_competence(
     rows = []
     correct = 0
     for sample, continuation in zip(samples, continuations):
-        accepted = _accepted_answers(domain, sample)
+        accepted = accepted_answers(domain, sample)
         prediction = _parse_prediction(domain, continuation, sample)
         hit = _prediction_matches(prediction, accepted)
         correct += int(hit)
@@ -973,112 +981,6 @@ def _generate_continuations(
     return out
 
 
-def _choice_candidates(domain: str, sample, domain_samples: list) -> list[dict[str, object]]:
-    if domain == "reasoning":
-        return _labeled_option_candidates(domain, sample, score_labels=True)
-    if domain == "emotion":
-        answer = str(sample.meta.get("emotion_label") or sample.meta.get("ekman_label") or "").strip()
-        if not answer:
-            raise ValueError("Emotion forced-choice sample is missing emotion_label/ekman_label.")
-        labels = EKMAN if sample.meta.get("ekman_label") else ENVENT_EMOTIONS
-        return [
-            {
-                "label": label,
-                "text": label,
-                "score_text": label,
-                "correct": _normalize_answer(label) == _normalize_answer(answer),
-            }
-            for label in labels
-        ]
-    if domain == "tom":
-        return _tom_choice_candidates(sample, domain_samples)
-    raise ValueError(f"Forced-choice competence is not defined for domain {domain!r}")
-
-
-def _labeled_option_candidates(domain: str, sample, *, score_labels: bool) -> list[dict[str, object]]:
-    options = sample.meta.get("options") or {}
-    if not isinstance(options, dict) or len(options) < 2:
-        raise ValueError(f"{domain} forced-choice sample must provide at least two options in metadata.")
-    answer = str(sample.meta.get("answer", "")).strip()
-    if not answer:
-        raise ValueError(f"{domain} forced-choice sample is missing answer in metadata.")
-    out = []
-    for label in sorted(options):
-        option_text = str(options[label]).strip()
-        label_text = str(label).strip()
-        if not label_text or not option_text:
-            raise ValueError(f"{domain} forced-choice options must have non-empty labels and text.")
-        correct = (
-            _normalize_answer(answer) == _normalize_answer(label_text)
-            or _normalize_answer(answer) == _normalize_answer(option_text)
-        )
-        out.append(
-            {
-                "label": label_text,
-                "text": option_text,
-                "score_text": label_text if score_labels else option_text,
-                "correct": correct,
-            }
-        )
-    if not any(bool(row["correct"]) for row in out):
-        raise ValueError(f"{domain} forced-choice answer {answer!r} does not match any candidate option.")
-    return out
-
-
-def _tom_choice_candidates(sample, domain_samples: list) -> list[dict[str, object]]:
-    source = str(sample.meta.get("source", ""))
-    options = sample.meta.get("options") or {}
-    if isinstance(options, dict) and len(options) >= 2:
-        # Social IQa prompts request a label. BigToM prompts do not show labels, so
-        # score the answer strings directly.
-        score_labels = source == "social_iqa"
-        return _labeled_option_candidates("tom", sample, score_labels=score_labels)
-
-    answer = str(sample.meta.get("answer", "")).strip()
-    answer_norm = _normalize_answer(answer)
-    if answer_norm in {"yes", "no"}:
-        labels = ["yes", "no"]
-    elif answer_norm in {"true", "false"}:
-        labels = ["true", "false"]
-    else:
-        raise ValueError(
-            "ToM forced-choice sample has no explicit options and is not a known binary yes/no or true/false item. "
-            f"source={source!r}, answer={answer!r}"
-        )
-    del domain_samples
-    return [
-        {
-            "label": label,
-            "text": label,
-            "score_text": label,
-            "correct": _normalize_answer(label) == answer_norm,
-        }
-        for label in labels
-    ]
-
-
-def _accepted_answers(domain: str, sample) -> list[str]:
-    meta = sample.meta
-    if domain == "reasoning":
-        answer = str(meta.get("answer", "")).strip()
-        options = meta.get("options") or {}
-        accepted = [answer]
-        if answer in options:
-            accepted.append(str(options[answer]))
-        return [value for value in accepted if value]
-    if domain == "emotion":
-        answer = str(meta.get("emotion_label") or meta.get("ekman_label") or "").strip()
-        return [answer] if answer else []
-    if domain == "tom":
-        answer = str(meta.get("answer", "")).strip()
-        options = meta.get("options") or {}
-        accepted = [answer]
-        if answer in options:
-            accepted.append(str(options[answer]))
-        return [value for value in accepted if value]
-    return []
-
-
 def _parse_prediction(domain: str, continuation: str, sample) -> str:
     text = continuation.strip()
     if domain == "reasoning":
@@ -1255,6 +1157,26 @@ def build_parser() -> argparse.ArgumentParser:
     contrastive.add_argument("--debug", action="store_true")
     contrastive.add_argument("--random-init", action="store_true")
     contrastive.set_defaults(func=contrastive_causal_command)
+
+    benchmark = sub.add_parser("benchmark-causal")
+    benchmark.add_argument("--config", default="configs/default.yaml")
+    benchmark.add_argument("--hidden-states-dir", required=True)
+    benchmark.add_argument("--results-dir", required=True)
+    benchmark.add_argument("--output-dir", default=None)
+    benchmark.add_argument("--outputs-dir", default=None)
+    benchmark.add_argument("--domains", default="reasoning,emotion,tom")
+    benchmark.add_argument("--localizer-methods", default="layer_unit_abs_t,layer_unit_signed_t,layer_unit_dim")
+    benchmark.add_argument("--k-values", default=None)
+    benchmark.add_argument("--n-random", type=int, default=None)
+    benchmark.add_argument("--choice-normalization", choices=["avg_logprob", "sum_logprob"], default="avg_logprob")
+    benchmark.add_argument("--score-metric", choices=["mean_margin", "accuracy"], default="mean_margin")
+    benchmark.add_argument("--max-eval-samples", type=int, default=100)
+    benchmark.add_argument("--max-length", type=int, default=None)
+    benchmark.add_argument("--batch-size", type=int, default=None)
+    benchmark.add_argument("--seed", type=int, default=42)
+    benchmark.add_argument("--debug", action="store_true")
+    benchmark.add_argument("--random-init", action="store_true")
+    benchmark.set_defaults(func=benchmark_causal_command)
 
     competence = sub.add_parser("competence")
     competence.add_argument("--config", default="configs/default.yaml")

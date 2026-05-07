@@ -40,12 +40,6 @@ Options:
 
 Environment:
   PYTHON              Python executable. Default: python
-
-Approximate serial time:
-  qwen3b controls:       2-4 hours
-  qwen14b_i controls:    7-14 hours
-  llama8b_i controls:    3.5-8 hours
-  all controls:          12.5-26 hours
 EOF
 }
 
@@ -176,7 +170,6 @@ run_null_localizer() {
   local tag="$4"
   local suffix="$5"
   local control_type="$6"
-  local estimate="$7"
 
   selected_case "$case_id" || return 0
 
@@ -190,7 +183,6 @@ run_null_localizer() {
 
   echo "================================================================================"
   echo "Job: $job_id"
-  echo "Estimate: $estimate"
   echo "Control type: $control_type"
   echo "Config: $config"
   echo "Hidden states: $hidden_dir"
@@ -247,7 +239,6 @@ run_heldout_k() {
   local config="$3"
   local tag="$4"
   local suffix="$5"
-  local estimate="$6"
 
   selected_case "$case_id" || return 0
 
@@ -261,7 +252,6 @@ run_heldout_k() {
 
   echo "================================================================================"
   echo "Job: $job_id"
-  echo "Estimate: $estimate"
   echo "Config: $config"
   echo "Hidden states: $hidden_dir"
   echo "Results: $results_dir"
@@ -336,14 +326,14 @@ echo
 
 validate_only
 
-while IFS='|' read -r kind case_id job_id config tag suffix control_type estimate; do
+while IFS='|' read -r kind case_id job_id config tag suffix control_type; do
   [[ -z "$kind" || "$kind" == \#* ]] && continue
   if domain_swap_job "$job_id" && [[ "$INCLUDE_DOMAIN_SWAP" -eq 0 ]]; then
     record_status "$kind" "$case_id" "$job_id" "skipped" 0 0 "${LOG_DIR}/${job_id}.log" "domain-swap skipped; pass --include-domain-swap to run"
     continue
   fi
   if [[ "$kind" == "null" ]]; then
-    if run_null_localizer "$case_id" "$job_id" "$config" "$tag" "$suffix" "$control_type" "$estimate"; then
+    if run_null_localizer "$case_id" "$job_id" "$config" "$tag" "$suffix" "$control_type"; then
       :
     else
       exit_code="$?"
@@ -355,7 +345,7 @@ while IFS='|' read -r kind case_id job_id config tag suffix control_type estimat
       fi
     fi
   elif [[ "$kind" == "heldout" ]]; then
-    if run_heldout_k "$case_id" "$job_id" "$config" "$tag" "$suffix" "$estimate"; then
+    if run_heldout_k "$case_id" "$job_id" "$config" "$tag" "$suffix"; then
       :
     else
       exit_code="$?"
@@ -371,13 +361,13 @@ while IFS='|' read -r kind case_id job_id config tag suffix control_type estimat
     exit 2
   fi
 done <<'JOBS'
-null|qwen3b|qwen3b_shuffled|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|__shuffled_labels|shuffled-labels|35-75 min
-null|qwen3b|qwen3b_domain_swap|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|__domain_swap|domain-swap|opt-in; 2-6 hours
-heldout|qwen3b|qwen3b_heldout_k|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|__heldout_k||45-100 min
-null|qwen14b_i|qwen14b_i_shuffled|configs/models/qwen25_14b_instruct.yaml|Qwen2.5-14B-Instruct_n500_prontoqa_bigtom|__shuffled_labels|shuffled-labels|3-6 hours
-heldout|qwen14b_i|qwen14b_i_heldout_k|configs/models/qwen25_14b_instruct.yaml|Qwen2.5-14B-Instruct_n500_prontoqa_bigtom|__heldout_k||4-8 hours
-null|llama8b_i|llama8b_i_shuffled|configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom|__shuffled_labels|shuffled-labels|1.5-3.5 hours
-heldout|llama8b_i|llama8b_i_heldout_k|configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom|__heldout_k||2-4.5 hours
+null|qwen3b|qwen3b_shuffled|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|__shuffled_labels|shuffled-labels
+null|qwen3b|qwen3b_domain_swap|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|__domain_swap|domain-swap
+heldout|qwen3b|qwen3b_heldout_k|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|__heldout_k|
+null|qwen14b_i|qwen14b_i_shuffled|configs/models/qwen25_14b_instruct.yaml|Qwen2.5-14B-Instruct_n500_prontoqa_bigtom|__shuffled_labels|shuffled-labels
+heldout|qwen14b_i|qwen14b_i_heldout_k|configs/models/qwen25_14b_instruct.yaml|Qwen2.5-14B-Instruct_n500_prontoqa_bigtom|__heldout_k|
+null|llama8b_i|llama8b_i_shuffled|configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom|__shuffled_labels|shuffled-labels
+heldout|llama8b_i|llama8b_i_heldout_k|configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom|__heldout_k|
 JOBS
 
 if [[ "${#FAILED_JOBS[@]}" -gt 0 ]]; then

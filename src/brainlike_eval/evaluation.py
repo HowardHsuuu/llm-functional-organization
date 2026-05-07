@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import re
 from typing import Iterable
 
 import numpy as np
 import torch
 
-from brainlike_eval.data.loaders import CATEGORIES, load_analysis_sets
+from brainlike_eval.data.loaders import CATEGORIES, EKMAN, ENVENT_EMOTIONS, load_analysis_sets
 
 
 def texts_from_config(config: dict, *, debug: bool = False, max_per_domain: int | None = None) -> dict[str, list[str]]:
@@ -178,11 +179,200 @@ def choice_log_likelihoods(
     return grouped
 
 
+def evaluate_forced_choice_samples(
+    model,
+    tokenizer,
+    domain: str,
+    samples: list,
+    *,
+    max_length: int = 512,
+    batch_size: int = 16,
+    normalize: str = "avg_logprob",
+    keep_examples: int = 0,
+) -> dict:
+    """Evaluate labeled forced-choice samples with conditional likelihood scores."""
+    candidate_sets = [choice_candidates(domain, sample, samples) for sample in samples]
+    prompts_and_choices = [
+        (str(sample.text), [str(candidate["score_text"]) for candidate in candidates])
+        for sample, candidates in zip(samples, candidate_sets)
+    ]
+    scored_sets = choice_log_likelihoods(
+        model,
+        tokenizer,
+        prompts_and_choices,
+        max_length=max_length,
+        batch_size=batch_size,
+        normalize=normalize,
+    )
+    rows = []
+    correct = 0
+    margins = []
+    for sample, candidates, scored in zip(samples, candidate_sets, scored_sets):
+        scored_by_index = {int(row["choice_index"]): row for row in scored}
+        merged = []
+        correct_scores = []
+        incorrect_scores = []
+        for idx, candidate in enumerate(candidates):
+            score = scored_by_index[idx]
+            is_correct = bool(candidate["correct"])
+            numeric_score = float(score["score"])
+            merged.append(
+                {
+                    "label": candidate["label"],
+                    "text": candidate["text"],
+                    "score_text": candidate["score_text"],
+                    "correct_candidate": is_correct,
+                    "score": numeric_score,
+                    "sum_logprob": float(score["sum_logprob"]),
+                    "avg_logprob": float(score["avg_logprob"]),
+                    "token_count": int(score["token_count"]),
+                }
+            )
+            if is_correct:
+                correct_scores.append(numeric_score)
+            else:
+                incorrect_scores.append(numeric_score)
+        if not correct_scores or not incorrect_scores:
+            raise ValueError(f"Forced-choice sample for {domain!r} must have at least one correct and one incorrect option.")
+        prediction = max(merged, key=lambda row: float(row["score"]))
+        hit = bool(prediction["correct_candidate"])
+        margin = float(max(correct_scores) - max(incorrect_scores))
+        correct += int(hit)
+        margins.append(margin)
+        rows.append(
+            {
+                "prompt": str(sample.text),
+                "prediction": prediction["label"],
+                "prediction_text": prediction["text"],
+                "accepted_answers": accepted_answers(domain, sample),
+                "correct": hit,
+                "margin": margin,
+                "candidates": merged,
+                "meta": getattr(sample, "meta", {}),
+            }
+        )
+    return {
+        "n": len(rows),
+        "accuracy": float(correct / max(1, len(rows))),
+        "correct": int(correct),
+        "mean_margin": float(np.mean(margins)) if margins else 0.0,
+        "scoring": "forced_choice",
+        "choice_normalization": normalize,
+        "examples": rows[:keep_examples],
+    }
+
+
+def choice_candidates(domain: str, sample, domain_samples: list | None = None) -> list[dict[str, object]]:
+    if domain == "language":
+        return _labeled_option_candidates(domain, sample, score_labels=False)
+    if domain == "reasoning":
+        return _labeled_option_candidates(domain, sample, score_labels=True)
+    if domain == "emotion":
+        answer = str(sample.meta.get("emotion_label") or sample.meta.get("ekman_label") or "").strip()
+        if not answer:
+            raise ValueError("Emotion forced-choice sample is missing emotion_label/ekman_label.")
+        labels = EKMAN if sample.meta.get("ekman_label") else ENVENT_EMOTIONS
+        return [
+            {
+                "label": label,
+                "text": label,
+                "score_text": label,
+                "correct": _normalize_answer(label) == _normalize_answer(answer),
+            }
+            for label in labels
+        ]
+    if domain == "tom":
+        return _tom_choice_candidates(sample, domain_samples or [])
+    raise ValueError(f"Forced-choice scoring is not defined for domain {domain!r}")
+
+
+def accepted_answers(domain: str, sample) -> list[str]:
+    meta = sample.meta
+    if domain in {"language", "reasoning", "tom"}:
+        answer = str(meta.get("answer", "")).strip()
+        options = meta.get("options") or {}
+        accepted = [answer]
+        if answer in options:
+            accepted.append(str(options[answer]))
+        return [value for value in accepted if value]
+    if domain == "emotion":
+        answer = str(meta.get("emotion_label") or meta.get("ekman_label") or "").strip()
+        return [answer] if answer else []
+    return []
+
+
 def _answer_suffix(choice: str) -> str:
     choice = str(choice).strip()
     if not choice:
         raise ValueError("Forced-choice candidates must be non-empty strings.")
     return " " + choice
+
+
+def _labeled_option_candidates(domain: str, sample, *, score_labels: bool) -> list[dict[str, object]]:
+    options = sample.meta.get("options") or {}
+    if not isinstance(options, dict) or len(options) < 2:
+        raise ValueError(f"{domain} forced-choice sample must provide at least two options in metadata.")
+    answer = str(sample.meta.get("answer", "")).strip()
+    if not answer:
+        raise ValueError(f"{domain} forced-choice sample is missing answer in metadata.")
+    out = []
+    for label in sorted(options):
+        option_text = str(options[label]).strip()
+        label_text = str(label).strip()
+        if not label_text or not option_text:
+            raise ValueError(f"{domain} forced-choice options must have non-empty labels and text.")
+        correct = (
+            _normalize_answer(answer) == _normalize_answer(label_text)
+            or _normalize_answer(answer) == _normalize_answer(option_text)
+        )
+        out.append(
+            {
+                "label": label_text,
+                "text": option_text,
+                "score_text": label_text if score_labels else option_text,
+                "correct": correct,
+            }
+        )
+    if not any(bool(row["correct"]) for row in out):
+        raise ValueError(f"{domain} forced-choice answer {answer!r} does not match any candidate option.")
+    return out
+
+
+def _tom_choice_candidates(sample, domain_samples: list) -> list[dict[str, object]]:
+    source = str(sample.meta.get("source", ""))
+    options = sample.meta.get("options") or {}
+    if isinstance(options, dict) and len(options) >= 2:
+        score_labels = source == "social_iqa"
+        return _labeled_option_candidates("tom", sample, score_labels=score_labels)
+
+    answer = str(sample.meta.get("answer", "")).strip()
+    answer_norm = _normalize_answer(answer)
+    if answer_norm in {"yes", "no"}:
+        labels = ["yes", "no"]
+    elif answer_norm in {"true", "false"}:
+        labels = ["true", "false"]
+    else:
+        raise ValueError(
+            "ToM forced-choice sample has no explicit options and is not a known binary yes/no or true/false item. "
+            f"source={source!r}, answer={answer!r}"
+        )
+    del domain_samples
+    return [
+        {
+            "label": label,
+            "text": label,
+            "score_text": label,
+            "correct": _normalize_answer(label) == answer_norm,
+        }
+        for label in labels
+    ]
+
+
+def _normalize_answer(value: str) -> str:
+    value = value.lower().strip()
+    value = re.sub(r"^[\"'`]+|[\"'`]+$", "", value)
+    value = re.sub(r"[^a-z0-9]+", " ", value)
+    return " ".join(value.split())
 
 
 def one_vs_rest_probe_data(

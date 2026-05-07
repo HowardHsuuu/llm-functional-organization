@@ -41,12 +41,6 @@ Options:
   --fail-fast          Stop after the first failed job. Default: continue and report failures.
   -h, --help           Show this help message.
 
-Approximate serial time on RTX 5090, layer-unit methods, language only:
-  qwen3b:      10-30 min
-  qwen7b_i:    30-90 min
-  llama8b_i:   30-90 min
-All four domains are roughly 3-4x the language-only estimate.
-
 Environment:
   PYTHON               Python executable. Default: python
 EOF
@@ -189,7 +183,6 @@ run_contrastive() {
   local job_id="$2"
   local config="$3"
   local tag="$4"
-  local estimate="$5"
 
   selected_case "$case_id" || return 0
 
@@ -202,7 +195,6 @@ run_contrastive() {
 
   echo "================================================================================"
   echo "Job: $job_id"
-  echo "Estimate: $estimate"
   echo "Domains: $DOMAINS"
   echo "Methods: $METHODS"
   echo "K values: $K_VALUES"
@@ -261,9 +253,9 @@ echo
 
 validate_only
 
-while IFS='|' read -r case_id job_id config tag estimate; do
+while IFS='|' read -r case_id job_id config tag; do
   [[ -z "$case_id" || "$case_id" == \#* ]] && continue
-  if run_contrastive "$case_id" "$job_id" "$config" "$tag" "$estimate"; then
+  if run_contrastive "$case_id" "$job_id" "$config" "$tag"; then
     :
   else
     exit_code="$?"
@@ -275,9 +267,9 @@ while IFS='|' read -r case_id job_id config tag estimate; do
     fi
   fi
 done <<'JOBS'
-qwen3b|qwen3b_contrastive|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|10-30 min for language only; 40-120 min for all four domains
-qwen7b_i|qwen7b_i_contrastive|configs/models/qwen25_7b_instruct.yaml|Qwen2.5-7B-Instruct_n500_prontoqa_bigtom|30-90 min for language only; 2-5 hours for all four domains
-llama8b_i|llama8b_i_contrastive|configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom|30-90 min for language only; 2-5 hours for all four domains
+qwen3b|qwen3b_contrastive|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom
+qwen7b_i|qwen7b_i_contrastive|configs/models/qwen25_7b_instruct.yaml|Qwen2.5-7B-Instruct_n500_prontoqa_bigtom
+llama8b_i|llama8b_i_contrastive|configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom
 JOBS
 
 if [[ "${#FAILED_JOBS[@]}" -gt 0 ]]; then

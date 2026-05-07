@@ -500,6 +500,64 @@ def load_language_analysis(stimuli_dir: str | Path, prompt: str, n: int, seed: i
     return target[:n]
 
 
+def load_language_blimp_benchmark(config: dict, n: int, seed: int) -> list[Sample]:
+    """Load BLiMP-style minimal pairs for language competence/causal validation."""
+    from datasets import load_dataset
+
+    language_cfg = config["data"].get("language", {})
+    dataset_name = language_cfg.get("benchmark_dataset", "nyu-mll/blimp")
+    split = language_cfg.get("benchmark_split", "train")
+    configs = _list_config(language_cfg.get("benchmark_configs"), [])
+    rng = random.Random(seed)
+    rows = []
+    if configs:
+        datasets = [load_dataset(dataset_name, name, split=split) for name in configs]
+    else:
+        try:
+            datasets = [load_dataset(dataset_name, split=split)]
+        except ValueError as exc:
+            raise ValueError(
+                "Language benchmark requires either a loadable all-config BLiMP dataset "
+                "or explicit data.language.benchmark_configs entries."
+            ) from exc
+    for ds in datasets:
+        for item in ds:
+            row = dict(item)
+            good = _first_present(row, ["sentence_good", "good_sentence", "grammatical_sentence", "good"])
+            bad = _first_present(row, ["sentence_bad", "bad_sentence", "ungrammatical_sentence", "bad"])
+            if not good or not bad:
+                continue
+            if rng.random() < 0.5:
+                options = {"A": good, "B": bad}
+                answer = "A"
+            else:
+                options = {"A": bad, "B": good}
+                answer = "B"
+            rows.append(
+                Sample(
+                    text="",
+                    category="language",
+                    meta={
+                        "source": "blimp",
+                        "answer": answer,
+                        "options": options,
+                        "phenomenon": row.get("linguistics_term") or row.get("phenomenon") or row.get("UID"),
+                    },
+                )
+            )
+    if not rows:
+        raise ValueError(f"No BLiMP minimal-pair samples found in dataset {dataset_name!r}.")
+    rng.shuffle(rows)
+    return rows[:n]
+
+
+def load_language_benchmark(config: dict, n: int, seed: int) -> list[Sample]:
+    benchmark = config["data"].get("language", {}).get("benchmark", "blimp")
+    if benchmark == "blimp":
+        return load_language_blimp_benchmark(config, n, seed)
+    raise ValueError(f"Unsupported language benchmark: {benchmark}")
+
+
 def load_bigtom_analysis(config: dict, n: int, seed: int) -> list[Sample]:
     rng = random.Random(seed)
     prompts = config["prompts"]
@@ -615,3 +673,32 @@ def load_analysis_sets(config: dict, *, debug: bool = False) -> dict[str, list[S
         "emotion": load_emotion_analysis(config, prompts["emotion"], n, seed),
         "tom": load_tom_analysis(config, n, seed),
     }
+
+
+def load_benchmark_sets(config: dict, *, debug: bool = False, domains: list[str] | None = None) -> dict[str, list[Sample]]:
+    """Load labeled benchmark samples for task-level causal validation."""
+    n = config["data"]["debug_samples"] if debug else config["data"]["samples_per_category"]
+    prompts = config["prompts"]
+    seed = config["data"]["seed"]
+    requested = domains or CATEGORIES
+    out: dict[str, list[Sample]] = {}
+    for domain in requested:
+        if domain == "language":
+            out[domain] = load_language_benchmark(config, n, seed)
+        elif domain == "reasoning":
+            out[domain] = load_reasoning_analysis(config, n, seed)
+        elif domain == "emotion":
+            out[domain] = load_emotion_analysis(config, prompts["emotion"], n, seed)
+        elif domain == "tom":
+            out[domain] = load_tom_analysis(config, n, seed)
+        else:
+            raise ValueError(f"Unsupported benchmark domain: {domain}")
+    return out
+
+
+def _first_present(row: dict, keys: list[str]) -> str:
+    for key in keys:
+        value = row.get(key)
+        if value is not None and str(value).strip():
+            return str(value).strip()
+    return ""

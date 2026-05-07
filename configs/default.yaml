@@ -11,6 +11,16 @@ data:
   seed: 42
   language:
     stimuli_dir: data/stimuli/language
+    benchmark: blimp
+    benchmark_dataset: nyu-mll/blimp
+    benchmark_split: train
+    benchmark_configs:
+      - adjunct_island
+      - determiner_noun_agreement_1
+      - npi_present_2
+      - passive_2
+      - principle_A_c_command
+      - wh_island
   reasoning:
     analysis_dataset: prontoqa
     prontoqa_dataset: smoorsmith/prontoqa
