@@ -17,6 +17,7 @@ METHODS="layer_unit_abs_t,layer_unit_signed_t,layer_unit_dim"
 K_VALUES="1,2,5,10,20,50,100,200,500,1000"
 N_RANDOM=5
 MAX_EVAL_SAMPLES=100
+MAX_LENGTH=1024
 SCORE_METRIC="mean_margin"
 CHOICE_NORMALIZATION="avg_logprob"
 
@@ -36,6 +37,7 @@ Options:
   --k-values LIST           K sweep. Default: 1,2,5,10,20,50,100,200,500,1000
   --n-random N              Random ablations per k. Default: 5
   --max-eval-samples N      Labeled benchmark samples per domain. Default: 100
+  --max-length N            Forced-choice scoring token limit. Default: 1024
   --score-metric NAME       mean_margin or accuracy. Default: mean_margin
   --choice-normalization N  avg_logprob or sum_logprob. Default: avg_logprob
   --output-subdir DIR       Results subdirectory. Default: benchmark_validation_layer_unit
@@ -74,6 +76,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --max-eval-samples)
       MAX_EVAL_SAMPLES="$2"
+      shift 2
+      ;;
+    --max-length)
+      MAX_LENGTH="$2"
       shift 2
       ;;
     --score-metric)
@@ -242,6 +248,7 @@ run_benchmark() {
     --k-values "$K_VALUES" \
     --n-random "$N_RANDOM" \
     --max-eval-samples "$MAX_EVAL_SAMPLES" \
+    --max-length "$MAX_LENGTH" \
     --score-metric "$SCORE_METRIC" \
     --choice-normalization "$CHOICE_NORMALIZATION" \
     2>&1 | tee "$log_file"
