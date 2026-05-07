@@ -99,6 +99,7 @@ def causal_command(args: argparse.Namespace) -> None:
         config["model"]["name"],
         dtype=config["model"]["dtype"],
         random_init=args.random_init,
+        output_hidden_states=False,
     )
     phase4_cfg = config.get("phase4", {})
     eval_texts = texts_from_config(
@@ -184,6 +185,7 @@ def null_localizer_command(args: argparse.Namespace) -> None:
         config["model"]["name"],
         dtype=config["model"]["dtype"],
         random_init=args.random_init,
+        output_hidden_states=False,
     )
     phase4_cfg = config.get("phase4", {})
     eval_texts = texts_from_config(
@@ -251,6 +253,7 @@ def heldout_k_command(args: argparse.Namespace) -> None:
         config["model"]["name"],
         dtype=config["model"]["dtype"],
         random_init=args.random_init,
+        output_hidden_states=False,
     )
     phase4_cfg = config.get("phase4", {})
     methods = _csv(args.localizer_methods) if args.localizer_methods else phase4_cfg.get("localizer_methods", ["t_test", "dim"])
@@ -319,6 +322,7 @@ def competence_command(args: argparse.Namespace) -> None:
         config["model"]["name"],
         dtype=config["model"]["dtype"],
         random_init=args.random_init,
+        output_hidden_states=False,
     )
     analysis_sets = load_analysis_sets(config, debug=args.debug)
     domains = _csv(args.domains) or CATEGORIES
@@ -565,6 +569,7 @@ def components_command(args: argparse.Namespace) -> None:
         config["model"]["name"],
         dtype=config["model"]["dtype"],
         random_init=args.random_init,
+        output_hidden_states=False,
     )
     localizers = load_localizers(config, debug=args.debug)
     analysis_sets = load_analysis_sets(config, debug=args.debug)

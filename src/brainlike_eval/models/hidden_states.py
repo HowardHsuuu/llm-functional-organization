@@ -12,7 +12,13 @@ from brainlike_eval.data.schemas import Sample
 from brainlike_eval.io import ensure_dir, save_json
 
 
-def load_model_and_tokenizer(model_name: str, dtype: str = "float16", device: str = "auto", random_init: bool = False):
+def load_model_and_tokenizer(
+    model_name: str,
+    dtype: str = "float16",
+    device: str = "auto",
+    random_init: bool = False,
+    output_hidden_states: bool = True,
+):
     from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
 
     torch_dtype = torch.float16 if dtype == "float16" else torch.bfloat16
@@ -21,7 +27,7 @@ def load_model_and_tokenizer(model_name: str, dtype: str = "float16", device: st
         tokenizer.pad_token = tokenizer.eos_token
     if random_init:
         config = AutoConfig.from_pretrained(model_name)
-        config.output_hidden_states = True
+        config.output_hidden_states = output_hidden_states
         target_device = "cuda" if torch.cuda.is_available() else "cpu"
         model = AutoModelForCausalLM.from_config(config).to(torch_dtype).to(target_device)
     else:
@@ -29,7 +35,7 @@ def load_model_and_tokenizer(model_name: str, dtype: str = "float16", device: st
             model_name,
             torch_dtype=torch_dtype,
             device_map=device,
-            output_hidden_states=True,
+            output_hidden_states=output_hidden_states,
         )
     model.eval()
     return model, tokenizer
