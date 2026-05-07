@@ -11,6 +11,8 @@ FORCE=0
 RUN_SUMMARY=1
 RUN_FIGURES=1
 VALID_CASES="qwen3b,qwen14b_i,llama8b_i"
+FAIL_FAST=0
+STATUS_FILE=""
 
 usage() {
   cat <<'EOF'
@@ -26,7 +28,9 @@ Options:
   --only LIST          Comma-separated case IDs. Default: all
                        Available: qwen3b,qwen14b_i,llama8b_i
   --log-dir DIR       Directory for per-job logs. Default: outputs/logs/paper_controls
+  --status-file PATH  TSV status file. Default: LOG_DIR/status.tsv
   --force             Re-run even if the expected output already exists and is non-empty.
+  --fail-fast         Stop after the first failed job. Default: continue and report failures.
   --no-summary        Do not run scripts/summarize_control_runs.py at the end.
   --no-figures        Do not run scripts/make_paper_figures.py at the end.
   -h, --help          Show this help message.
@@ -52,8 +56,16 @@ while [[ $# -gt 0 ]]; do
       LOG_DIR="$2"
       shift 2
       ;;
+    --status-file)
+      STATUS_FILE="$2"
+      shift 2
+      ;;
     --force)
       FORCE=1
+      shift
+      ;;
+    --fail-fast)
+      FAIL_FAST=1
       shift
       ;;
     --no-summary)
@@ -81,6 +93,14 @@ export PYTHONPATH="${PYTHONPATH:-src}"
 export MPLCONFIGDIR="${MPLCONFIGDIR:-/tmp/matplotlib}"
 
 mkdir -p "$LOG_DIR" "$MPLCONFIGDIR" paper/figures/control_runs
+if [[ -z "$STATUS_FILE" ]]; then
+  STATUS_FILE="${LOG_DIR}/status.tsv"
+fi
+if [[ ! -s "$STATUS_FILE" ]]; then
+  printf "timestamp\tkind\tcase\tjob\tstatus\texit_code\tseconds\tlog\tmessage\n" > "$STATUS_FILE"
+fi
+
+FAILED_JOBS=()
 
 valid_json() {
   local path="$1"
@@ -122,6 +142,22 @@ selected_case() {
   [[ ",$ONLY," == *",$case_id,"* ]]
 }
 
+record_status() {
+  local kind="$1"
+  local case_id="$2"
+  local job_id="$3"
+  local status="$4"
+  local exit_code="$5"
+  local seconds="$6"
+  local log_file="$7"
+  local message="$8"
+  message="${message//$'\t'/ }"
+  message="${message//$'\n'/ }"
+  printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" \
+    "$(date -Iseconds)" "$kind" "$case_id" "$job_id" "$status" "$exit_code" "$seconds" "$log_file" "$message" \
+    >> "$STATUS_FILE"
+}
+
 run_null_localizer() {
   local case_id="$1"
   local job_id="$2"
@@ -138,6 +174,8 @@ run_null_localizer() {
   local control_dir="outputs/results/${tag}${suffix}"
   local expected="${control_dir}/summary.json"
   local log_file="${LOG_DIR}/${job_id}.log"
+  local started
+  started="$(date +%s)"
 
   echo "================================================================================"
   echo "Job: $job_id"
@@ -151,23 +189,27 @@ run_null_localizer() {
   if [[ "$FORCE" -eq 0 && -e "$expected" ]]; then
     if control_complete "$control_dir"; then
       echo "Skip: existing complete control output. Use --force to re-run."
+      record_status "null" "$case_id" "$job_id" "skipped" 0 "$(( $(date +%s) - started ))" "$log_file" "existing complete output"
       return 0
     fi
     echo "Existing control output is incomplete or invalid: $control_dir" >&2
     echo "Use --force after inspecting/removing the partial output." >&2
+    record_status "null" "$case_id" "$job_id" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "existing output incomplete or invalid"
     return 1
   fi
 
   if [[ "$FORCE" -eq 0 && -d "$control_dir" ]]; then
     echo "Existing control directory has no complete summary: $control_dir" >&2
     echo "Use --force after inspecting/removing the partial output." >&2
+    record_status "null" "$case_id" "$job_id" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "existing directory has no complete summary"
     return 1
   fi
 
-  require_file "$config"
-  require_dir "$hidden_dir"
-  require_dir "$results_dir"
+  require_file "$config" || { record_status "null" "$case_id" "$job_id" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "required config not found"; return 1; }
+  require_dir "$hidden_dir" || { record_status "null" "$case_id" "$job_id" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "required hidden-state directory not found"; return 1; }
+  require_dir "$results_dir" || { record_status "null" "$case_id" "$job_id" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "required results directory not found"; return 1; }
 
+  set +e
   "$PYTHON_BIN" -m brainlike_eval.cli null-localizer \
     --config "$config" \
     --hidden-states-dir "$hidden_dir" \
@@ -177,6 +219,15 @@ run_null_localizer() {
     --localizer-methods t_test,dim \
     --experiments ablation \
     2>&1 | tee "$log_file"
+  local exit_code="${PIPESTATUS[0]}"
+  set -e
+  local elapsed="$(( $(date +%s) - started ))"
+  if [[ "$exit_code" -eq 0 ]]; then
+    record_status "null" "$case_id" "$job_id" "ok" 0 "$elapsed" "$log_file" "completed"
+    return 0
+  fi
+  record_status "null" "$case_id" "$job_id" "failed" "$exit_code" "$elapsed" "$log_file" "null-localizer command failed"
+  return "$exit_code"
 }
 
 run_heldout_k() {
@@ -194,6 +245,8 @@ run_heldout_k() {
   local control_dir="outputs/results/${tag}${suffix}"
   local expected="${control_dir}/heldout_k_summary.csv"
   local log_file="${LOG_DIR}/${job_id}.log"
+  local started
+  started="$(date +%s)"
 
   echo "================================================================================"
   echo "Job: $job_id"
@@ -206,23 +259,27 @@ run_heldout_k() {
   if [[ "$FORCE" -eq 0 && -e "$expected" ]]; then
     if heldout_complete "$control_dir"; then
       echo "Skip: existing complete heldout-k output. Use --force to re-run."
+      record_status "heldout" "$case_id" "$job_id" "skipped" 0 "$(( $(date +%s) - started ))" "$log_file" "existing complete output"
       return 0
     fi
     echo "Existing heldout-k output is incomplete or invalid: $control_dir" >&2
     echo "Use --force after inspecting/removing the partial output." >&2
+    record_status "heldout" "$case_id" "$job_id" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "existing output incomplete or invalid"
     return 1
   fi
 
   if [[ "$FORCE" -eq 0 && -d "$control_dir" ]]; then
     echo "Existing heldout-k directory has no complete summary: $control_dir" >&2
     echo "Use --force after inspecting/removing the partial output." >&2
+    record_status "heldout" "$case_id" "$job_id" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "existing directory has no complete summary"
     return 1
   fi
 
-  require_file "$config"
-  require_dir "$hidden_dir"
-  require_dir "$results_dir"
+  require_file "$config" || { record_status "heldout" "$case_id" "$job_id" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "required config not found"; return 1; }
+  require_dir "$hidden_dir" || { record_status "heldout" "$case_id" "$job_id" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "required hidden-state directory not found"; return 1; }
+  require_dir "$results_dir" || { record_status "heldout" "$case_id" "$job_id" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "required results directory not found"; return 1; }
 
+  set +e
   "$PYTHON_BIN" -m brainlike_eval.cli heldout-k \
     --config "$config" \
     --hidden-states-dir "$hidden_dir" \
@@ -231,13 +288,22 @@ run_heldout_k() {
     --localizer-methods t_test,dim \
     --heldout-fraction 0.5 \
     2>&1 | tee "$log_file"
+  local exit_code="${PIPESTATUS[0]}"
+  set -e
+  local elapsed="$(( $(date +%s) - started ))"
+  if [[ "$exit_code" -eq 0 ]]; then
+    record_status "heldout" "$case_id" "$job_id" "ok" 0 "$elapsed" "$log_file" "completed"
+    return 0
+  fi
+  record_status "heldout" "$case_id" "$job_id" "failed" "$exit_code" "$elapsed" "$log_file" "heldout-k command failed"
+  return "$exit_code"
 }
 
 require_file() {
   local path="$1"
   if [[ ! -f "$path" ]]; then
     echo "Required file not found: $path" >&2
-    exit 1
+    return 1
   fi
 }
 
@@ -245,7 +311,7 @@ require_dir() {
   local path="$1"
   if [[ ! -d "$path" ]]; then
     echo "Required directory not found: $path" >&2
-    exit 1
+    return 1
   fi
 }
 
@@ -253,6 +319,8 @@ echo "Root: $ROOT"
 echo "Python: $PYTHON_BIN"
 echo "Cases: $ONLY"
 echo "Logs: $LOG_DIR"
+echo "Status: $STATUS_FILE"
+echo "Failure policy: $([[ "$FAIL_FAST" -eq 1 ]] && echo fail-fast || echo continue-on-error)"
 echo
 
 validate_only
@@ -260,9 +328,29 @@ validate_only
 while IFS='|' read -r kind case_id job_id config tag suffix control_type estimate; do
   [[ -z "$kind" || "$kind" == \#* ]] && continue
   if [[ "$kind" == "null" ]]; then
-    run_null_localizer "$case_id" "$job_id" "$config" "$tag" "$suffix" "$control_type" "$estimate"
+    if run_null_localizer "$case_id" "$job_id" "$config" "$tag" "$suffix" "$control_type" "$estimate"; then
+      :
+    else
+      exit_code="$?"
+      FAILED_JOBS+=("${job_id}:${exit_code}")
+      echo "FAILED: $job_id (exit $exit_code). Continuing to next job." >&2
+      if [[ "$FAIL_FAST" -eq 1 ]]; then
+        echo "Stopping because --fail-fast was requested." >&2
+        exit "$exit_code"
+      fi
+    fi
   elif [[ "$kind" == "heldout" ]]; then
-    run_heldout_k "$case_id" "$job_id" "$config" "$tag" "$suffix" "$estimate"
+    if run_heldout_k "$case_id" "$job_id" "$config" "$tag" "$suffix" "$estimate"; then
+      :
+    else
+      exit_code="$?"
+      FAILED_JOBS+=("${job_id}:${exit_code}")
+      echo "FAILED: $job_id (exit $exit_code). Continuing to next job." >&2
+      if [[ "$FAIL_FAST" -eq 1 ]]; then
+        echo "Stopping because --fail-fast was requested." >&2
+        exit "$exit_code"
+      fi
+    fi
   else
     echo "Unknown job kind: $kind" >&2
     exit 2
@@ -276,6 +364,14 @@ heldout|qwen14b_i|qwen14b_i_heldout_k|configs/models/qwen25_14b_instruct.yaml|Qw
 null|llama8b_i|llama8b_i_shuffled|configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom|__shuffled_labels|shuffled-labels|1.5-3.5 hours
 heldout|llama8b_i|llama8b_i_heldout_k|configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom|__heldout_k||2-4.5 hours
 JOBS
+
+if [[ "${#FAILED_JOBS[@]}" -gt 0 ]]; then
+  echo
+  echo "Some control jobs failed. Skipping summary/figure regeneration because selected outputs are incomplete."
+  printf "  %s\n" "${FAILED_JOBS[@]}"
+  echo "See status file: $STATUS_FILE"
+  exit 1
+fi
 
 SUMMARY_ARGS=()
 add_case_summary_runs() {

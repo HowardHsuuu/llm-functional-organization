@@ -12,6 +12,8 @@ CHOICE_NORMALIZATION="avg_logprob"
 MAX_LENGTH=""
 LOG_DIR="outputs/logs/paper_competence"
 FORCE=0
+FAIL_FAST=0
+STATUS_FILE=""
 
 usage() {
   cat <<'EOF'
@@ -27,7 +29,9 @@ Options:
                        avg_logprob or sum_logprob. Default: avg_logprob
   --max-length N      Maximum tokens for forced-choice prompt+answer. Default: model config max_seq_length
   --log-dir DIR       Directory for per-model logs. Default: outputs/logs/paper_competence
+  --status-file PATH  TSV status file. Default: LOG_DIR/status.tsv
   --force             Re-run even if behavioral_competence.json already exists and is non-empty.
+  --fail-fast         Stop after the first failed model. Default: continue and report failures.
   -h, --help          Show this help message.
 
 Environment:
@@ -61,8 +65,16 @@ while [[ $# -gt 0 ]]; do
       LOG_DIR="$2"
       shift 2
       ;;
+    --status-file)
+      STATUS_FILE="$2"
+      shift 2
+      ;;
     --force)
       FORCE=1
+      shift
+      ;;
+    --fail-fast)
+      FAIL_FAST=1
       shift
       ;;
     -h|--help)
@@ -82,6 +94,14 @@ export PYTHONPATH="${PYTHONPATH:-src}"
 export MPLCONFIGDIR="${MPLCONFIGDIR:-/tmp/matplotlib}"
 
 mkdir -p "$LOG_DIR" "$MPLCONFIGDIR"
+if [[ -z "$STATUS_FILE" ]]; then
+  STATUS_FILE="${LOG_DIR}/status.tsv"
+fi
+if [[ ! -s "$STATUS_FILE" ]]; then
+  printf "timestamp\tconfig\tmodel\tstatus\texit_code\tseconds\tlog\tmessage\n" > "$STATUS_FILE"
+fi
+
+FAILED_MODELS=()
 
 valid_json() {
   local path="$1"
@@ -112,7 +132,24 @@ echo "Choice normalization: $CHOICE_NORMALIZATION"
 [[ -n "$MAX_LENGTH" ]] && echo "Max length: $MAX_LENGTH"
 echo "Max samples: $MAX_SAMPLES"
 echo "Logs: $LOG_DIR"
+echo "Status: $STATUS_FILE"
+echo "Failure policy: $([[ "$FAIL_FAST" -eq 1 ]] && echo fail-fast || echo continue-on-error)"
 echo
+
+record_status() {
+  local config="$1"
+  local tag="$2"
+  local status="$3"
+  local exit_code="$4"
+  local seconds="$5"
+  local log_file="$6"
+  local message="$7"
+  message="${message//$'\t'/ }"
+  message="${message//$'\n'/ }"
+  printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" \
+    "$(date -Iseconds)" "$config" "$tag" "$status" "$exit_code" "$seconds" "$log_file" "$message" \
+    >> "$STATUS_FILE"
+}
 
 run_competence() {
   local config="$1"
@@ -120,6 +157,8 @@ run_competence() {
   local estimate="$3"
   local out_json="outputs/results/${tag}/behavioral_competence.json"
   local log_file="${LOG_DIR}/${tag}.log"
+  local started
+  started="$(date +%s)"
 
   echo "================================================================================"
   echo "Model: $tag"
@@ -131,19 +170,23 @@ run_competence() {
     if valid_json "$out_json"; then
       if competence_matches_requested_scoring "$out_json"; then
         echo "Skip: existing valid competence output with requested scoring. Use --force to re-run."
+        record_status "$config" "$tag" "skipped" 0 "$(( $(date +%s) - started ))" "$log_file" "existing valid output"
         return 0
       fi
       echo "Existing competence output uses different or legacy scoring: $out_json" >&2
       echo "Use --force to replace it with scoring=$SCORING normalization=$CHOICE_NORMALIZATION." >&2
+      record_status "$config" "$tag" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "existing output uses different or legacy scoring"
       return 1
     fi
     echo "Existing competence output is non-empty but not valid JSON: $out_json" >&2
     echo "Use --force after inspecting/removing the bad file." >&2
+    record_status "$config" "$tag" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "existing output is non-empty invalid JSON"
     return 1
   fi
 
   if [[ ! -f "$config" ]]; then
     echo "Required config not found: $config" >&2
+    record_status "$config" "$tag" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "required config not found"
     return 1
   fi
 
@@ -152,6 +195,7 @@ run_competence() {
   if [[ -n "$MAX_LENGTH" ]]; then
     extra_args+=(--max-length "$MAX_LENGTH")
   fi
+  set +e
   "$PYTHON_BIN" -m brainlike_eval.cli competence \
     --config "$config" \
     --output "$out_json" \
@@ -161,11 +205,31 @@ run_competence() {
     --max-samples "$MAX_SAMPLES" \
     "${extra_args[@]}" \
     2>&1 | tee "$log_file"
+  local exit_code="${PIPESTATUS[0]}"
+  set -e
+
+  local elapsed="$(( $(date +%s) - started ))"
+  if [[ "$exit_code" -eq 0 ]]; then
+    record_status "$config" "$tag" "ok" 0 "$elapsed" "$log_file" "completed"
+    return 0
+  fi
+  record_status "$config" "$tag" "failed" "$exit_code" "$elapsed" "$log_file" "competence command failed"
+  return "$exit_code"
 }
 
 while IFS='|' read -r config tag estimate; do
   [[ -z "$config" || "$config" == \#* ]] && continue
-  run_competence "$config" "$tag" "$estimate"
+  if run_competence "$config" "$tag" "$estimate"; then
+    :
+  else
+    exit_code="$?"
+    FAILED_MODELS+=("${tag}:${exit_code}")
+    echo "FAILED: $tag (exit $exit_code). Continuing to next model." >&2
+    if [[ "$FAIL_FAST" -eq 1 ]]; then
+      echo "Stopping because --fail-fast was requested." >&2
+      exit "$exit_code"
+    fi
+  fi
 done <<'MODELS'
 configs/models/qwen25_0p5b.yaml|Qwen2.5-0.5B_n500_prontoqa_bigtom|3-8 min
 configs/models/qwen25_0p5b_instruct.yaml|Qwen2.5-0.5B-Instruct_n500_prontoqa_bigtom|3-8 min
@@ -188,3 +252,10 @@ MODELS
 echo
 echo "Done. CSV files are next to each model's behavioral_competence.json."
 echo "Full serial estimate: 4-9 hours, depending on GPU and cache."
+if [[ "${#FAILED_MODELS[@]}" -gt 0 ]]; then
+  echo
+  echo "Failed models:"
+  printf "  %s\n" "${FAILED_MODELS[@]}"
+  echo "See status file: $STATUS_FILE"
+  exit 1
+fi
