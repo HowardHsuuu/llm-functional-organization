@@ -23,8 +23,12 @@ data:
       - wh_island
   reasoning:
     analysis_dataset: prontoqa
+    benchmark_dataset: prontoqa_arc
     prontoqa_dataset: smoorsmith/prontoqa
     prontoqa_split: test
+    arc_dataset: allenai/ai2_arc
+    arc_config: ARC-Challenge
+    arc_split: test
   emotion:
     localizer: envent_appraisal
     envent_dir: data/stimuli/emotion_appraisal
@@ -36,6 +40,12 @@ data:
   tom:
     bigtom_dir: data/bigtom/conditions
     analysis_dataset: bigtom
+    benchmark_dataset: exploretom_mc
+    exploretom_dataset: PNYX/ExploreToM
+    exploretom_split: test
+    exploretom_require_false_belief: true
+    exploretom_configs:
+      - facebook_level_1
 
 prompts:
   language: 'Read the following sentence: "{text}"'

@@ -4,10 +4,13 @@ import torch
 
 from brainlike_eval.config import run_tag
 from brainlike_eval.data.loaders import (
+    _exploretom_mc_sample_from_item,
+    _exploretom_false_belief_row,
     load_benchmark_sets,
     load_bigtom_analysis,
     load_emotion_analysis,
     load_envent_appraisal_localizer,
+    load_reasoning_benchmark,
     prontoqa_sample_from_item,
 )
 from brainlike_eval.data.schemas import Sample
@@ -447,7 +450,7 @@ def test_benchmark_loader_only_loads_requested_domains(monkeypatch):
         return [Sample(text="Reasoning", category="reasoning", meta={"answer": "A", "options": {"A": "yes", "B": "no"}})]
 
     monkeypatch.setattr(loaders, "load_language_benchmark", boom_language)
-    monkeypatch.setattr(loaders, "load_reasoning_analysis", fake_reasoning)
+    monkeypatch.setattr(loaders, "load_reasoning_benchmark", fake_reasoning)
     config = {
         "data": {"samples_per_category": 1, "debug_samples": 1, "seed": 0},
         "prompts": {"emotion": ""},
@@ -455,6 +458,104 @@ def test_benchmark_loader_only_loads_requested_domains(monkeypatch):
     out = load_benchmark_sets(config, domains=["reasoning"])
     assert list(out) == ["reasoning"]
     assert called == ["reasoning"]
+
+
+def test_tom_benchmark_uses_separate_configured_dataset(monkeypatch):
+    import brainlike_eval.data.loaders as loaders
+
+    called = []
+
+    def fake_exploretom(config, n, seed):
+        called.append((config["data"]["tom"]["benchmark_dataset"], n, seed))
+        return [
+            Sample(
+                text="Story\nQuestion: What does Ada believe?\nYour answer is:",
+                category="tom",
+                meta={"source": "exploretom_mc", "answer": "A", "options": {"A": "yes", "B": "no"}},
+            )
+        ]
+
+    monkeypatch.setattr(loaders, "load_exploretom_mc_benchmark", fake_exploretom)
+    config = {
+        "data": {
+            "samples_per_category": 1,
+            "debug_samples": 1,
+            "seed": 7,
+            "tom": {"analysis_dataset": "bigtom", "benchmark_dataset": "exploretom_mc"},
+        },
+        "prompts": {"emotion": "", "tom_tomi": "{story}\nQuestion: {question}\nYour answer is:"},
+    }
+    out = load_benchmark_sets(config, domains=["tom"])
+    assert out["tom"][0].meta["source"] == "exploretom_mc"
+    assert called == [("exploretom_mc", 1, 7)]
+
+
+def test_reasoning_benchmark_can_mix_prontoqa_and_arc(monkeypatch):
+    import brainlike_eval.data.loaders as loaders
+
+    calls = []
+
+    def fake_prontoqa(config, n, seed):
+        calls.append(("prontoqa", n, seed))
+        return [
+            Sample(
+                text=f"ProntoQA {idx}",
+                category="reasoning",
+                meta={"source": "prontoqa", "answer": "A", "options": {"A": "yes", "B": "no"}},
+            )
+            for idx in range(n)
+        ]
+
+    def fake_arc(config, n, seed):
+        calls.append(("arc", n, seed))
+        return [
+            Sample(
+                text=f"ARC {idx}",
+                category="reasoning",
+                meta={"source": "arc_challenge", "answer": "A", "options": {"A": "yes", "B": "no"}},
+            )
+            for idx in range(n)
+        ]
+
+    monkeypatch.setattr(loaders, "load_prontoqa_analysis", fake_prontoqa)
+    monkeypatch.setattr(loaders, "load_arc_analysis", fake_arc)
+    config = {"data": {"reasoning": {"benchmark_dataset": "prontoqa_arc"}}}
+
+    samples = load_reasoning_benchmark(config, n=5, seed=11)
+    assert len(samples) == 5
+    assert {sample.meta["source"] for sample in samples} == {"prontoqa", "arc_challenge"}
+    assert calls == [("prontoqa", 2, 11), ("arc", 3, 12)]
+
+
+def test_exploretom_mc_sample_uses_short_answer_options():
+    config = {"prompts": {"tom_tomi": "{story}\nQuestion: {question}\nYour answer is:"}}
+    item = {
+        "doc_id": 12,
+        "infilled_story": "Ada left the room. Ben moved the apple.",
+        "cleaned_question": "Where does Ada think the apple is?",
+        "expected_answers": ["basket", "Final Answer:\nbasket"],
+        "wrong_answers": ["box", "I don't know."],
+        "qprop=nth_order": 1,
+    }
+    sample = _exploretom_mc_sample_from_item(
+        config,
+        item,
+        source_config="facebook_level_1",
+        row_idx=0,
+        rng=np.random.RandomState(0),
+    )
+    assert sample is not None
+    assert sample.meta["source"] == "exploretom_mc"
+    assert sample.meta["id"] == "facebook_level_1:12"
+    assert set(sample.meta["options"].values()) == {"basket", "box"}
+    assert sample.meta["options"][sample.meta["answer"]] == "basket"
+
+
+def test_exploretom_false_belief_filter_accepts_expected_flags():
+    assert _exploretom_false_belief_row({"sprop=is_false_belief_story_1st": True})
+    assert _exploretom_false_belief_row({"sprop=is_false_belief_story_1st": "true"})
+    assert not _exploretom_false_belief_row({"sprop=is_false_belief_story_1st": False})
+    assert not _exploretom_false_belief_row({"qprop=nth_order": 1})
 
 
 def test_domain_rsa_detects_domain_structure():
@@ -610,6 +711,36 @@ def test_overlap_audit_warns_on_same_envent_rows():
     assert audit["validation_scope"] == "exact_prompt_overlap_warning"
     assert audit["exact_prompt_overlap"] == 1
     assert audit["raw_text_overlap"] == 1
+
+
+def test_overlap_audit_marks_external_tom_benchmark():
+    localizer = (
+        [
+            Sample(
+                text="BigToM localizer prompt",
+                category="tom",
+                meta={"source": "bigtom_target", "condition": "false_belief", "question": "Where is it?", "answer": "box"},
+            )
+        ],
+        [],
+    )
+    benchmark = [
+        Sample(
+            text="ExploreToM benchmark prompt",
+            category="tom",
+            meta={
+                "source": "exploretom_mc",
+                "id": "facebook_level_1:12",
+                "question": "What does Ada believe?",
+                "answer": "A",
+                "options": {"A": "yes", "B": "no"},
+            },
+        )
+    ]
+    audit = _overlap_audit("tom", localizer, benchmark)
+    assert audit["validation_scope"] == "external_tom_benchmark"
+    assert audit["benchmark_sources"] == ["exploretom_mc"]
+    assert audit["semantic_key_overlap"] == 0
 
 
 def test_benchmark_payload_records_random_rank_p_value():

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import ast
 import csv
 import glob
 import random
+from collections.abc import Iterable as IterableABC
 from pathlib import Path
 from typing import Iterable
 
@@ -89,6 +91,25 @@ def _list_config(value: object, default: Iterable[str]) -> list[str]:
     if isinstance(value, str):
         return [part.strip() for part in value.split(",") if part.strip()]
     return [str(part) for part in value]
+
+
+def _list_value(value: object) -> list[object]:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return []
+        if text.startswith("[") and text.endswith("]"):
+            try:
+                parsed = ast.literal_eval(text)
+            except (SyntaxError, ValueError):
+                return [text]
+            return _list_value(parsed)
+        return [text]
+    if isinstance(value, IterableABC) and not isinstance(value, (bytes, bytearray, dict)):
+        return list(value)
+    return [value]
 
 
 def _read_csv_dicts(path: Path) -> list[dict[str, str]]:
@@ -498,7 +519,11 @@ def load_arc_analysis(config: dict, n: int, seed: int) -> list[Sample]:
 
     rng = random.Random(seed)
     prompt = config["prompts"]["reasoning_arc"]
-    ds = load_dataset("allenai/ai2_arc", "ARC-Challenge", split="test")
+    reasoning_cfg = config["data"].get("reasoning", {})
+    dataset_name = reasoning_cfg.get("arc_dataset", "allenai/ai2_arc")
+    dataset_config = reasoning_cfg.get("arc_config", "ARC-Challenge")
+    split = reasoning_cfg.get("arc_split", "test")
+    ds = load_dataset(dataset_name, dataset_config, split=split)
     samples = []
     for item in ds:
         choices = dict(zip(item["choices"]["label"], item["choices"]["text"]))
@@ -510,6 +535,24 @@ def load_arc_analysis(config: dict, n: int, seed: int) -> list[Sample]:
             ))
     rng.shuffle(samples)
     return samples[:n]
+
+
+def load_reasoning_benchmark(config: dict, n: int, seed: int) -> list[Sample]:
+    dataset = config["data"].get("reasoning", {}).get("benchmark_dataset", "prontoqa")
+    if dataset == "prontoqa":
+        return load_prontoqa_analysis(config, n, seed)
+    if dataset in {"arc", "arc_challenge"}:
+        return load_arc_analysis(config, n, seed)
+    if dataset in {"prontoqa_arc", "mixed", "prontoqa_arc_challenge"}:
+        n_prontoqa = n // 2
+        n_arc = n - n_prontoqa
+        samples = []
+        samples.extend(load_prontoqa_analysis(config, n_prontoqa, seed))
+        samples.extend(load_arc_analysis(config, n_arc, seed + 1))
+        rng = random.Random(seed)
+        rng.shuffle(samples)
+        return samples[:n]
+    raise ValueError(f"Unsupported reasoning benchmark dataset: {dataset}")
 
 
 def load_reasoning_analysis(config: dict, n: int, seed: int) -> list[Sample]:
@@ -644,6 +687,161 @@ def load_bigtom_analysis(config: dict, n: int, seed: int) -> list[Sample]:
     return samples[:n]
 
 
+def load_exploretom_mc_benchmark(config: dict, n: int, seed: int) -> list[Sample]:
+    """Load external multiple-choice ExploreToM benchmark samples.
+
+    This benchmark is deliberately separate from the BigToM localizer. It uses
+    the enriched ExploreToM rows with explicit correct and wrong answers, so the
+    causal benchmark can test held-out task decisions rather than the same
+    story family used for localization.
+    """
+    from datasets import load_dataset
+
+    tom_cfg = config["data"].get("tom", {})
+    dataset_name = tom_cfg.get("exploretom_dataset", "PNYX/ExploreToM")
+    split = tom_cfg.get("exploretom_split", "test")
+    require_false_belief = bool(tom_cfg.get("exploretom_require_false_belief", True))
+    configs = _list_config(
+        tom_cfg.get("exploretom_configs") or tom_cfg.get("exploretom_config"),
+        ["facebook_level_1"],
+    )
+    rng = random.Random(seed)
+    samples = []
+    for config_name in configs:
+        if config_name:
+            ds = load_dataset(dataset_name, config_name, split=split)
+            source_config = config_name
+        else:
+            ds = load_dataset(dataset_name, split=split)
+            source_config = ""
+        for row_idx, item in enumerate(ds):
+            row = dict(item)
+            if require_false_belief and not _exploretom_false_belief_row(row):
+                continue
+            sample = _exploretom_mc_sample_from_item(
+                config,
+                row,
+                source_config=source_config,
+                row_idx=row_idx,
+                rng=rng,
+            )
+            if sample is not None:
+                samples.append(sample)
+    if not samples:
+        raise ValueError(
+            "No usable ExploreToM multiple-choice benchmark rows found. "
+            "Expected rows with story/question plus expected_answers and wrong_answers."
+        )
+    rng.shuffle(samples)
+    return samples[:n]
+
+
+def _exploretom_false_belief_row(item: dict) -> bool:
+    fields = [
+        "sprop=is_false_belief_story_1st",
+        "sprop=is_false_belief_story_1st_and_2nd",
+        "is_false_belief_story_1st",
+        "is_false_belief_story_1st_and_2nd",
+    ]
+    return any(_truthy(item.get(field)) for field in fields)
+
+
+def _truthy(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    if isinstance(value, (int, float)):
+        return bool(value)
+    return str(value).strip().lower() in {"1", "true", "yes", "y"}
+
+
+def _exploretom_mc_sample_from_item(
+    config: dict,
+    item: dict,
+    *,
+    source_config: str,
+    row_idx: int,
+    rng: random.Random,
+) -> Sample | None:
+    prompts = config["prompts"]
+    story = _first_present(item, ["infilled_story", "scenario", "story", "context"])
+    question = _first_present(item, ["cleaned_question", "question"])
+    if not story or not question:
+        return None
+
+    correct_answers = _clean_answer_options(
+        _list_value(item.get("expected_answers")) or [item.get("expected_answer") or item.get("answer")]
+    )
+    wrong_answers = _clean_answer_options(
+        _list_value(item.get("wrong_answers")) or _list_value(item.get("option_pool"))
+    )
+    if not correct_answers or not wrong_answers:
+        return None
+
+    correct_text = correct_answers[0]
+    candidates = [correct_text]
+    seen = {_normalize_option(correct_text)}
+    for wrong in wrong_answers:
+        key = _normalize_option(wrong)
+        if key and key not in seen:
+            candidates.append(wrong)
+            seen.add(key)
+    if len(candidates) < 2:
+        return None
+
+    rng.shuffle(candidates)
+    labels = [chr(ord("A") + idx) for idx in range(len(candidates))]
+    options = dict(zip(labels, candidates, strict=True))
+    answer_label = next(label for label, value in options.items() if _normalize_option(value) == _normalize_option(correct_text))
+    doc_id = (
+        item.get("doc_id")
+        if item.get("doc_id") is not None
+        else item.get("sprop=global_idx", item.get("global_idx", row_idx))
+    )
+    return Sample(
+        text=prompts["tom_tomi"].format(story=story, question=question),
+        category="tom",
+        meta={
+            "source": "exploretom_mc",
+            "source_config": source_config,
+            "id": f"{source_config}:{doc_id}",
+            "doc_id": doc_id,
+            "question": question,
+            "answer": answer_label,
+            "answer_text": correct_text,
+            "options": options,
+            "raw_text": story,
+            "qprop_nth_order": item.get("qprop=nth_order", item.get("nth_order")),
+            "story_type": item.get("param=story_type", item.get("story_type")),
+        },
+    )
+
+
+def _clean_answer_options(values: list[object]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for value in values:
+        text = str(value or "").strip()
+        if not text:
+            continue
+        lowered = text.lower()
+        if "final answer" in lowered or "let me explain" in lowered or "\n" in text:
+            continue
+        if "i don't know" in lowered or "i do not know" in lowered:
+            continue
+        key = _normalize_option(text)
+        if not key or key in seen:
+            continue
+        out.append(text)
+        seen.add(key)
+    return out
+
+
+def _normalize_option(value: object) -> str:
+    return " ".join(str(value).lower().strip().split())
+
+
 def load_hf_tom_analysis(config: dict, n: int, seed: int) -> list[Sample]:
     from datasets import load_dataset
 
@@ -693,6 +891,18 @@ def load_tom_analysis(config: dict, n: int, seed: int) -> list[Sample]:
     raise ValueError(f"Unsupported ToM analysis dataset: {dataset}")
 
 
+def load_tom_benchmark(config: dict, n: int, seed: int) -> list[Sample]:
+    tom_cfg = config["data"].get("tom", {})
+    dataset = tom_cfg.get("benchmark_dataset", tom_cfg.get("analysis_dataset", "bigtom"))
+    if dataset == "bigtom":
+        return load_bigtom_analysis(config, n, seed)
+    if dataset in {"exploretom_mc", "pnyx_exploretom", "pnyx_exploretom_mc"}:
+        return load_exploretom_mc_benchmark(config, n, seed)
+    if dataset in {"hf", "exploretom_social_iqa"}:
+        return load_hf_tom_analysis(config, n, seed)
+    raise ValueError(f"Unsupported ToM benchmark dataset: {dataset}")
+
+
 def load_localizers(config: dict, *, debug: bool = False) -> dict[str, tuple[list[Sample], list[Sample]]]:
     n = config["data"]["debug_samples"] if debug else config["data"]["samples_per_category"]
     prompts = config["prompts"]
@@ -737,11 +947,11 @@ def load_benchmark_sets(config: dict, *, debug: bool = False, domains: list[str]
         if domain == "language":
             out[domain] = load_language_benchmark(config, n, seed)
         elif domain == "reasoning":
-            out[domain] = load_reasoning_analysis(config, n, seed)
+            out[domain] = load_reasoning_benchmark(config, n, seed)
         elif domain == "emotion":
             out[domain] = load_emotion_analysis(config, prompts["emotion"], n, seed)
         elif domain == "tom":
-            out[domain] = load_tom_analysis(config, n, seed)
+            out[domain] = load_tom_benchmark(config, n, seed)
         else:
             raise ValueError(f"Unsupported benchmark domain: {domain}")
     return out

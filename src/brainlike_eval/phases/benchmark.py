@@ -372,6 +372,8 @@ def _overlap_audit(domain: str, localizer_pair: tuple[list, list], benchmark_sam
     benchmark_prompts = {_normalize_text(sample.text) for sample in benchmark_samples}
     localizer_raw = {_normalize_text(sample.meta.get("raw_text", "")) for sample in localizer_samples if sample.meta.get("raw_text")}
     benchmark_raw = {_normalize_text(sample.meta.get("raw_text", "")) for sample in benchmark_samples if sample.meta.get("raw_text")}
+    localizer_sources = {str(sample.meta.get("source", "")) for sample in localizer_samples if sample.meta.get("source")}
+    benchmark_sources = {str(sample.meta.get("source", "")) for sample in benchmark_samples if sample.meta.get("source")}
     localizer_source_files = {str(sample.meta.get("source_file", "")) for sample in localizer_samples if sample.meta.get("source_file")}
     benchmark_source_files = {str(sample.meta.get("source_file", "")) for sample in benchmark_samples if sample.meta.get("source_file")}
     localizer_semantic = {_semantic_key(sample) for sample in localizer_samples}
@@ -389,6 +391,7 @@ def _overlap_audit(domain: str, localizer_pair: tuple[list, list], benchmark_sam
         raw_text_overlap=raw_text_overlap,
         source_file_overlap=source_file_overlap,
         semantic_key_overlap=semantic_key_overlap,
+        benchmark_sources=benchmark_sources,
     )
     return {
         "validation_scope": scope,
@@ -398,6 +401,8 @@ def _overlap_audit(domain: str, localizer_pair: tuple[list, list], benchmark_sam
         "raw_text_overlap": raw_text_overlap,
         "source_file_overlap": source_file_overlap,
         "semantic_key_overlap": semantic_key_overlap,
+        "localizer_sources": sorted(localizer_sources),
+        "benchmark_sources": sorted(benchmark_sources),
         "localizer_source_files": sorted(localizer_source_files),
         "benchmark_source_files": sorted(benchmark_source_files),
     }
@@ -428,6 +433,7 @@ def _validation_scope(
     raw_text_overlap: int,
     source_file_overlap: int,
     semantic_key_overlap: int,
+    benchmark_sources: set[str] | None = None,
 ) -> str:
     if exact_prompt_overlap > 0:
         return "exact_prompt_overlap_warning"
@@ -440,6 +446,11 @@ def _validation_scope(
             return "same_source_item_overlap_warning"
         return "within_family_heldout_file"
     if domain == "tom":
+        external_sources = {"exploretom", "exploretom_mc", "social_iqa"}
+        if any(source in external_sources for source in (benchmark_sources or set())):
+            if raw_text_overlap > 0 or source_file_overlap > 0 or semantic_key_overlap > 0:
+                return "tom_external_overlap_warning"
+            return "external_tom_benchmark"
         return "within_family_possible_item_overlap" if semantic_key_overlap > 0 else "within_family_benchmark"
     return "benchmark"
 
