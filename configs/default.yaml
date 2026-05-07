@@ -44,6 +44,8 @@ data:
     exploretom_dataset: PNYX/ExploreToM
     exploretom_split: test
     exploretom_require_false_belief: true
+    exploretom_balance_answers: true
+    exploretom_max_choices: 4
     exploretom_configs:
       - facebook_level_1
 
@@ -60,10 +62,20 @@ prompts:
     Question: {question}
     A) {A}  B) {B}
     Your answer is:
+  reasoning_mc: |
+    Answer the following question.
+    Question: {question}
+    {options}
+    Your answer is:
   emotion: 'Read the following situation: "{text}"'
   tom_tomi: |
     {story}
     Question: {question}
+    Your answer is:
+  tom_mc: |
+    {story}
+    Question: {question}
+    {options}
     Your answer is:
   tom_social_iqa: |
     Context: {context}

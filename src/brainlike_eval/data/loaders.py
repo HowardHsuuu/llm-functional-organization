@@ -150,10 +150,6 @@ def _envent_paths(config: dict, split: str) -> list[Path]:
     existing = [path for path in paths if path.exists()]
     if existing:
         return existing
-    if split == "analysis" and configured_files is None:
-        fallback = stim_dir / "enVent_gen_Data.csv"
-        if fallback.exists():
-            return [fallback]
     expected = ", ".join(str(path) for path in paths)
     raise FileNotFoundError(f"enVENT stimuli not found. Expected {expected}. Run ./download_stimuli.sh.")
 
@@ -241,10 +237,6 @@ def load_envent_rows(config: dict, *, split: str = "localizer") -> list[dict]:
         return collected
 
     rows = collect(paths)
-    if not rows and split == "analysis" and emotion_cfg.get("envent_analysis_files") is None:
-        fallback = Path(emotion_cfg.get("envent_dir", "data/stimuli/emotion_appraisal")) / "enVent_gen_Data.csv"
-        if fallback.exists() and fallback not in paths:
-            rows = collect([fallback])
     if not rows:
         raise ValueError("No usable enVENT rows found.")
     return rows
@@ -518,7 +510,7 @@ def load_arc_analysis(config: dict, n: int, seed: int) -> list[Sample]:
     from datasets import load_dataset
 
     rng = random.Random(seed)
-    prompt = config["prompts"]["reasoning_arc"]
+    prompt = config["prompts"].get("reasoning_mc", config["prompts"]["reasoning_arc"])
     reasoning_cfg = config["data"].get("reasoning", {})
     dataset_name = reasoning_cfg.get("arc_dataset", "allenai/ai2_arc")
     dataset_config = reasoning_cfg.get("arc_config", "ARC-Challenge")
@@ -526,15 +518,63 @@ def load_arc_analysis(config: dict, n: int, seed: int) -> list[Sample]:
     ds = load_dataset(dataset_name, dataset_config, split=split)
     samples = []
     for item in ds:
-        choices = dict(zip(item["choices"]["label"], item["choices"]["text"]))
-        if all(label in choices for label in ["A", "B", "C", "D"]):
-            samples.append(Sample(
-                text=prompt.format(question=item["question"], **choices),
-                category="reasoning",
-                meta={"source": "arc_challenge", "answer": item["answerKey"], "question": item["question"], "options": choices},
-            ))
+        sample = arc_sample_from_item(dict(item), prompt)
+        if sample is not None:
+            samples.append(sample)
+    if not samples:
+        raise ValueError(f"No usable ARC samples found in {dataset_name}/{dataset_config} split {split}.")
     rng.shuffle(samples)
     return samples[:n]
+
+
+def arc_sample_from_item(item: dict, prompt: str) -> Sample | None:
+    question = str(item.get("question", "")).strip()
+    raw_choices = item.get("choices") or {}
+    raw_labels = list(raw_choices.get("label") or [])
+    raw_texts = list(raw_choices.get("text") or [])
+    if not question or len(raw_labels) < 2 or len(raw_labels) != len(raw_texts):
+        return None
+    answer_key = str(item.get("answerKey", "")).strip()
+    if not answer_key:
+        return None
+    answer_idx = None
+    for idx, label in enumerate(raw_labels):
+        if _normalize_option(label) == _normalize_option(answer_key):
+            answer_idx = idx
+            break
+    if answer_idx is None:
+        for idx, text in enumerate(raw_texts):
+            if _normalize_option(text) == _normalize_option(answer_key):
+                answer_idx = idx
+                break
+    if answer_idx is None:
+        return None
+
+    labels = [_choice_label(idx) for idx in range(len(raw_texts))]
+    options = {label: str(text).strip() for label, text in zip(labels, raw_texts, strict=True)}
+    if any(not text for text in options.values()):
+        return None
+    answer_label = labels[answer_idx]
+    options_text = "\n".join(f"{label}) {text}" for label, text in options.items())
+    try:
+        text = prompt.format(question=question, options=options_text, **options)
+    except KeyError:
+        if not all(label in options for label in ["A", "B", "C", "D"]):
+            return None
+        text = prompt.format(question=question, **options)
+    return Sample(
+        text=text,
+        category="reasoning",
+        meta={
+            "source": "arc_challenge",
+            "id": item.get("id", ""),
+            "answer": answer_label,
+            "original_answer": answer_key,
+            "question": question,
+            "options": options,
+            "score_labels": True,
+        },
+    )
 
 
 def load_reasoning_benchmark(config: dict, n: int, seed: int) -> list[Sample]:
@@ -701,6 +741,7 @@ def load_exploretom_mc_benchmark(config: dict, n: int, seed: int) -> list[Sample
     dataset_name = tom_cfg.get("exploretom_dataset", "PNYX/ExploreToM")
     split = tom_cfg.get("exploretom_split", "test")
     require_false_belief = bool(tom_cfg.get("exploretom_require_false_belief", True))
+    balance_answers = bool(tom_cfg.get("exploretom_balance_answers", True))
     configs = _list_config(
         tom_cfg.get("exploretom_configs") or tom_cfg.get("exploretom_config"),
         ["facebook_level_1"],
@@ -732,6 +773,11 @@ def load_exploretom_mc_benchmark(config: dict, n: int, seed: int) -> list[Sample
             "No usable ExploreToM multiple-choice benchmark rows found. "
             "Expected rows with story/question plus expected_answers and wrong_answers."
         )
+    if balance_answers:
+        groups: dict[str, list[Sample]] = {}
+        for sample in samples:
+            groups.setdefault(_tom_answer_family(sample.meta.get("answer_text", "")), []).append(sample)
+        return _take_balanced(groups, n, seed)
     rng.shuffle(samples)
     return samples[:n]
 
@@ -765,6 +811,12 @@ def _exploretom_mc_sample_from_item(
     rng: random.Random,
 ) -> Sample | None:
     prompts = config["prompts"]
+    tom_cfg = config["data"].get("tom", {})
+    max_choices = int(tom_cfg.get("exploretom_max_choices", 4))
+    if max_choices < 2:
+        raise ValueError("data.tom.exploretom_max_choices must be at least 2.")
+    if "tom_mc" not in prompts:
+        raise KeyError("ExploreToM multiple-choice benchmark requires prompts.tom_mc.")
     story = _first_present(item, ["infilled_story", "scenario", "story", "context"])
     question = _first_present(item, ["cleaned_question", "question"])
     if not story or not question:
@@ -776,6 +828,8 @@ def _exploretom_mc_sample_from_item(
     wrong_answers = _clean_answer_options(
         _list_value(item.get("wrong_answers")) or _list_value(item.get("option_pool"))
     )
+    correct_answers = sorted(correct_answers, key=_answer_length_key)
+    wrong_answers = sorted(wrong_answers, key=_answer_length_key)
     if not correct_answers or not wrong_answers:
         return None
 
@@ -787,20 +841,23 @@ def _exploretom_mc_sample_from_item(
         if key and key not in seen:
             candidates.append(wrong)
             seen.add(key)
+        if len(candidates) >= max_choices:
+            break
     if len(candidates) < 2:
         return None
 
     rng.shuffle(candidates)
-    labels = [chr(ord("A") + idx) for idx in range(len(candidates))]
+    labels = [_choice_label(idx) for idx in range(len(candidates))]
     options = dict(zip(labels, candidates, strict=True))
     answer_label = next(label for label, value in options.items() if _normalize_option(value) == _normalize_option(correct_text))
+    options_text = "\n".join(f"{label}) {text}" for label, text in options.items())
     doc_id = (
         item.get("doc_id")
         if item.get("doc_id") is not None
         else item.get("sprop=global_idx", item.get("global_idx", row_idx))
     )
     return Sample(
-        text=prompts["tom_tomi"].format(story=story, question=question),
+        text=prompts["tom_mc"].format(story=story, question=question, options=options_text),
         category="tom",
         meta={
             "source": "exploretom_mc",
@@ -811,6 +868,7 @@ def _exploretom_mc_sample_from_item(
             "answer": answer_label,
             "answer_text": correct_text,
             "options": options,
+            "score_labels": True,
             "raw_text": story,
             "qprop_nth_order": item.get("qprop=nth_order", item.get("nth_order")),
             "story_type": item.get("param=story_type", item.get("story_type")),
@@ -836,6 +894,35 @@ def _clean_answer_options(values: list[object]) -> list[str]:
         out.append(text)
         seen.add(key)
     return out
+
+
+def _tom_answer_family(value: object) -> str:
+    text = _normalize_option(value)
+    if text in {"yes", "true"}:
+        return "yes"
+    if text in {"no", "false"}:
+        return "no"
+    if "does not know" in text or "doesn't know" in text:
+        return "negative_knowledge"
+    if "know" in text:
+        return "positive_knowledge"
+    return "other"
+
+
+def _answer_length_key(value: str) -> tuple[int, int, str]:
+    text = str(value)
+    return (len(text.split()), len(text), text.lower())
+
+
+def _choice_label(idx: int) -> str:
+    if idx < 0:
+        raise ValueError("Choice index must be non-negative.")
+    label = ""
+    idx += 1
+    while idx:
+        idx, rem = divmod(idx - 1, 26)
+        label = chr(ord("A") + rem) + label
+    return label
 
 
 def _normalize_option(value: object) -> str:

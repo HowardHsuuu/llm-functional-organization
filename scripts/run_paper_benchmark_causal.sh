@@ -12,7 +12,7 @@ FAIL_FAST=0
 STATUS_FILE=""
 OUTPUT_SUBDIR="benchmark_validation_layer_unit"
 VALID_CASES="qwen05b,qwen05b_i,qwen15b,qwen15b_i,qwen3b,qwen3b_i,qwen7b,qwen7b_i,qwen14b,qwen14b_i,llama32_1b,llama32_1b_i,llama32_3b,llama32_3b_i,llama31_8b,llama31_8b_i,gemma3_1b,gemma3_1b_i,gemma3_4b,gemma3_4b_i,gemma3_12b,gemma3_12b_i,gemma4_e2b,gemma4_e2b_i,gemma4_e4b,gemma4_e4b_i,gpt_oss_20b"
-DOMAINS="reasoning,emotion,tom"
+DOMAINS="language,reasoning,emotion,tom"
 METHODS="layer_unit_abs_t,layer_unit_signed_t,layer_unit_dim"
 K_VALUES="1,2,5,10,20,50,100,200,500,1000"
 N_RANDOM=5
@@ -32,7 +32,7 @@ layer-matched random ablations.
 Options:
   --only LIST               Comma-separated case IDs. Default: qwen3b
                             Use --only all for all non-Gemma completed-model cases.
-  --domains LIST            Comma-separated domains. Default: reasoning,emotion,tom
+  --domains LIST            Comma-separated domains. Default: language,reasoning,emotion,tom
   --methods LIST            Localizer methods. Default: layer_unit_abs_t,layer_unit_signed_t,layer_unit_dim
   --k-values LIST           K sweep. Default: 1,2,5,10,20,50,100,200,500,1000
   --n-random N              Random ablations per k. Default: 5
@@ -143,8 +143,48 @@ valid_json() {
 
 benchmark_complete() {
   local output_dir="$1"
-  valid_json "${output_dir}/benchmark_causal.json" \
-    && [[ -s "${output_dir}/benchmark_causal_summary.csv" ]]
+  local json_path="${output_dir}/benchmark_causal.json"
+  valid_json "$json_path" \
+    && [[ -s "${output_dir}/benchmark_causal_summary.csv" ]] \
+    && "$PYTHON_BIN" - "$json_path" "$DOMAINS" "$METHODS" "$K_VALUES" "$N_RANDOM" "$SCORE_METRIC" "$CHOICE_NORMALIZATION" "$MAX_EVAL_SAMPLES" <<'PY'
+import json
+import sys
+
+(
+    path,
+    requested_domains,
+    requested_methods,
+    requested_k_values,
+    requested_n_random,
+    requested_score_metric,
+    requested_choice_normalization,
+    requested_max_eval_samples,
+) = sys.argv[1:9]
+
+payload = json.load(open(path, encoding="utf-8"))
+
+wanted_domains = {item.strip() for item in requested_domains.split(",") if item.strip()}
+have_domains = set((payload.get("domains") or {}).keys())
+if have_domains != wanted_domains:
+    raise SystemExit(1)
+
+wanted_methods = [item.strip() for item in requested_methods.split(",") if item.strip()]
+if list(payload.get("localizer_methods") or []) != wanted_methods:
+    raise SystemExit(1)
+
+wanted_k = [int(item.strip()) for item in requested_k_values.split(",") if item.strip()]
+if list(payload.get("k_values") or []) != wanted_k:
+    raise SystemExit(1)
+
+if int(payload.get("n_random", -1)) != int(requested_n_random):
+    raise SystemExit(1)
+if payload.get("score_metric") != requested_score_metric:
+    raise SystemExit(1)
+if payload.get("choice_normalization") != requested_choice_normalization:
+    raise SystemExit(1)
+if payload.get("max_eval_samples") != int(requested_max_eval_samples):
+    raise SystemExit(1)
+PY
 }
 
 validate_only() {

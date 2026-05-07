@@ -6,10 +6,11 @@ cd "$ROOT"
 
 PYTHON_BIN="${PYTHON:-python}"
 MAX_SAMPLES=100
-DOMAINS="reasoning,emotion,tom"
+DOMAINS="language,reasoning,emotion,tom"
+SAMPLE_SOURCE="benchmark"
 SCORING="forced-choice"
 CHOICE_NORMALIZATION="avg_logprob"
-MAX_LENGTH=""
+MAX_LENGTH="1024"
 LOG_DIR="outputs/logs/paper_competence"
 FORCE=0
 FAIL_FAST=0
@@ -19,15 +20,16 @@ usage() {
   cat <<'EOF'
 Usage: scripts/run_paper_competence.sh [options]
 
-Runs behavioral competence checks for all completed non-Gemma paper models.
+Runs behavioral competence checks for all configured paper models.
 
 Options:
   --max-samples N      Number of examples per domain. Default: 100
-  --domains LIST      Comma-separated domains. Default: reasoning,emotion,tom
+  --domains LIST      Comma-separated domains. Default: language,reasoning,emotion,tom
+  --sample-source SRC  benchmark or analysis. Default: benchmark
   --scoring MODE      forced-choice or generation. Default: forced-choice
   --choice-normalization MODE
                        avg_logprob or sum_logprob. Default: avg_logprob
-  --max-length N      Maximum tokens for forced-choice prompt+answer. Default: model config max_seq_length
+  --max-length N      Maximum tokens for forced-choice prompt+answer. Default: 1024
   --log-dir DIR       Directory for per-model logs. Default: outputs/logs/paper_competence
   --status-file PATH  TSV status file. Default: LOG_DIR/status.tsv
   --force             Re-run even if behavioral_competence.json already exists and is non-empty.
@@ -47,6 +49,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --domains)
       DOMAINS="$2"
+      shift 2
+      ;;
+    --sample-source)
+      SAMPLE_SOURCE="$2"
       shift 2
       ;;
     --scoring)
@@ -110,16 +116,22 @@ valid_json() {
 
 competence_matches_requested_scoring() {
   local path="$1"
-  "$PYTHON_BIN" - "$path" "$SCORING" "$CHOICE_NORMALIZATION" <<'PY'
+  "$PYTHON_BIN" - "$path" "$SCORING" "$CHOICE_NORMALIZATION" "$SAMPLE_SOURCE" "$DOMAINS" <<'PY'
 import json
 import sys
 
-path, requested_scoring, requested_norm = sys.argv[1:4]
+path, requested_scoring, requested_norm, requested_source, requested_domains = sys.argv[1:6]
 requested_scoring = requested_scoring.replace("-", "_")
 payload = json.load(open(path, encoding="utf-8"))
 if payload.get("scoring") != requested_scoring:
     raise SystemExit(1)
+if payload.get("sample_source") != requested_source:
+    raise SystemExit(1)
 if requested_scoring == "forced_choice" and payload.get("choice_normalization") != requested_norm:
+    raise SystemExit(1)
+wanted = {domain.strip() for domain in requested_domains.split(",") if domain.strip()}
+have = set((payload.get("domains") or {}).keys())
+if have != wanted:
     raise SystemExit(1)
 PY
 }
@@ -127,9 +139,10 @@ PY
 echo "Root: $ROOT"
 echo "Python: $PYTHON_BIN"
 echo "Domains: $DOMAINS"
+echo "Sample source: $SAMPLE_SOURCE"
 echo "Scoring: $SCORING"
 echo "Choice normalization: $CHOICE_NORMALIZATION"
-[[ -n "$MAX_LENGTH" ]] && echo "Max length: $MAX_LENGTH"
+echo "Max length: $MAX_LENGTH"
 echo "Max samples: $MAX_SAMPLES"
 echo "Logs: $LOG_DIR"
 echo "Status: $STATUS_FILE"
@@ -171,9 +184,9 @@ run_competence() {
         record_status "$config" "$tag" "skipped" 0 "$(( $(date +%s) - started ))" "$log_file" "existing valid output"
         return 0
       fi
-      echo "Existing competence output uses different or legacy scoring: $out_json" >&2
-      echo "Use --force to replace it with scoring=$SCORING normalization=$CHOICE_NORMALIZATION." >&2
-      record_status "$config" "$tag" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "existing output uses different or legacy scoring"
+      echo "Existing competence output uses different or legacy source/scoring: $out_json" >&2
+      echo "Use --force to replace it with sample_source=$SAMPLE_SOURCE scoring=$SCORING normalization=$CHOICE_NORMALIZATION." >&2
+      record_status "$config" "$tag" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "existing output uses different or legacy source/scoring"
       return 1
     fi
     echo "Existing competence output is non-empty but not valid JSON: $out_json" >&2
@@ -198,6 +211,7 @@ run_competence() {
     --config "$config" \
     --output "$out_json" \
     --domains "$DOMAINS" \
+    --sample-source "$SAMPLE_SOURCE" \
     --scoring "$SCORING" \
     --choice-normalization "$CHOICE_NORMALIZATION" \
     --max-samples "$MAX_SAMPLES" \

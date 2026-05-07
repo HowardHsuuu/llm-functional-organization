@@ -41,7 +41,7 @@ def run_benchmark_causal_validation(
     localizer_methods: list[str] | None = None,
     k_values: list[int] | None = None,
     n_random: int = 5,
-    max_length: int = 512,
+    max_length: int = 1024,
     batch_size: int = 4,
     choice_normalization: str = "avg_logprob",
     score_metric: str = "mean_margin",
@@ -56,7 +56,7 @@ def run_benchmark_causal_validation(
     task-relevance endpoint; localizer-contrast loss validation is kept as a
     separate diagnostic.
     """
-    domains = domains or ["reasoning", "emotion", "tom"]
+    domains = domains or CATEGORIES
     localizer_methods = localizer_methods or ["layer_unit_abs_t", "layer_unit_signed_t", "layer_unit_dim"]
     k_values = k_values or [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
     if n_random < 1:

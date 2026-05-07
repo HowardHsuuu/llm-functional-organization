@@ -4,8 +4,11 @@ import torch
 
 from brainlike_eval.config import run_tag
 from brainlike_eval.data.loaders import (
+    _choice_label,
     _exploretom_mc_sample_from_item,
     _exploretom_false_belief_row,
+    _tom_answer_family,
+    arc_sample_from_item,
     load_benchmark_sets,
     load_bigtom_analysis,
     load_emotion_analysis,
@@ -14,7 +17,7 @@ from brainlike_eval.data.loaders import (
     prontoqa_sample_from_item,
 )
 from brainlike_eval.data.schemas import Sample
-from brainlike_eval.evaluation import choice_log_likelihoods, evaluate_forced_choice_samples
+from brainlike_eval.evaluation import accepted_answers, choice_candidates, choice_log_likelihoods, evaluate_forced_choice_samples
 from brainlike_eval.phases.causal import mean_values_by_layer_unit, random_layer_units_like, rank_dims, rank_layer_units
 from brainlike_eval.phases.benchmark import _benchmark_row_payload, _overlap_audit
 from brainlike_eval.phases.contrastive import _split_localizer_indices
@@ -342,6 +345,29 @@ def test_prontoqa_sample_formatter():
     assert "A) True" in sample.text
 
 
+def test_arc_sample_formatter_preserves_answer_after_relabeling():
+    sample = arc_sample_from_item(
+        {
+            "id": "arc-1",
+            "question": "What changes water into ice?",
+            "choices": {"label": ["1", "2", "3"], "text": ["heating", "freezing", "mixing"]},
+            "answerKey": "2",
+        },
+        "Question: {question}\n{options}\nAnswer:",
+    )
+    assert sample is not None
+    assert sample.meta["options"] == {"A": "heating", "B": "freezing", "C": "mixing"}
+    assert sample.meta["answer"] == "B"
+    assert sample.meta["score_labels"] is True
+    assert "B) freezing" in sample.text
+
+
+def test_choice_label_supports_more_than_26_options():
+    assert _choice_label(0) == "A"
+    assert _choice_label(25) == "Z"
+    assert _choice_label(26) == "AA"
+
+
 def test_bigtom_analysis_loader_uses_local_conditions(tmp_path):
     cond = tmp_path / "conditions" / "0_forward_belief_false_belief"
     cond.mkdir(parents=True)
@@ -527,14 +553,17 @@ def test_reasoning_benchmark_can_mix_prontoqa_and_arc(monkeypatch):
     assert calls == [("prontoqa", 2, 11), ("arc", 3, 12)]
 
 
-def test_exploretom_mc_sample_uses_short_answer_options():
-    config = {"prompts": {"tom_tomi": "{story}\nQuestion: {question}\nYour answer is:"}}
+def test_exploretom_mc_sample_uses_labeled_options():
+    config = {
+        "data": {"tom": {"exploretom_max_choices": 2}},
+        "prompts": {"tom_mc": "{story}\nQuestion: {question}\n{options}\nYour answer is:"},
+    }
     item = {
         "doc_id": 12,
         "infilled_story": "Ada left the room. Ben moved the apple.",
         "cleaned_question": "Where does Ada think the apple is?",
-        "expected_answers": ["basket", "Final Answer:\nbasket"],
-        "wrong_answers": ["box", "I don't know."],
+        "expected_answers": ["Ada thinks the apple is in the basket.", "basket", "Final Answer:\nbasket"],
+        "wrong_answers": ["Ada thinks the apple is in the box.", "box", "I don't know."],
         "qprop=nth_order": 1,
     }
     sample = _exploretom_mc_sample_from_item(
@@ -549,6 +578,36 @@ def test_exploretom_mc_sample_uses_short_answer_options():
     assert sample.meta["id"] == "facebook_level_1:12"
     assert set(sample.meta["options"].values()) == {"basket", "box"}
     assert sample.meta["options"][sample.meta["answer"]] == "basket"
+    assert "A)" in sample.text and "B)" in sample.text
+    assert sample.meta["score_labels"] is True
+    candidates = choice_candidates("tom", sample)
+    assert {row["score_text"] for row in candidates} == set(sample.meta["options"])
+
+
+def test_tom_answer_family_groups_knowledge_answers():
+    assert _tom_answer_family("yes") == "yes"
+    assert _tom_answer_family("does not know about it") == "negative_knowledge"
+    assert _tom_answer_family("knows about it") == "positive_knowledge"
+    assert _tom_answer_family("the basket") == "other"
+
+
+def test_language_blimp_candidates_score_sentence_text():
+    sample = Sample(
+        text="",
+        category="language",
+        meta={
+            "source": "blimp",
+            "answer": "A",
+            "options": {"A": "The cat sleeps.", "B": "The cat sleep."},
+        },
+    )
+    candidates = choice_candidates("language", sample)
+    assert candidates[0]["label"] == "A"
+    assert candidates[0]["text"] == "The cat sleeps."
+    assert candidates[0]["score_text"] == "The cat sleeps."
+    assert candidates[0]["correct"] is True
+    assert candidates[1]["score_text"] == "The cat sleep."
+    assert accepted_answers("language", sample) == ["A", "The cat sleeps."]
 
 
 def test_exploretom_false_belief_filter_accepts_expected_flags():

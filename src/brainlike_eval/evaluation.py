@@ -316,7 +316,7 @@ def _labeled_option_candidates(domain: str, sample, *, score_labels: bool) -> li
     if not answer:
         raise ValueError(f"{domain} forced-choice sample is missing answer in metadata.")
     out = []
-    for label in sorted(options):
+    for label in options:
         option_text = str(options[label]).strip()
         label_text = str(label).strip()
         if not label_text or not option_text:
@@ -342,7 +342,7 @@ def _tom_choice_candidates(sample, domain_samples: list) -> list[dict[str, objec
     source = str(sample.meta.get("source", ""))
     options = sample.meta.get("options") or {}
     if isinstance(options, dict) and len(options) >= 2:
-        score_labels = source == "social_iqa"
+        score_labels = bool(sample.meta.get("score_labels")) or source == "social_iqa"
         return _labeled_option_candidates("tom", sample, score_labels=score_labels)
 
     answer = str(sample.meta.get("answer", "")).strip()

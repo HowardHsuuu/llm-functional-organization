@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from brainlike_eval.config import load_config, output_dirs, phase_list, run_tag
-from brainlike_eval.data.loaders import load_analysis_sets, load_localizers
+from brainlike_eval.data.loaders import load_analysis_sets, load_benchmark_sets, load_localizers
 from brainlike_eval.evaluation import accepted_answers, evaluate_forced_choice_samples, texts_from_config
 from brainlike_eval.io import ensure_dir, load_json, save_json
 from brainlike_eval.models.hidden_states import load_model_and_tokenizer
@@ -384,7 +384,7 @@ def benchmark_causal_command(args: argparse.Namespace) -> None:
         "layer_unit_dim",
     ]
     _validate_localizer_methods(methods)
-    domains = _csv(args.domains) if args.domains else ["reasoning", "emotion", "tom"]
+    domains = _csv(args.domains) if args.domains else CATEGORIES
     _validate_domains(domains)
     model, tokenizer = load_model_and_tokenizer(
         config["model"]["name"],
@@ -421,31 +421,40 @@ def competence_command(args: argparse.Namespace) -> None:
     if args.outputs_dir:
         config["paths"]["outputs_dir"] = args.outputs_dir
     scoring = args.scoring.replace("-", "_")
+    domains = _csv(args.domains) or CATEGORIES
+    _validate_domains(domains)
     model, tokenizer = load_model_and_tokenizer(
         config["model"]["name"],
         dtype=config["model"]["dtype"],
         random_init=args.random_init,
         output_hidden_states=False,
     )
-    analysis_sets = load_analysis_sets(config, debug=args.debug)
-    domains = _csv(args.domains) or CATEGORIES
-    _validate_domains(domains)
+    sample_source = args.sample_source
+    if sample_source == "benchmark":
+        sample_sets = load_benchmark_sets(config, debug=args.debug, domains=domains)
+    elif sample_source == "analysis":
+        sample_sets = load_analysis_sets(config, debug=args.debug)
+    else:
+        raise ValueError(f"Unsupported competence sample source: {sample_source}")
     out = {
         "model": config["model"]["name"],
         "scoring": scoring,
+        "sample_source": sample_source,
         "choice_normalization": args.choice_normalization if scoring == "forced_choice" else None,
         "domains": {},
         "note": (
             "Competence is evaluated with forced-choice conditional likelihood by default, "
-            "which is appropriate for base and instruct models. Generation scoring is available "
-            "only as an explicit diagnostic. Language has no discrete answer in this benchmark "
-            "and is reported as not_applicable when requested."
+            "which is appropriate for base and instruct models. Paper competence uses benchmark "
+            "samples by default, matching benchmark-causal validation. Benchmark-source language "
+            "competence uses BLiMP minimal-pair sentence likelihood. Generation scoring and "
+            "analysis-sample scoring are available only as explicit diagnostics; language analysis "
+            "samples are unlabeled and are reported as not_applicable when requested."
         ),
     }
     for domain in domains:
-        samples = analysis_sets.get(domain, [])
+        samples = sample_sets.get(domain, [])
         if not samples:
-            raise ValueError(f"No analysis samples found for requested competence domain {domain!r}")
+            raise ValueError(f"No competence samples found for requested domain {domain!r} from {sample_source!r}.")
         labeled = [sample for sample in samples if accepted_answers(domain, sample)]
         labeled = labeled[: args.max_samples]
         if not labeled:
@@ -1020,7 +1029,17 @@ def _write_competence_csv(payload: dict, path: Path) -> None:
     with path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(
             f,
-            fieldnames=["model", "domain", "scoring", "choice_normalization", "n", "correct", "accuracy", "status"],
+            fieldnames=[
+                "model",
+                "domain",
+                "sample_source",
+                "scoring",
+                "choice_normalization",
+                "n",
+                "correct",
+                "accuracy",
+                "status",
+            ],
         )
         writer.writeheader()
         model = payload.get("model")
@@ -1029,6 +1048,7 @@ def _write_competence_csv(payload: dict, path: Path) -> None:
                 {
                     "model": model,
                     "domain": domain,
+                    "sample_source": payload.get("sample_source"),
                     "scoring": row.get("scoring", payload.get("scoring")),
                     "choice_normalization": row.get("choice_normalization", payload.get("choice_normalization")),
                     "n": row.get("n"),
@@ -1164,14 +1184,14 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark.add_argument("--results-dir", required=True)
     benchmark.add_argument("--output-dir", default=None)
     benchmark.add_argument("--outputs-dir", default=None)
-    benchmark.add_argument("--domains", default="reasoning,emotion,tom")
+    benchmark.add_argument("--domains", default="language,reasoning,emotion,tom")
     benchmark.add_argument("--localizer-methods", default="layer_unit_abs_t,layer_unit_signed_t,layer_unit_dim")
     benchmark.add_argument("--k-values", default=None)
     benchmark.add_argument("--n-random", type=int, default=None)
     benchmark.add_argument("--choice-normalization", choices=["avg_logprob", "sum_logprob"], default="avg_logprob")
     benchmark.add_argument("--score-metric", choices=["mean_margin", "accuracy"], default="mean_margin")
     benchmark.add_argument("--max-eval-samples", type=int, default=100)
-    benchmark.add_argument("--max-length", type=int, default=None)
+    benchmark.add_argument("--max-length", type=int, default=1024)
     benchmark.add_argument("--batch-size", type=int, default=None)
     benchmark.add_argument("--seed", type=int, default=42)
     benchmark.add_argument("--debug", action="store_true")
@@ -1182,11 +1202,12 @@ def build_parser() -> argparse.ArgumentParser:
     competence.add_argument("--config", default="configs/default.yaml")
     competence.add_argument("--outputs-dir", default=None)
     competence.add_argument("--output", required=True)
-    competence.add_argument("--domains", default="reasoning,emotion,tom")
+    competence.add_argument("--domains", default="language,reasoning,emotion,tom")
+    competence.add_argument("--sample-source", choices=["benchmark", "analysis"], default="benchmark")
     competence.add_argument("--scoring", choices=["forced-choice", "forced_choice", "generation"], default="forced-choice")
     competence.add_argument("--choice-normalization", choices=["avg_logprob", "sum_logprob"], default="avg_logprob")
     competence.add_argument("--max-samples", type=int, default=100)
-    competence.add_argument("--max-length", type=int, default=None)
+    competence.add_argument("--max-length", type=int, default=1024)
     competence.add_argument("--max-new-tokens", type=int, default=16)
     competence.add_argument("--keep-examples", type=int, default=20)
     competence.add_argument("--batch-size", type=int, default=None)
