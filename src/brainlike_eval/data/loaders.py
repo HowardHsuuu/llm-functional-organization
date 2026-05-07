@@ -137,22 +137,68 @@ def _envent_paths(config: dict, split: str) -> list[Path]:
     raise FileNotFoundError(f"enVENT stimuli not found. Expected {expected}. Run ./download_stimuli.sh.")
 
 
+def _envent_text(raw: dict[str, str], text_column: str) -> str:
+    return (
+        raw.get(text_column)
+        or raw.get("hidden_emo_text")
+        or raw.get("generated_text")
+        or raw.get("text")
+        or ""
+    ).strip()
+
+
+def _envent_text_lookup(config: dict, label_paths: list[Path], split: str, text_column: str) -> dict[tuple, tuple[str, str]]:
+    """Build a text lookup for enVENT files whose labels and texts are separated.
+
+    Some released enVENT validation files contain labels/appraisals plus a
+    text_id, while the actual event text is stored in another CSV. We allow an
+    explicit envent_text_files list; otherwise analysis joins against the
+    localizer text file as a text source only, not as a label fallback.
+    """
+    emotion_cfg = config["data"]["emotion"]
+    stim_dir = Path(emotion_cfg.get("envent_dir", "data/stimuli/emotion_appraisal"))
+    configured_text_files = emotion_cfg.get("envent_text_files")
+    if configured_text_files is not None:
+        candidate_paths = [stim_dir / name for name in _list_config(configured_text_files, [])]
+    elif split == "analysis":
+        candidate_paths = label_paths + _envent_paths(config, "localizer")
+    else:
+        candidate_paths = label_paths
+
+    lookup: dict[tuple, tuple[str, str]] = {}
+    for path in dict.fromkeys(candidate_paths):
+        if not path.exists():
+            continue
+        for raw in _read_csv_dicts(path):
+            text = _envent_text(raw, text_column)
+            text_id = (raw.get("text_id") or "").strip()
+            round_number = (raw.get("round_number") or "").strip()
+            if not text or not text_id:
+                continue
+            lookup.setdefault(("text_id", text_id), (text, path.name))
+            if round_number:
+                lookup.setdefault(("round_text_id", round_number, text_id), (text, path.name))
+    return lookup
+
+
 def load_envent_rows(config: dict, *, split: str = "localizer") -> list[dict]:
     emotion_cfg = config["data"]["emotion"]
     text_column = emotion_cfg.get("envent_text_column", "hidden_emo_text")
     paths = _envent_paths(config, split)
+    text_lookup = _envent_text_lookup(config, paths, split, text_column)
 
     def collect(paths_to_read: list[Path]) -> list[dict]:
         collected = []
         for path in paths_to_read:
             for raw in _read_csv_dicts(path):
-                text = (
-                    raw.get(text_column)
-                    or raw.get("hidden_emo_text")
-                    or raw.get("generated_text")
-                    or raw.get("text")
-                    or ""
-                ).strip()
+                text = _envent_text(raw, text_column)
+                text_source_file = path.name
+                text_id = (raw.get("text_id") or "").strip()
+                round_number = (raw.get("round_number") or "").strip()
+                if not text and text_id:
+                    joined = text_lookup.get(("round_text_id", round_number, text_id)) or text_lookup.get(("text_id", text_id))
+                    if joined is not None:
+                        text, text_source_file = joined
                 emotion = _clean_envent_emotion(raw.get("emotion"))
                 if not text or not emotion:
                     continue
@@ -164,9 +210,11 @@ def load_envent_rows(config: dict, *, split: str = "localizer") -> list[dict]:
                 collected.append({
                     "text": text,
                     "emotion": emotion,
-                    "text_id": raw.get("text_id", ""),
-                    "round_number": raw.get("round_number", ""),
+                    "text_id": text_id,
+                    "round_number": round_number,
                     "source_file": path.name,
+                    "label_source_file": path.name,
+                    "text_source_file": text_source_file,
                     "appraisals": appraisals,
                 })
         return collected
@@ -238,6 +286,8 @@ def _envent_sample(row: dict, text: str, condition: str) -> Sample:
             "round_number": row["round_number"],
             "raw_text": row["text"],
             "source_file": row["source_file"],
+            "label_source_file": row.get("label_source_file", row["source_file"]),
+            "text_source_file": row.get("text_source_file", row["source_file"]),
             "appraisals": row["appraisals"],
         },
     )

@@ -489,12 +489,14 @@ def test_envent_loader_uses_released_csv_schema(tmp_path):
         "round-2,joy,1,I got the job I wanted.,5,5,1,1\n",
         "round-2,sadness,2,My friend moved away.,3,1,1,2\n",
         "round-2,anger,3,Someone scratched my car.,4,1,5,1\n",
+        "round-2,guilt,4,I forgot my sister's birthday.,4,1,1,1\n",
     ]
-    val_rows = ["round-2,guilt,4,I forgot my sister's birthday.,4,1,1,1\n"]
+    val_header = "round_number,emotion,text_id,predict_event,pleasantness,other_responsblt,chance_control\n"
+    val_rows = ["pretest,guilt,4,4,1,1,1\n"]
     (stim_dir / "enVent_gen_Data.csv").write_text(header + "".join(train_rows), encoding="utf-8")
-    (stim_dir / "enVent_val_Data.csv").write_text(header + "".join(val_rows), encoding="utf-8")
+    (stim_dir / "enVent_val_Data.csv").write_text(val_header + "".join(val_rows), encoding="utf-8")
     (stim_dir / "enVent_val_NoText.csv").write_text(
-        "round_number,emotion,text_id,pleasantness\nround-2,guilt,4,1\n",
+        "round_number,emotion,text_id,pleasantness\nround-2,guilt,999,1\n",
         encoding="utf-8",
     )
     config = {
@@ -520,6 +522,9 @@ def test_envent_loader_uses_released_csv_schema(tmp_path):
 
     analysis = load_emotion_analysis(config, "{text}", n=1, seed=0)
     assert analysis[0].meta["source_file"] == "enVent_val_Data.csv"
+    assert analysis[0].meta["label_source_file"] == "enVent_val_Data.csv"
+    assert analysis[0].meta["text_source_file"] == "enVent_gen_Data.csv"
+    assert analysis[0].meta["raw_text"] == "I forgot my sister's birthday."
     assert analysis[0].meta["condition"] == "emotion_analysis"
 
     config["data"]["emotion"]["envent_analysis_files"] = ["enVent_val_NoText.csv"]
