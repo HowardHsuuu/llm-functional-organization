@@ -123,12 +123,13 @@ def _envent_paths(config: dict, split: str) -> list[Path]:
     emotion_cfg = config["data"]["emotion"]
     stim_dir = Path(emotion_cfg.get("envent_dir", "data/stimuli/emotion_appraisal"))
     default_files = ["enVent_gen_Data.csv"] if split == "localizer" else ["enVent_val_Data.csv"]
-    files = _list_config(emotion_cfg.get(f"envent_{split}_files"), default_files)
+    configured_files = emotion_cfg.get(f"envent_{split}_files")
+    files = _list_config(configured_files, default_files)
     paths = [stim_dir / name for name in files]
     existing = [path for path in paths if path.exists()]
     if existing:
         return existing
-    if split == "analysis":
+    if split == "analysis" and configured_files is None:
         fallback = stim_dir / "enVent_gen_Data.csv"
         if fallback.exists():
             return [fallback]
@@ -171,7 +172,7 @@ def load_envent_rows(config: dict, *, split: str = "localizer") -> list[dict]:
         return collected
 
     rows = collect(paths)
-    if not rows and split == "analysis":
+    if not rows and split == "analysis" and emotion_cfg.get("envent_analysis_files") is None:
         fallback = Path(emotion_cfg.get("envent_dir", "data/stimuli/emotion_appraisal")) / "enVent_gen_Data.csv"
         if fallback.exists() and fallback not in paths:
             rows = collect([fallback])

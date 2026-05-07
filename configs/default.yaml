@@ -29,7 +29,7 @@ data:
     localizer: envent_appraisal
     envent_dir: data/stimuli/emotion_appraisal
     envent_localizer_files: [enVent_gen_Data.csv]
-    envent_analysis_files: [enVent_gen_Data.csv]
+    envent_analysis_files: [enVent_val_Data.csv]
     envent_text_column: hidden_emo_text
     envent_prompt_index: 0
     envent_shots: [joy, sadness]

@@ -5,7 +5,15 @@ from pathlib import Path
 
 import numpy as np
 
-from brainlike_eval.data.loaders import CATEGORIES, load_benchmark_sets
+from brainlike_eval.data.loaders import (
+    CATEGORIES,
+    load_benchmark_sets,
+    load_envent_appraisal_localizer,
+    load_goemotions_localizer,
+    load_language_localizer,
+    load_reasoning_localizer,
+    load_tom_localizer,
+)
 from brainlike_eval.evaluation import accepted_answers, evaluate_forced_choice_samples
 from brainlike_eval.io import ensure_dir, save_json
 from brainlike_eval.phases.causal import (
@@ -63,6 +71,7 @@ def run_benchmark_causal_validation(
         raise ValueError(f"No valid k values for hidden states with {n_layers} layers and width {width}.")
 
     benchmark_sets = load_benchmark_sets(config, debug=debug, domains=domains)
+    localizer_samples = _load_requested_localizers(config, domains, debug=debug)
     out_dir = ensure_dir(output_dir)
     result: dict = {
         "validation": "benchmark_causal",
@@ -88,6 +97,7 @@ def run_benchmark_causal_validation(
         if f"{domain}_target" not in localizer_hs or f"{domain}_control" not in localizer_hs:
             raise KeyError(f"Missing localizer hidden states for domain {domain!r}.")
         samples = _labeled_benchmark_samples(domain, benchmark_sets.get(domain, []), max_eval_samples=max_eval_samples)
+        overlap_audit = _overlap_audit(domain, localizer_samples[domain], samples)
         baseline = evaluate_forced_choice_samples(
             model,
             tokenizer,
@@ -100,6 +110,8 @@ def run_benchmark_causal_validation(
         )
         domain_result: dict = {
             "benchmark_n": len(samples),
+            "validation_scope": overlap_audit["validation_scope"],
+            "overlap_audit": overlap_audit,
             "baseline": baseline,
             "methods": {},
         }
@@ -318,6 +330,118 @@ def _labeled_benchmark_samples(domain: str, samples: list, *, max_eval_samples: 
     return labeled
 
 
+def _load_requested_localizers(
+    config: dict,
+    domains: list[str],
+    *,
+    debug: bool,
+) -> dict[str, tuple[list, list]]:
+    n = config["data"]["debug_samples"] if debug else config["data"]["samples_per_category"]
+    prompts = config["prompts"]
+    seed = config["data"]["seed"]
+    out: dict[str, tuple[list, list]] = {}
+    for domain in domains:
+        if domain == "language":
+            out[domain] = load_language_localizer(config["data"]["language"]["stimuli_dir"], prompts["language"])
+        elif domain == "reasoning":
+            out[domain] = load_reasoning_localizer(min(n, 100), seed)
+        elif domain == "emotion":
+            mode = config["data"]["emotion"].get("localizer", "envent_appraisal")
+            if mode == "envent_appraisal":
+                out[domain] = load_envent_appraisal_localizer(config, prompts["emotion"], n, seed)
+            elif mode == "goemotions":
+                out[domain] = load_goemotions_localizer(prompts["emotion"], n, seed)
+            else:
+                raise ValueError(f"Unsupported emotion localizer: {mode}")
+        elif domain == "tom":
+            out[domain] = load_tom_localizer(config["data"]["tom"]["bigtom_dir"], n, seed)
+        else:
+            raise ValueError(f"Unsupported domain: {domain}")
+    return out
+
+
+def _overlap_audit(domain: str, localizer_pair: tuple[list, list], benchmark_samples: list) -> dict:
+    localizer_samples = list(localizer_pair[0]) + list(localizer_pair[1])
+    localizer_prompts = {_normalize_text(sample.text) for sample in localizer_samples}
+    benchmark_prompts = {_normalize_text(sample.text) for sample in benchmark_samples}
+    localizer_raw = {_normalize_text(sample.meta.get("raw_text", "")) for sample in localizer_samples if sample.meta.get("raw_text")}
+    benchmark_raw = {_normalize_text(sample.meta.get("raw_text", "")) for sample in benchmark_samples if sample.meta.get("raw_text")}
+    localizer_source_files = {str(sample.meta.get("source_file", "")) for sample in localizer_samples if sample.meta.get("source_file")}
+    benchmark_source_files = {str(sample.meta.get("source_file", "")) for sample in benchmark_samples if sample.meta.get("source_file")}
+    localizer_semantic = {_semantic_key(sample) for sample in localizer_samples}
+    benchmark_semantic = {_semantic_key(sample) for sample in benchmark_samples}
+    localizer_semantic.discard(())
+    benchmark_semantic.discard(())
+
+    exact_prompt_overlap = len(localizer_prompts & benchmark_prompts)
+    raw_text_overlap = len(localizer_raw & benchmark_raw)
+    source_file_overlap = len(localizer_source_files & benchmark_source_files)
+    semantic_key_overlap = len(localizer_semantic & benchmark_semantic)
+    scope = _validation_scope(
+        domain,
+        exact_prompt_overlap=exact_prompt_overlap,
+        raw_text_overlap=raw_text_overlap,
+        source_file_overlap=source_file_overlap,
+        semantic_key_overlap=semantic_key_overlap,
+    )
+    return {
+        "validation_scope": scope,
+        "localizer_n": len(localizer_samples),
+        "benchmark_n": len(benchmark_samples),
+        "exact_prompt_overlap": exact_prompt_overlap,
+        "raw_text_overlap": raw_text_overlap,
+        "source_file_overlap": source_file_overlap,
+        "semantic_key_overlap": semantic_key_overlap,
+        "localizer_source_files": sorted(localizer_source_files),
+        "benchmark_source_files": sorted(benchmark_source_files),
+    }
+
+
+def _semantic_key(sample) -> tuple:
+    meta = sample.meta
+    if meta.get("source_file") and meta.get("text_id") and meta.get("round_number"):
+        return ("envent", str(meta.get("source_file")), str(meta.get("round_number")), str(meta.get("text_id")))
+    if meta.get("id"):
+        return ("id", str(meta.get("source")), str(meta.get("id")))
+    if meta.get("condition") and meta.get("question") and meta.get("answer"):
+        return (
+            "condition_qa",
+            str(meta.get("condition")),
+            _normalize_text(meta.get("question", "")),
+            _normalize_text(meta.get("answer", "")),
+        )
+    if meta.get("question") and meta.get("answer"):
+        return ("qa", _normalize_text(meta.get("question", "")), _normalize_text(meta.get("answer", "")))
+    return ()
+
+
+def _validation_scope(
+    domain: str,
+    *,
+    exact_prompt_overlap: int,
+    raw_text_overlap: int,
+    source_file_overlap: int,
+    semantic_key_overlap: int,
+) -> str:
+    if exact_prompt_overlap > 0:
+        return "exact_prompt_overlap_warning"
+    if domain == "language":
+        return "external_benchmark"
+    if domain == "reasoning":
+        return "external_benchmark" if semantic_key_overlap == 0 else "semantic_overlap_warning"
+    if domain == "emotion":
+        if raw_text_overlap > 0 or source_file_overlap > 0 or semantic_key_overlap > 0:
+            return "same_source_item_overlap_warning"
+        return "within_family_heldout_file"
+    if domain == "tom":
+        return "within_family_possible_item_overlap" if semantic_key_overlap > 0 else "within_family_benchmark"
+    return "benchmark"
+
+
+def _normalize_text(value: object) -> str:
+    return " ".join(str(value).lower().split())
+
+
 def _score_summary(scores: np.ndarray) -> dict:
     arr = np.asarray(scores, dtype=np.float64)
     return {
@@ -349,12 +473,18 @@ def _write_summary_csv(result: dict, path: Path) -> None:
         "baseline_mean_margin",
         "specific_mean_margin",
         "benchmark_n",
+        "validation_scope",
+        "exact_prompt_overlap",
+        "raw_text_overlap",
+        "source_file_overlap",
+        "semantic_key_overlap",
     ]
     with path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         for domain, domain_result in result.get("domains", {}).items():
             benchmark_n = domain_result.get("benchmark_n")
+            audit = domain_result.get("overlap_audit", {})
             for method, method_result in domain_result.get("methods", {}).items():
                 for k, row in method_result.get("sweep", {}).items():
                     writer.writerow(
@@ -374,5 +504,10 @@ def _write_summary_csv(result: dict, path: Path) -> None:
                             "baseline_mean_margin": row.get("baseline_mean_margin"),
                             "specific_mean_margin": row.get("specific_mean_margin"),
                             "benchmark_n": benchmark_n,
+                            "validation_scope": domain_result.get("validation_scope"),
+                            "exact_prompt_overlap": audit.get("exact_prompt_overlap"),
+                            "raw_text_overlap": audit.get("raw_text_overlap"),
+                            "source_file_overlap": audit.get("source_file_overlap"),
+                            "semantic_key_overlap": audit.get("semantic_key_overlap"),
                         }
                     )

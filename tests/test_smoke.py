@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 import torch
 
 from brainlike_eval.config import run_tag
@@ -12,6 +13,7 @@ from brainlike_eval.data.loaders import (
 from brainlike_eval.data.schemas import Sample
 from brainlike_eval.evaluation import choice_log_likelihoods, evaluate_forced_choice_samples
 from brainlike_eval.phases.causal import mean_values_by_layer_unit, random_layer_units_like, rank_dims, rank_layer_units
+from brainlike_eval.phases.benchmark import _overlap_audit
 from brainlike_eval.phases.contrastive import _split_localizer_indices
 from brainlike_eval.phases.geometry import linear_cka
 from brainlike_eval.phases.localization import iou, run_localization, topk_mask
@@ -521,8 +523,88 @@ def test_envent_loader_uses_released_csv_schema(tmp_path):
     assert analysis[0].meta["condition"] == "emotion_analysis"
 
     config["data"]["emotion"]["envent_analysis_files"] = ["enVent_val_NoText.csv"]
-    analysis = load_emotion_analysis(config, "{text}", n=1, seed=0)
-    assert analysis[0].meta["source_file"] == "enVent_gen_Data.csv"
+    with pytest.raises(ValueError, match="No usable enVENT rows"):
+        load_emotion_analysis(config, "{text}", n=1, seed=0)
+
+
+def test_overlap_audit_marks_heldout_envent_file():
+    localizer = (
+        [
+            Sample(
+                text="Emotion prompt A",
+                category="emotion",
+                meta={
+                    "source_file": "enVent_gen_Data.csv",
+                    "round_number": "round-2",
+                    "text_id": "1",
+                    "raw_text": "I got the job.",
+                },
+            )
+        ],
+        [
+            Sample(
+                text="Control prompt A",
+                category="emotion",
+                meta={
+                    "source_file": "enVent_gen_Data.csv",
+                    "round_number": "round-2",
+                    "text_id": "1",
+                    "raw_text": "I got the job.",
+                },
+            )
+        ],
+    )
+    benchmark = [
+        Sample(
+            text="Emotion prompt B",
+            category="emotion",
+            meta={
+                "source_file": "enVent_val_Data.csv",
+                "round_number": "round-2",
+                "text_id": "2",
+                "raw_text": "I forgot a birthday.",
+            },
+        )
+    ]
+    audit = _overlap_audit("emotion", localizer, benchmark)
+    assert audit["validation_scope"] == "within_family_heldout_file"
+    assert audit["exact_prompt_overlap"] == 0
+    assert audit["raw_text_overlap"] == 0
+    assert audit["source_file_overlap"] == 0
+
+
+def test_overlap_audit_warns_on_same_envent_rows():
+    localizer = (
+        [
+            Sample(
+                text="Emotion prompt A",
+                category="emotion",
+                meta={
+                    "source_file": "enVent_gen_Data.csv",
+                    "round_number": "round-2",
+                    "text_id": "1",
+                    "raw_text": "I got the job.",
+                },
+            )
+        ],
+        [],
+    )
+    benchmark = [
+        Sample(
+            text="Emotion prompt A",
+            category="emotion",
+            meta={
+                "source_file": "enVent_gen_Data.csv",
+                "round_number": "round-2",
+                "text_id": "1",
+                "raw_text": "I got the job.",
+            },
+        )
+    ]
+    audit = _overlap_audit("emotion", localizer, benchmark)
+    assert audit["validation_scope"] == "exact_prompt_overlap_warning"
+    assert audit["exact_prompt_overlap"] == 1
+    assert audit["raw_text_overlap"] == 1
 
 
 def test_summarize_run_smoke(tmp_path):
