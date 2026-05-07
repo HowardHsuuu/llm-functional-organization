@@ -15,7 +15,17 @@ from brainlike_eval.data.loaders import (
 )
 from brainlike_eval.evaluation import average_loss
 from brainlike_eval.io import ensure_dir, save_json
-from brainlike_eval.phases.causal import ResidualMeanAblation, mean_values_by_layer, rank_dims
+from brainlike_eval.phases.causal import (
+    LayerUnitMeanAblation,
+    ResidualMeanAblation,
+    mean_values_by_layer,
+    mean_values_by_layer_unit,
+    normalize_layer_units,
+    random_layer_units_like,
+    rank_dims,
+    rank_layer_units,
+)
+from brainlike_eval.phases.localization import is_layer_unit_method
 
 
 def run_contrastive_causal_validation(
@@ -48,23 +58,25 @@ def run_contrastive_causal_validation(
     """
 
     domains = domains or CATEGORIES
-    localizer_methods = localizer_methods or ["t_test", "signed_t_test", "dim"]
+    localizer_methods = localizer_methods or ["layer_unit_abs_t", "layer_unit_signed_t", "layer_unit_dim"]
     k_values = k_values or [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
     _validate_fraction(heldout_fraction)
+    n_layers = next(iter(analysis_hs.values())).shape[1]
     width = next(iter(analysis_hs.values())).shape[2]
-    k_values = [int(k) for k in k_values if 0 < int(k) < width]
+    k_values = [int(k) for k in k_values if 0 < int(k) <= n_layers * width]
     if not k_values:
-        raise ValueError(f"No valid k values for hidden width {width}.")
+        raise ValueError(f"No valid k values for hidden states with {n_layers} layers and width {width}.")
 
     localizer_samples = _load_requested_localizers(config, domains, debug=debug)
     out_dir = ensure_dir(output_dir)
     result: dict = {
         "validation": "contrastive_causal",
         "description": (
-            "For each domain, select dimensions from one split of the target/control "
-            "localizer contrast, then ablate them while measuring held-out target "
-            "loss increase minus held-out control loss increase. Positive values "
-            "mean target stimuli are more affected than matched controls."
+            "For each domain, select dimensions or layer-specific units from one "
+            "split of the target/control localizer contrast, then ablate them while "
+            "measuring held-out target loss increase minus held-out control loss "
+            "increase. Positive values mean target stimuli are more affected than "
+            "matched controls."
         ),
         "localizer_methods": localizer_methods,
         "k_values": k_values,
@@ -132,28 +144,54 @@ def run_contrastive_causal_validation(
             "methods": {},
         }
         for method in localizer_methods:
-            order, scores = rank_dims(split_hs, domain, layer=config["phase1"]["layer"], method=method)
+            if is_layer_unit_method(method):
+                order, scores = rank_layer_units(split_hs, domain, method=method)
+                max_k = order.shape[0]
+            else:
+                order, scores = rank_dims(split_hs, domain, layer=config["phase1"]["layer"], method=method)
+                max_k = width
             method_result = {
                 "score_summary": _score_summary(scores, method),
                 "sweep": {},
             }
             for k in k_values:
-                dims = order[:k].astype(int).tolist()
-                row = _contrastive_ablation_row(
-                    model,
-                    tokenizer,
-                    analysis_hs,
-                    target_eval_texts,
-                    control_eval_texts,
-                    target_baseline=target_baseline,
-                    control_baseline=control_baseline,
-                    dims=dims,
-                    width=width,
-                    n_random=n_random,
-                    max_length=max_length,
-                    batch_size=batch_size,
-                    rng=np.random.RandomState(seed + 10_000 * _stable_domain_offset(domain) + k),
-                )
+                if k > max_k:
+                    continue
+                rng = np.random.RandomState(seed + 10_000 * _stable_domain_offset(domain) + k)
+                if is_layer_unit_method(method):
+                    units = normalize_layer_units(order[:k])
+                    row = _contrastive_layer_unit_ablation_row(
+                        model,
+                        tokenizer,
+                        analysis_hs,
+                        target_eval_texts,
+                        control_eval_texts,
+                        target_baseline=target_baseline,
+                        control_baseline=control_baseline,
+                        units=units,
+                        width=width,
+                        n_random=n_random,
+                        max_length=max_length,
+                        batch_size=batch_size,
+                        rng=rng,
+                    )
+                else:
+                    dims = order[:k].astype(int).tolist()
+                    row = _contrastive_ablation_row(
+                        model,
+                        tokenizer,
+                        analysis_hs,
+                        target_eval_texts,
+                        control_eval_texts,
+                        target_baseline=target_baseline,
+                        control_baseline=control_baseline,
+                        dims=dims,
+                        width=width,
+                        n_random=n_random,
+                        max_length=max_length,
+                        batch_size=batch_size,
+                        rng=rng,
+                    )
                 row["k"] = k
                 method_result["sweep"][str(k)] = row
             domain_result["methods"][method] = method_result
@@ -236,6 +274,83 @@ def _contrastive_ablation_row(
     }
 
 
+def _contrastive_layer_unit_ablation_row(
+    model,
+    tokenizer,
+    analysis_hs: dict[str, np.ndarray],
+    target_texts: list[str],
+    control_texts: list[str],
+    *,
+    target_baseline: float,
+    control_baseline: float,
+    units: list[tuple[int, int]],
+    width: int,
+    n_random: int,
+    max_length: int,
+    batch_size: int,
+    rng: np.random.RandomState,
+) -> dict:
+    means = mean_values_by_layer_unit(analysis_hs, units)
+    with LayerUnitMeanAblation(model, units, means):
+        target_loss = average_loss(model, tokenizer, target_texts, max_length=max_length, batch_size=batch_size)
+        control_loss = average_loss(model, tokenizer, control_texts, max_length=max_length, batch_size=batch_size)
+    target_delta = target_loss - target_baseline
+    control_delta = control_loss - control_baseline
+    contrast_effect = target_delta - control_delta
+
+    random_runs = []
+    random_contrasts = []
+    for _ in range(n_random):
+        random_units = random_layer_units_like(units, width=width, rng=rng, exclude_units=units)
+        random_means = mean_values_by_layer_unit(analysis_hs, random_units)
+        with LayerUnitMeanAblation(model, random_units, random_means):
+            random_target_loss = average_loss(
+                model,
+                tokenizer,
+                target_texts,
+                max_length=max_length,
+                batch_size=batch_size,
+            )
+            random_control_loss = average_loss(
+                model,
+                tokenizer,
+                control_texts,
+                max_length=max_length,
+                batch_size=batch_size,
+            )
+        random_target_delta = random_target_loss - target_baseline
+        random_control_delta = random_control_loss - control_baseline
+        random_contrast = random_target_delta - random_control_delta
+        random_contrasts.append(random_contrast)
+        random_runs.append(
+            {
+                "target_loss": random_target_loss,
+                "control_loss": random_control_loss,
+                "target_delta": random_target_delta,
+                "control_delta": random_control_delta,
+                "contrast_effect": random_contrast,
+            }
+        )
+    random_mean = float(np.mean(random_contrasts)) if random_contrasts else 0.0
+    random_std = float(np.std(random_contrasts)) if random_contrasts else 0.0
+    layer_counts: dict[str, int] = {}
+    for layer, _dim in units:
+        key = str(int(layer))
+        layer_counts[key] = layer_counts.get(key, 0) + 1
+    return {
+        "target_loss": target_loss,
+        "control_loss": control_loss,
+        "target_delta": target_delta,
+        "control_delta": control_delta,
+        "contrast_effect": contrast_effect,
+        "random_contrast_mean": random_mean,
+        "random_contrast_std": random_std,
+        "contrast_minus_random": contrast_effect - random_mean,
+        "layer_unit_counts": layer_counts,
+        "random_runs": random_runs,
+    }
+
+
 def _split_localizer_indices(
     target_n: int,
     control_n: int,
@@ -282,16 +397,18 @@ def _check_sample_alignment(domain: str, side: str, array: np.ndarray, samples: 
 
 
 def _score_summary(scores: np.ndarray, method: str) -> dict:
-    if method == "signed_t_test":
-        selected_scores = scores[np.argsort(scores)[::-1][: min(100, scores.shape[0])]]
+    flat = np.asarray(scores).reshape(-1)
+    if method in {"signed_t_test", "layer_unit_abs_t", "layer_unit_signed_t"}:
+        selected_scores = flat[np.argsort(flat)[::-1][: min(100, flat.shape[0])]]
     else:
-        selected_scores = scores[np.argsort(np.abs(scores))[::-1][: min(100, scores.shape[0])]]
+        selected_scores = flat[np.argsort(np.abs(flat))[::-1][: min(100, flat.shape[0])]]
     return {
         "method": method,
-        "mean": float(np.mean(scores)),
-        "mean_abs": float(np.mean(np.abs(scores))),
-        "max": float(np.max(scores)),
-        "min": float(np.min(scores)),
+        "score_shape": list(np.asarray(scores).shape),
+        "mean": float(np.mean(flat)),
+        "mean_abs": float(np.mean(np.abs(flat))),
+        "max": float(np.max(flat)),
+        "min": float(np.min(flat)),
         "top100_mean": float(np.mean(selected_scores)),
         "top100_mean_abs": float(np.mean(np.abs(selected_scores))),
         "top100_negative_count": int(np.sum(selected_scores < 0)),

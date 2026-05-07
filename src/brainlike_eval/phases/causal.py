@@ -12,6 +12,7 @@ from brainlike_eval.io import ensure_dir, save_json
 from brainlike_eval.phases.directions import leace_direction, mean_diff_direction, probe_direction
 from brainlike_eval.phases.dissociation import analyze_cross_task_matrices
 from brainlike_eval.phases.localization import selectivity_dim, selectivity_t
+from brainlike_eval.phases.localization import is_layer_unit_method, layer_unit_scores, rank_layer_unit_scores
 
 
 def transformer_layers(model):
@@ -55,6 +56,48 @@ class ResidualMeanAblation(AbstractContextManager):
     def _hook(self, layer: int):
         dims = self.dims
         means = torch.tensor(self.means_by_layer[layer], dtype=torch.float32)
+
+        def hook(_module, _inputs, output):
+            hidden = output[0] if isinstance(output, tuple) else output
+            edited = hidden.clone()
+            d = dims.to(hidden.device)
+            m = means.to(hidden.device, dtype=hidden.dtype)
+            edited[:, :, d] = m.view(1, 1, -1)
+            return (edited,) + output[1:] if isinstance(output, tuple) else edited
+
+        return hook
+
+
+class LayerUnitMeanAblation(AbstractContextManager):
+    def __init__(
+        self,
+        model,
+        units: list[tuple[int, int]] | np.ndarray,
+        means_by_layer: dict[int, dict[str, np.ndarray]],
+    ):
+        self.model = model
+        self.units = normalize_layer_units(units)
+        self.means_by_layer = means_by_layer
+        self.handles = []
+
+    def __enter__(self):
+        modules = transformer_layers(self.model)
+        for layer in sorted(self.means_by_layer):
+            if layer < 0 or layer >= len(modules):
+                raise ValueError(f"Layer-unit ablation requested invalid layer {layer}; model has {len(modules)} layers.")
+            self.handles.append(modules[layer].register_forward_hook(self._hook(layer)))
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        for handle in self.handles:
+            handle.remove()
+        self.handles.clear()
+        return False
+
+    def _hook(self, layer: int):
+        payload = self.means_by_layer[layer]
+        dims = torch.tensor(payload["dims"], dtype=torch.long)
+        means = torch.tensor(payload["means"], dtype=torch.float32)
 
         def hook(_module, _inputs, output):
             hidden = output[0] if isinstance(output, tuple) else output
@@ -212,6 +255,69 @@ def mean_values_by_layer(analysis_hs: dict[str, np.ndarray], dims: list[int]) ->
     return {layer: all_hs[:, layer, :].mean(axis=0)[dims] for layer in range(all_hs.shape[1])}
 
 
+def normalize_layer_units(units: list[tuple[int, int]] | list[list[int]] | np.ndarray) -> list[tuple[int, int]]:
+    arr = np.asarray(units, dtype=np.int64)
+    if arr.size == 0:
+        return []
+    if arr.ndim != 2 or arr.shape[1] != 2:
+        raise ValueError(f"Layer-unit selections must have shape (n, 2), got {arr.shape}.")
+    return [(int(layer), int(dim)) for layer, dim in arr]
+
+
+def mean_values_by_layer_unit(analysis_hs: dict[str, np.ndarray], units: list[tuple[int, int]] | np.ndarray) -> dict[int, dict[str, np.ndarray]]:
+    normalized = normalize_layer_units(units)
+    if not normalized:
+        return {}
+    all_hs = np.concatenate(list(analysis_hs.values()), axis=0)
+    n_layers = all_hs.shape[1]
+    width = all_hs.shape[2]
+    by_layer: dict[int, list[int]] = {}
+    for layer, dim in normalized:
+        if not 0 <= layer < n_layers:
+            raise ValueError(f"Layer index {layer} out of range for hidden states with {n_layers} layers.")
+        if not 0 <= dim < width:
+            raise ValueError(f"Dim index {dim} out of range for hidden width {width}.")
+        by_layer.setdefault(layer, []).append(dim)
+    means = {}
+    for layer, dims in by_layer.items():
+        unique_dims = np.asarray(list(dict.fromkeys(dims)), dtype=np.int64)
+        means[layer] = {
+            "dims": unique_dims,
+            "means": all_hs[:, layer, :].mean(axis=0)[unique_dims],
+        }
+    return means
+
+
+def random_layer_units_like(
+    units: list[tuple[int, int]] | np.ndarray,
+    *,
+    width: int,
+    rng: np.random.RandomState,
+    exclude_units: list[tuple[int, int]] | np.ndarray | None = None,
+) -> list[tuple[int, int]]:
+    normalized = normalize_layer_units(units)
+    exclude_by_layer: dict[int, set[int]] = {}
+    if exclude_units is not None:
+        for layer, dim in normalize_layer_units(exclude_units):
+            exclude_by_layer.setdefault(layer, set()).add(dim)
+    by_layer: dict[int, int] = {}
+    for layer, _dim in normalized:
+        by_layer[layer] = by_layer.get(layer, 0) + 1
+    random_units: list[tuple[int, int]] = []
+    all_dims = np.arange(width, dtype=np.int64)
+    for layer, count in sorted(by_layer.items()):
+        excluded = exclude_by_layer.get(layer, set())
+        if excluded:
+            pool = np.asarray([dim for dim in all_dims if int(dim) not in excluded], dtype=np.int64)
+        else:
+            pool = all_dims
+        if pool.size < count:
+            pool = all_dims
+        sampled = rng.choice(pool, count, replace=False)
+        random_units.extend((int(layer), int(dim)) for dim in sampled)
+    return random_units
+
+
 def rank_dims(
     localizer_hs: dict[str, np.ndarray],
     domain: str,
@@ -233,6 +339,18 @@ def rank_dims(
     else:
         raise ValueError(f"Unsupported localizer method: {method}")
     return order, scores
+
+
+def rank_layer_units(
+    localizer_hs: dict[str, np.ndarray],
+    domain: str,
+    *,
+    method: str,
+) -> tuple[np.ndarray, np.ndarray]:
+    target = localizer_hs[f"{domain}_target"]
+    control = localizer_hs[f"{domain}_control"]
+    scores = layer_unit_scores(target, control, method)
+    return rank_layer_unit_scores(scores, method), scores
 
 
 def rank_scores(scores: np.ndarray, *, method: str) -> np.ndarray:
@@ -258,34 +376,57 @@ def run_ablation_sweep(
     layer: int = -1,
     localizer_method: str = "t_test",
 ) -> dict:
+    n_layers = next(iter(analysis_hs.values())).shape[1]
     width = next(iter(analysis_hs.values())).shape[2]
-    k_values = [k for k in k_values if 0 < k < width]
+    max_units = n_layers * width if is_layer_unit_method(localizer_method) else width
+    k_values = [k for k in k_values if 0 < k <= max_units]
     rng = np.random.RandomState(seed)
     baseline = evaluate_losses(model, tokenizer, eval_texts, max_length=max_length, batch_size=batch_size)
     results = {}
     for ablate_domain in CATEGORIES:
         if f"{ablate_domain}_target" not in localizer_hs:
             continue
-        order, _ = rank_dims(localizer_hs, ablate_domain, layer=layer, method=localizer_method)
+        if is_layer_unit_method(localizer_method):
+            order, _ = rank_layer_units(localizer_hs, ablate_domain, method=localizer_method)
+        else:
+            order, _ = rank_dims(localizer_hs, ablate_domain, layer=layer, method=localizer_method)
         ascending = order[::-1]
         domain_result = {"baseline": baseline, "sweep": {}, "localizer_method": localizer_method}
         for k in k_values:
-            specific_dims = order[:k].astype(int).tolist()
-            anti_dims = ascending[:k].astype(int).tolist()
-            means = mean_values_by_layer(analysis_hs, specific_dims)
-            with ResidualMeanAblation(model, specific_dims, means):
-                specific = evaluate_losses(model, tokenizer, eval_texts, max_length=max_length, batch_size=batch_size)
-            anti_means = mean_values_by_layer(analysis_hs, anti_dims)
-            with ResidualMeanAblation(model, anti_dims, anti_means):
-                anti = evaluate_losses(model, tokenizer, eval_texts, max_length=max_length, batch_size=batch_size)
+            if is_layer_unit_method(localizer_method):
+                specific_units = normalize_layer_units(order[:k])
+                anti_units = normalize_layer_units(ascending[:k])
+                means = mean_values_by_layer_unit(analysis_hs, specific_units)
+                with LayerUnitMeanAblation(model, specific_units, means):
+                    specific = evaluate_losses(model, tokenizer, eval_texts, max_length=max_length, batch_size=batch_size)
+                anti_means = mean_values_by_layer_unit(analysis_hs, anti_units)
+                with LayerUnitMeanAblation(model, anti_units, anti_means):
+                    anti = evaluate_losses(model, tokenizer, eval_texts, max_length=max_length, batch_size=batch_size)
+            else:
+                specific_dims = order[:k].astype(int).tolist()
+                anti_dims = ascending[:k].astype(int).tolist()
+                means = mean_values_by_layer(analysis_hs, specific_dims)
+                with ResidualMeanAblation(model, specific_dims, means):
+                    specific = evaluate_losses(model, tokenizer, eval_texts, max_length=max_length, batch_size=batch_size)
+                anti_means = mean_values_by_layer(analysis_hs, anti_dims)
+                with ResidualMeanAblation(model, anti_dims, anti_means):
+                    anti = evaluate_losses(model, tokenizer, eval_texts, max_length=max_length, batch_size=batch_size)
             random_runs = []
             for _ in range(n_random):
-                random_dims = rng.choice(width, k, replace=False).astype(int).tolist()
-                random_means = mean_values_by_layer(analysis_hs, random_dims)
-                with ResidualMeanAblation(model, random_dims, random_means):
-                    random_runs.append(
-                        evaluate_losses(model, tokenizer, eval_texts, max_length=max_length, batch_size=batch_size)
-                    )
+                if is_layer_unit_method(localizer_method):
+                    random_units = random_layer_units_like(specific_units, width=width, rng=rng, exclude_units=specific_units)
+                    random_means = mean_values_by_layer_unit(analysis_hs, random_units)
+                    with LayerUnitMeanAblation(model, random_units, random_means):
+                        random_runs.append(
+                            evaluate_losses(model, tokenizer, eval_texts, max_length=max_length, batch_size=batch_size)
+                        )
+                else:
+                    random_dims = rng.choice(width, k, replace=False).astype(int).tolist()
+                    random_means = mean_values_by_layer(analysis_hs, random_dims)
+                    with ResidualMeanAblation(model, random_dims, random_means):
+                        random_runs.append(
+                            evaluate_losses(model, tokenizer, eval_texts, max_length=max_length, batch_size=batch_size)
+                        )
             domain_result["sweep"][str(k)] = {
                 "k": k,
                 "domain_specific": specific,

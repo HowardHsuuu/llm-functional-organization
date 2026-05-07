@@ -10,9 +10,10 @@ ONLY="qwen3b"
 FORCE=0
 FAIL_FAST=0
 STATUS_FILE=""
+OUTPUT_SUBDIR="contrastive_validation_layer_unit"
 VALID_CASES="qwen3b,qwen7b_i,llama8b_i"
 DOMAINS="language"
-METHODS="t_test,signed_t_test,dim"
+METHODS="layer_unit_abs_t,layer_unit_signed_t,layer_unit_dim"
 K_VALUES="1,2,5,10,20,50,100,200,500,1000"
 N_RANDOM=5
 MAX_EVAL_SAMPLES=100
@@ -29,20 +30,22 @@ Options:
   --only LIST          Comma-separated case IDs. Default: qwen3b
                        Available: qwen3b,qwen7b_i,llama8b_i
   --domains LIST       Comma-separated domains. Default: language
-  --methods LIST       Localizer methods. Default: t_test,signed_t_test,dim
+  --methods LIST       Localizer methods. Default: layer_unit_abs_t,layer_unit_signed_t,layer_unit_dim
   --k-values LIST      K sweep. Default: 1,2,5,10,20,50,100,200,500,1000
   --n-random N         Random ablations per k. Default: 5
   --max-eval-samples N Held-out target/control samples per side. Default: 100
+  --output-subdir DIR  Results subdirectory. Default: contrastive_validation_layer_unit
   --log-dir DIR        Directory for per-job logs. Default: outputs/logs/paper_contrastive
   --status-file PATH   TSV status file. Default: LOG_DIR/status.tsv
   --force              Re-run even if expected output already exists and is valid.
   --fail-fast          Stop after the first failed job. Default: continue and report failures.
   -h, --help           Show this help message.
 
-Approximate serial time on RTX 5090, language only:
-  qwen3b:      1-2.5 hours
-  qwen7b_i:    2-5 hours
-  llama8b_i:   2-5 hours
+Approximate serial time on RTX 5090, layer-unit methods, language only:
+  qwen3b:      10-30 min
+  qwen7b_i:    30-90 min
+  llama8b_i:   30-90 min
+All four domains are roughly 3-4x the language-only estimate.
 
 Environment:
   PYTHON               Python executable. Default: python
@@ -73,6 +76,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --max-eval-samples)
       MAX_EVAL_SAMPLES="$2"
+      shift 2
+      ;;
+    --output-subdir)
+      OUTPUT_SUBDIR="$2"
       shift 2
       ;;
     --log-dir)
@@ -188,7 +195,7 @@ run_contrastive() {
 
   local hidden_dir="outputs/hidden_states/${tag}"
   local results_dir="outputs/results/${tag}"
-  local output_dir="${results_dir}/contrastive_validation"
+  local output_dir="${results_dir}/${OUTPUT_SUBDIR}"
   local log_file="${LOG_DIR}/${job_id}.log"
   local started
   started="$(date +%s)"
@@ -248,6 +255,7 @@ echo "Python: $PYTHON_BIN"
 echo "Cases: $ONLY"
 echo "Logs: $LOG_DIR"
 echo "Status: $STATUS_FILE"
+echo "Output subdir: $OUTPUT_SUBDIR"
 echo "Failure policy: $([[ "$FAIL_FAST" -eq 1 ]] && echo fail-fast || echo continue-on-error)"
 echo
 
@@ -267,9 +275,9 @@ while IFS='|' read -r case_id job_id config tag estimate; do
     fi
   fi
 done <<'JOBS'
-qwen3b|qwen3b_contrastive|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|1-2.5 hours
-qwen7b_i|qwen7b_i_contrastive|configs/models/qwen25_7b_instruct.yaml|Qwen2.5-7B-Instruct_n500_prontoqa_bigtom|2-5 hours
-llama8b_i|llama8b_i_contrastive|configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom|2-5 hours
+qwen3b|qwen3b_contrastive|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|10-30 min for language only; 40-120 min for all four domains
+qwen7b_i|qwen7b_i_contrastive|configs/models/qwen25_7b_instruct.yaml|Qwen2.5-7B-Instruct_n500_prontoqa_bigtom|30-90 min for language only; 2-5 hours for all four domains
+llama8b_i|llama8b_i_contrastive|configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom|30-90 min for language only; 2-5 hours for all four domains
 JOBS
 
 if [[ "${#FAILED_JOBS[@]}" -gt 0 ]]; then

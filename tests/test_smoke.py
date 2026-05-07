@@ -9,7 +9,7 @@ from brainlike_eval.data.loaders import (
     prontoqa_sample_from_item,
 )
 from brainlike_eval.evaluation import choice_log_likelihoods
-from brainlike_eval.phases.causal import rank_dims
+from brainlike_eval.phases.causal import mean_values_by_layer_unit, random_layer_units_like, rank_dims, rank_layer_units
 from brainlike_eval.phases.contrastive import _split_localizer_indices
 from brainlike_eval.phases.geometry import linear_cka
 from brainlike_eval.phases.localization import iou, run_localization, topk_mask
@@ -51,6 +51,33 @@ def test_rank_dims_supports_signed_t_test():
     signed_order, _ = rank_dims(localizer_hs, "language", layer=0, method="signed_t_test")
     assert abs_order[0] in {0, 1}
     assert signed_order[0] == 1
+
+
+def test_rank_layer_units_uses_all_layers_and_dims():
+    localizer_hs = {
+        "language_target": np.array(
+            [
+                [[0.0, 1.0, 0.0], [0.0, 20.0, 0.0]],
+                [[0.0, 2.0, 0.0], [0.0, 21.0, 0.0]],
+            ],
+            dtype=np.float32,
+        ),
+        "language_control": np.zeros((2, 2, 3), dtype=np.float32),
+    }
+    units, scores = rank_layer_units(localizer_hs, "language", method="layer_unit_signed_t")
+    assert scores.shape == (2, 3)
+    assert tuple(units[0]) == (1, 1)
+
+
+def test_layer_unit_means_and_random_preserve_layer_counts():
+    analysis_hs = {"language": np.arange(2 * 3 * 4, dtype=np.float32).reshape(2, 3, 4)}
+    units = [(0, 1), (2, 3), (2, 1)]
+    means = mean_values_by_layer_unit(analysis_hs, units)
+    assert set(means) == {0, 2}
+    assert means[2]["dims"].tolist() == [3, 1]
+    random_units = random_layer_units_like(units, width=4, rng=np.random.RandomState(0), exclude_units=units)
+    assert [layer for layer, _dim in random_units].count(0) == 1
+    assert [layer for layer, _dim in random_units].count(2) == 2
 
 
 def test_contrastive_split_keeps_selection_and_eval_disjoint():

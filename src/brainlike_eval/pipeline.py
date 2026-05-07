@@ -210,6 +210,8 @@ def _neuron_sets_for_method(current_neuron_sets: dict | None, phase1_path: Path,
 
 
 def _experiments_for_localizer(experiments: list[str], method: str) -> list[str]:
+    if method.startswith("layer_unit_"):
+        return [experiment for experiment in experiments if experiment == "ablation"]
     if method == "t_test":
         return experiments
     mask_dependent = {"ablation", "layer_tracing", "steering", "probe"}

@@ -327,7 +327,11 @@ def contrastive_causal_command(args: argparse.Namespace) -> None:
     if not analysis_hs:
         raise KeyError(f"Missing analysis arrays in hidden states at {hidden_dir}")
 
-    methods = _csv(args.localizer_methods) if args.localizer_methods else ["t_test", "signed_t_test", "dim"]
+    methods = _csv(args.localizer_methods) if args.localizer_methods else [
+        "layer_unit_abs_t",
+        "layer_unit_signed_t",
+        "layer_unit_dim",
+    ]
     _validate_localizer_methods(methods)
     domains = _csv(args.domains) if args.domains else CATEGORIES
     _validate_domains(domains)
@@ -733,7 +737,14 @@ def _require_localizer_arrays(localizer_hs: dict[str, np.ndarray], *, context: s
 
 
 def _validate_localizer_methods(methods: list[str]) -> None:
-    allowed = {"t_test", "signed_t_test", "dim"}
+    allowed = {
+        "t_test",
+        "signed_t_test",
+        "dim",
+        "layer_unit_abs_t",
+        "layer_unit_signed_t",
+        "layer_unit_dim",
+    }
     unknown = [method for method in methods if method not in allowed]
     if unknown:
         raise ValueError(
@@ -1127,6 +1138,8 @@ def _write_competence_csv(payload: dict, path: Path) -> None:
 
 
 def _experiments_for_localizer(experiments: list[str], method: str) -> list[str]:
+    if method.startswith("layer_unit_"):
+        return [experiment for experiment in experiments if experiment == "ablation"]
     if method == "t_test":
         return experiments
     mask_dependent = {"ablation", "layer_tracing", "steering", "probe"}
@@ -1231,7 +1244,7 @@ def build_parser() -> argparse.ArgumentParser:
     contrastive.add_argument("--output-dir", default=None)
     contrastive.add_argument("--outputs-dir", default=None)
     contrastive.add_argument("--domains", default="language")
-    contrastive.add_argument("--localizer-methods", default="t_test,signed_t_test,dim")
+    contrastive.add_argument("--localizer-methods", default="layer_unit_abs_t,layer_unit_signed_t,layer_unit_dim")
     contrastive.add_argument("--k-values", default=None)
     contrastive.add_argument("--n-random", type=int, default=None)
     contrastive.add_argument("--heldout-fraction", type=float, default=0.5)
