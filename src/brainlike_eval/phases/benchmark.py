@@ -291,6 +291,10 @@ def _benchmark_row_payload(
     specific_drop = _drop(baseline, specific, score_metric)
     random_drop_mean = float(np.mean(random_drops))
     random_drop_std = float(np.std(random_drops))
+    random_n = len(random_drops)
+    random_p_value = float(
+        (1 + sum(float(drop) >= specific_drop for drop in random_drops)) / (random_n + 1)
+    )
     return {
         "metric": score_metric,
         "baseline_score": float(baseline[score_metric]),
@@ -298,6 +302,8 @@ def _benchmark_row_payload(
         "specific_drop": specific_drop,
         "random_drop_mean": random_drop_mean,
         "random_drop_std": random_drop_std,
+        "random_n": random_n,
+        "random_p_value": random_p_value,
         "validated_effect": specific_drop - random_drop_mean,
         "baseline_accuracy": float(baseline["accuracy"]),
         "specific_accuracy": float(specific["accuracy"]),
@@ -467,6 +473,8 @@ def _write_summary_csv(result: dict, path: Path) -> None:
         "specific_drop",
         "random_drop_mean",
         "random_drop_std",
+        "random_n",
+        "random_p_value",
         "validated_effect",
         "baseline_accuracy",
         "specific_accuracy",
@@ -498,6 +506,8 @@ def _write_summary_csv(result: dict, path: Path) -> None:
                             "specific_drop": row.get("specific_drop"),
                             "random_drop_mean": row.get("random_drop_mean"),
                             "random_drop_std": row.get("random_drop_std"),
+                            "random_n": row.get("random_n"),
+                            "random_p_value": row.get("random_p_value"),
                             "validated_effect": row.get("validated_effect"),
                             "baseline_accuracy": row.get("baseline_accuracy"),
                             "specific_accuracy": row.get("specific_accuracy"),

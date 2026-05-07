@@ -1,0 +1,7 @@
+extends: ../default.yaml
+model:
+  name: openai/gpt-oss-20b
+  dtype: bfloat16
+  batch_size: 1
+  max_seq_length: 512
+

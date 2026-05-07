@@ -13,7 +13,7 @@ from brainlike_eval.data.loaders import (
 from brainlike_eval.data.schemas import Sample
 from brainlike_eval.evaluation import choice_log_likelihoods, evaluate_forced_choice_samples
 from brainlike_eval.phases.causal import mean_values_by_layer_unit, random_layer_units_like, rank_dims, rank_layer_units
-from brainlike_eval.phases.benchmark import _overlap_audit
+from brainlike_eval.phases.benchmark import _benchmark_row_payload, _overlap_audit
 from brainlike_eval.phases.contrastive import _split_localizer_indices
 from brainlike_eval.phases.geometry import linear_cka
 from brainlike_eval.phases.localization import iou, run_localization, topk_mask
@@ -610,6 +610,23 @@ def test_overlap_audit_warns_on_same_envent_rows():
     assert audit["validation_scope"] == "exact_prompt_overlap_warning"
     assert audit["exact_prompt_overlap"] == 1
     assert audit["raw_text_overlap"] == 1
+
+
+def test_benchmark_payload_records_random_rank_p_value():
+    baseline = {"mean_margin": 1.0, "accuracy": 0.8}
+    specific = {"mean_margin": 0.4, "accuracy": 0.6}
+    random_runs = [
+        {"mean_margin": 0.9, "accuracy": 0.8},
+        {"mean_margin": 0.7, "accuracy": 0.7},
+        {"mean_margin": 0.2, "accuracy": 0.5},
+    ]
+    random_drops = [0.1, 0.3, 0.8]
+    row = _benchmark_row_payload(baseline, specific, random_runs, random_drops, "mean_margin")
+    assert row["specific_drop"] == pytest.approx(0.6)
+    assert row["random_n"] == 3
+    # One random drop is at least as large as the localized drop, with +1
+    # smoothing in numerator and denominator.
+    assert row["random_p_value"] == pytest.approx(2 / 4)
 
 
 def test_summarize_run_smoke(tmp_path):

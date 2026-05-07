@@ -11,7 +11,7 @@ FORCE=0
 FAIL_FAST=0
 STATUS_FILE=""
 OUTPUT_SUBDIR="benchmark_validation_layer_unit"
-VALID_CASES="qwen05b,qwen05b_i,qwen15b,qwen15b_i,qwen3b,qwen3b_i,qwen7b,qwen7b_i,qwen14b,qwen14b_i,llama32_1b,llama32_1b_i,llama32_3b,llama32_3b_i,llama31_8b,llama31_8b_i"
+VALID_CASES="qwen05b,qwen05b_i,qwen15b,qwen15b_i,qwen3b,qwen3b_i,qwen7b,qwen7b_i,qwen14b,qwen14b_i,llama32_1b,llama32_1b_i,llama32_3b,llama32_3b_i,llama31_8b,llama31_8b_i,gemma3_1b,gemma3_1b_i,gemma3_4b,gemma3_4b_i,gemma3_12b,gemma3_12b_i,gemma4_e2b,gemma4_e2b_i,gemma4_e4b,gemma4_e4b_i,gpt_oss_20b"
 DOMAINS="reasoning,emotion,tom"
 METHODS="layer_unit_abs_t,layer_unit_signed_t,layer_unit_dim"
 K_VALUES="1,2,5,10,20,50,100,200,500,1000"
@@ -297,6 +297,17 @@ llama32_3b|llama32_3b_benchmark|configs/models/llama32_3b.yaml|Llama-3.2-3B_n500
 llama32_3b_i|llama32_3b_i_benchmark|configs/models/llama32_3b_instruct.yaml|Llama-3.2-3B-Instruct_n500_prontoqa_bigtom
 llama31_8b|llama31_8b_benchmark|configs/models/llama31_8b.yaml|Llama-3.1-8B_n500_prontoqa_bigtom
 llama31_8b_i|llama31_8b_i_benchmark|configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom
+gemma3_1b|gemma3_1b_benchmark|configs/models/gemma3_1b.yaml|gemma-3-1b-pt_n500_prontoqa_bigtom
+gemma3_1b_i|gemma3_1b_i_benchmark|configs/models/gemma3_1b_it.yaml|gemma-3-1b-it_n500_prontoqa_bigtom
+gemma3_4b|gemma3_4b_benchmark|configs/models/gemma3_4b.yaml|gemma-3-4b-pt_n500_prontoqa_bigtom
+gemma3_4b_i|gemma3_4b_i_benchmark|configs/models/gemma3_4b_it.yaml|gemma-3-4b-it_n500_prontoqa_bigtom
+gemma3_12b|gemma3_12b_benchmark|configs/models/gemma3_12b.yaml|gemma-3-12b-pt_n500_prontoqa_bigtom
+gemma3_12b_i|gemma3_12b_i_benchmark|configs/models/gemma3_12b_it.yaml|gemma-3-12b-it_n500_prontoqa_bigtom
+gemma4_e2b|gemma4_e2b_benchmark|configs/models/gemma4_e2b.yaml|gemma-4-E2B_n500_prontoqa_bigtom
+gemma4_e2b_i|gemma4_e2b_i_benchmark|configs/models/gemma4_e2b_it.yaml|gemma-4-E2B-it_n500_prontoqa_bigtom
+gemma4_e4b|gemma4_e4b_benchmark|configs/models/gemma4_e4b.yaml|gemma-4-E4B_n500_prontoqa_bigtom
+gemma4_e4b_i|gemma4_e4b_i_benchmark|configs/models/gemma4_e4b_it.yaml|gemma-4-E4B-it_n500_prontoqa_bigtom
+gpt_oss_20b|gpt_oss_20b_benchmark|configs/models/gpt_oss_20b.yaml|gpt-oss-20b_n500_prontoqa_bigtom
 JOBS
 
 if [[ "${#FAILED_JOBS[@]}" -gt 0 ]]; then

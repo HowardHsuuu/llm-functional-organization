@@ -20,4 +20,19 @@ configs/models/gemma2_2b.yaml
 configs/models/gemma2_2b_it.yaml
 configs/models/gemma2_9b.yaml
 configs/models/gemma2_9b_it.yaml
-
+# Gemma 3 models likely to fit on a 32GB RTX 5090 under the current fp/bf16 path.
+configs/models/gemma3_1b.yaml
+configs/models/gemma3_1b_it.yaml
+configs/models/gemma3_4b.yaml
+configs/models/gemma3_4b_it.yaml
+configs/models/gemma3_12b.yaml
+configs/models/gemma3_12b_it.yaml
+# Gemma 4 small/effective-size models. These are multimodal checkpoints and
+# may require newer Transformers support; reproduce.sh will continue on error.
+configs/models/gemma4_e2b.yaml
+configs/models/gemma4_e2b_it.yaml
+configs/models/gemma4_e4b.yaml
+configs/models/gemma4_e4b_it.yaml
+# Expected to be marginal or fail under the current AutoModelForCausalLM path,
+# but included intentionally so batch runs record the failure and continue.
+configs/models/gpt_oss_20b.yaml

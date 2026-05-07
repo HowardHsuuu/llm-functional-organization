@@ -245,6 +245,17 @@ configs/models/llama32_3b.yaml|Llama-3.2-3B_n500_prontoqa_bigtom
 configs/models/llama32_3b_instruct.yaml|Llama-3.2-3B-Instruct_n500_prontoqa_bigtom
 configs/models/llama31_8b.yaml|Llama-3.1-8B_n500_prontoqa_bigtom
 configs/models/llama31_8b_instruct.yaml|Llama-3.1-8B-Instruct_n500_prontoqa_bigtom
+configs/models/gemma3_1b.yaml|gemma-3-1b-pt_n500_prontoqa_bigtom
+configs/models/gemma3_1b_it.yaml|gemma-3-1b-it_n500_prontoqa_bigtom
+configs/models/gemma3_4b.yaml|gemma-3-4b-pt_n500_prontoqa_bigtom
+configs/models/gemma3_4b_it.yaml|gemma-3-4b-it_n500_prontoqa_bigtom
+configs/models/gemma3_12b.yaml|gemma-3-12b-pt_n500_prontoqa_bigtom
+configs/models/gemma3_12b_it.yaml|gemma-3-12b-it_n500_prontoqa_bigtom
+configs/models/gemma4_e2b.yaml|gemma-4-E2B_n500_prontoqa_bigtom
+configs/models/gemma4_e2b_it.yaml|gemma-4-E2B-it_n500_prontoqa_bigtom
+configs/models/gemma4_e4b.yaml|gemma-4-E4B_n500_prontoqa_bigtom
+configs/models/gemma4_e4b_it.yaml|gemma-4-E4B-it_n500_prontoqa_bigtom
+configs/models/gpt_oss_20b.yaml|gpt-oss-20b_n500_prontoqa_bigtom
 MODELS
 
 echo
