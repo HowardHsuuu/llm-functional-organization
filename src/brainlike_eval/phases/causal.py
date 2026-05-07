@@ -221,9 +221,26 @@ def rank_dims(
 ) -> tuple[np.ndarray, np.ndarray]:
     target = localizer_hs[f"{domain}_target"]
     control = localizer_hs[f"{domain}_control"]
-    scores = selectivity_dim(target, control, layer) if method == "dim" else selectivity_t(target, control, layer)
-    order = np.argsort(np.abs(scores))[::-1]
+    if method == "dim":
+        scores = selectivity_dim(target, control, layer)
+        order = np.argsort(np.abs(scores))[::-1]
+    elif method == "t_test":
+        scores = selectivity_t(target, control, layer)
+        order = np.argsort(np.abs(scores))[::-1]
+    elif method == "signed_t_test":
+        scores = selectivity_t(target, control, layer)
+        order = np.argsort(scores)[::-1]
+    else:
+        raise ValueError(f"Unsupported localizer method: {method}")
     return order, scores
+
+
+def rank_scores(scores: np.ndarray, *, method: str) -> np.ndarray:
+    if method in {"t_test", "dim"}:
+        return np.argsort(np.abs(scores))[::-1]
+    if method == "signed_t_test":
+        return np.argsort(scores)[::-1]
+    raise ValueError(f"Unsupported localizer method: {method}")
 
 
 def run_ablation_sweep(
@@ -303,7 +320,7 @@ def run_layer_tracing(
         for layer in range(n_layers):
             scores = selectivity_dim(target, control, layer) if localizer_method == "dim" else selectivity_t(target, control, layer)
             k = max(1, int(round(top_k_percent / 100.0 * scores.shape[0])))
-            dims = np.argsort(np.abs(scores))[::-1][:k].astype(int).tolist()
+            dims = rank_scores(scores, method=localizer_method)[:k].astype(int).tolist()
             means = mean_values_by_layer(analysis_hs, dims)
             with ResidualMeanAblation(model, dims, means, layers=[layer]):
                 layer_effects[str(layer)] = evaluate_losses(

@@ -43,10 +43,16 @@ def iou(mask_a: np.ndarray, mask_b: np.ndarray) -> float:
 
 def run_localization(localizer_hs: dict[str, np.ndarray], *, layer: int = -1, top_k_percent: float = 1.0) -> dict:
     results: dict = {
-        "selection": {"rule": "top_k_by_abs_t", "top_k_percent": top_k_percent},
-        "localizer_methods": ["t_test", "dim"],
+        "selection": {
+            "t_test_rule": "top_k_by_abs_t",
+            "signed_t_test_rule": "top_k_by_signed_t",
+            "dim_rule": "top_k_by_abs_mean_difference",
+            "top_k_percent": top_k_percent,
+        },
+        "localizer_methods": ["t_test", "signed_t_test", "dim"],
     }
     masks: dict[str, np.ndarray] = {}
+    signed_masks: dict[str, np.ndarray] = {}
     dim_masks: dict[str, np.ndarray] = {}
     t_values: dict[str, np.ndarray] = {}
     dim_values: dict[str, np.ndarray] = {}
@@ -61,6 +67,7 @@ def run_localization(localizer_hs: dict[str, np.ndarray], *, layer: int = -1, to
         dim = selectivity_dim(target, control, layer)
         dim_mask = topk_mask(dim, top_k_percent, use_abs=True)
         masks[category] = mask
+        signed_masks[category] = signed
         dim_masks[category] = dim_mask
         t_values[category] = t
         dim_values[category] = dim
@@ -71,6 +78,14 @@ def run_localization(localizer_hs: dict[str, np.ndarray], *, layer: int = -1, to
             "max_abs_t": float(np.abs(t).max()),
             "n_negative_in_abs_set": int(np.sum(t[mask] < 0)),
             "iou_abs_vs_signed": iou(mask, signed),
+            "signed_t_test": {
+                "selection_rule": "top_k_by_signed_t",
+                "n_selected": int(signed.sum()),
+                "mean_signed_t": float(t[signed].mean()) if signed.any() else 0.0,
+                "mean_abs_t": float(np.abs(t[signed]).mean()) if signed.any() else 0.0,
+                "min_signed_t": float(t[signed].min()) if signed.any() else 0.0,
+                "max_signed_t": float(t[signed].max()) if signed.any() else 0.0,
+            },
             "dim": {
                 "n_selected": int(dim_mask.sum()),
                 "mean_abs_diff": float(np.abs(dim[dim_mask]).mean()) if dim_mask.any() else 0.0,
@@ -84,6 +99,11 @@ def run_localization(localizer_hs: dict[str, np.ndarray], *, layer: int = -1, to
         f"{a}_vs_{b}": iou(masks[a], masks[b])
         for a, b in combinations(available, 2)
     }
+    signed_available = list(signed_masks)
+    results["signed_t_test_pairwise_iou"] = {
+        f"{a}_vs_{b}": iou(signed_masks[a], signed_masks[b])
+        for a, b in combinations(signed_available, 2)
+    }
     dim_available = list(dim_masks)
     results["dim_pairwise_iou"] = {
         f"{a}_vs_{b}": iou(dim_masks[a], dim_masks[b])
@@ -92,6 +112,10 @@ def run_localization(localizer_hs: dict[str, np.ndarray], *, layer: int = -1, to
     results["neuron_sets"] = {
         category: np.where(mask)[0].astype(int).tolist()
         for category, mask in masks.items()
+    }
+    results["signed_t_test_neuron_sets"] = {
+        category: np.where(mask)[0].astype(int).tolist()
+        for category, mask in signed_masks.items()
     }
     results["dim_neuron_sets"] = {
         category: np.where(mask)[0].astype(int).tolist()

@@ -12,6 +12,7 @@ RUN_SUMMARY=1
 RUN_FIGURES=1
 VALID_CASES="qwen3b,qwen14b_i,llama8b_i"
 FAIL_FAST=0
+INCLUDE_DOMAIN_SWAP=0
 STATUS_FILE=""
 
 usage() {
@@ -31,6 +32,8 @@ Options:
   --status-file PATH  TSV status file. Default: LOG_DIR/status.tsv
   --force             Re-run even if the expected output already exists and is non-empty.
   --fail-fast         Stop after the first failed job. Default: continue and report failures.
+  --include-domain-swap
+                      Also run the expensive domain-swap null localizer. Default: off.
   --no-summary        Do not run scripts/summarize_control_runs.py at the end.
   --no-figures        Do not run scripts/make_paper_figures.py at the end.
   -h, --help          Show this help message.
@@ -66,6 +69,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --fail-fast)
       FAIL_FAST=1
+      shift
+      ;;
+    --include-domain-swap)
+      INCLUDE_DOMAIN_SWAP=1
       shift
       ;;
     --no-summary)
@@ -112,6 +119,10 @@ control_complete() {
   valid_json "${control_dir}/summary.json" \
     && [[ -s "${control_dir}/causal_validation/exp1_sweep.json" ]] \
     && [[ -s "${control_dir}/causal_validation_dim/exp1_sweep.json" ]]
+}
+
+domain_swap_job() {
+  [[ "$1" == *"_domain_swap" ]]
 }
 
 heldout_complete() {
@@ -327,6 +338,10 @@ validate_only
 
 while IFS='|' read -r kind case_id job_id config tag suffix control_type estimate; do
   [[ -z "$kind" || "$kind" == \#* ]] && continue
+  if domain_swap_job "$job_id" && [[ "$INCLUDE_DOMAIN_SWAP" -eq 0 ]]; then
+    record_status "$kind" "$case_id" "$job_id" "skipped" 0 0 "${LOG_DIR}/${job_id}.log" "domain-swap skipped; pass --include-domain-swap to run"
+    continue
+  fi
   if [[ "$kind" == "null" ]]; then
     if run_null_localizer "$case_id" "$job_id" "$config" "$tag" "$suffix" "$control_type" "$estimate"; then
       :
@@ -357,7 +372,7 @@ while IFS='|' read -r kind case_id job_id config tag suffix control_type estimat
   fi
 done <<'JOBS'
 null|qwen3b|qwen3b_shuffled|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|__shuffled_labels|shuffled-labels|35-75 min
-null|qwen3b|qwen3b_domain_swap|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|__domain_swap|domain-swap|35-75 min
+null|qwen3b|qwen3b_domain_swap|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|__domain_swap|domain-swap|opt-in; 2-6 hours
 heldout|qwen3b|qwen3b_heldout_k|configs/models/qwen25_3b.yaml|Qwen2.5-3B_n500_prontoqa_bigtom|__heldout_k||45-100 min
 null|qwen14b_i|qwen14b_i_shuffled|configs/models/qwen25_14b_instruct.yaml|Qwen2.5-14B-Instruct_n500_prontoqa_bigtom|__shuffled_labels|shuffled-labels|3-6 hours
 heldout|qwen14b_i|qwen14b_i_heldout_k|configs/models/qwen25_14b_instruct.yaml|Qwen2.5-14B-Instruct_n500_prontoqa_bigtom|__heldout_k||4-8 hours
@@ -390,8 +405,11 @@ add_case_summary_runs() {
 if [[ "$RUN_SUMMARY" -eq 1 ]]; then
   add_case_summary_runs qwen3b \
     real_qwen3b outputs/results/Qwen2.5-3B_n500_prontoqa_bigtom \
-    qwen3b_shuffled outputs/results/Qwen2.5-3B_n500_prontoqa_bigtom__shuffled_labels \
-    qwen3b_domain_swap outputs/results/Qwen2.5-3B_n500_prontoqa_bigtom__domain_swap
+    qwen3b_shuffled outputs/results/Qwen2.5-3B_n500_prontoqa_bigtom__shuffled_labels
+  if [[ "$INCLUDE_DOMAIN_SWAP" -eq 1 ]]; then
+    add_case_summary_runs qwen3b \
+      qwen3b_domain_swap outputs/results/Qwen2.5-3B_n500_prontoqa_bigtom__domain_swap
+  fi
 
   add_case_summary_runs qwen14b_i \
     real_qwen14b_i outputs/results/Qwen2.5-14B-Instruct_n500_prontoqa_bigtom \

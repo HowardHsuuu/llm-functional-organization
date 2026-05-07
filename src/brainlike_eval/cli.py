@@ -15,6 +15,7 @@ from brainlike_eval.evaluation import choice_log_likelihoods, texts_from_config
 from brainlike_eval.io import ensure_dir, load_json, save_json
 from brainlike_eval.models.hidden_states import load_model_and_tokenizer
 from brainlike_eval.phases.causal import run_causal_suite
+from brainlike_eval.phases.contrastive import run_contrastive_causal_validation
 from brainlike_eval.phases.directions import run_directional_localization
 from brainlike_eval.phases.dissociation import extract_cross_task_matrix
 from brainlike_eval.phases.localization import CATEGORIES, run_localization
@@ -110,7 +111,7 @@ def causal_command(args: argparse.Namespace) -> None:
     experiments = _csv(args.experiments) or phase4_cfg.get("experiments", ["ablation", "steering"])
     methods = _csv(args.localizer_methods) if args.localizer_methods else phase4_cfg.get("localizer_methods", ["t_test"])
     for method in methods:
-        key = "neuron_sets" if method == "t_test" else f"{method}_neuron_sets"
+        key = _phase1_key_for_method(method)
         if key not in phase1:
             raise KeyError(f"Missing {key} in {phase1_path}")
         out_dir = results_dir / ("causal_validation" if method == "t_test" else f"causal_validation_{method}")
@@ -197,7 +198,7 @@ def null_localizer_command(args: argparse.Namespace) -> None:
     methods = _csv(args.localizer_methods) if args.localizer_methods else phase4_cfg.get("localizer_methods", ["t_test", "dim"])
     _validate_localizer_methods(methods)
     for method in methods:
-        key = "neuron_sets" if method == "t_test" else f"{method}_neuron_sets"
+        key = _phase1_key_for_method(method)
         if key not in phase1:
             raise KeyError(f"Missing {key} in {control_type} localizer output")
         out_dir = control_dir / ("causal_validation" if method == "t_test" else f"causal_validation_{method}")
@@ -261,7 +262,7 @@ def heldout_k_command(args: argparse.Namespace) -> None:
     k_values = [int(x) for x in _csv(args.k_values)] if args.k_values else phase4_cfg.get("k_values", [10, 20, 50, 100, 200])
     summaries = {"control": "heldout_k_star", "methods": {}, "split": split_manifest}
     for method in methods:
-        key = "neuron_sets" if method == "t_test" else f"{method}_neuron_sets"
+        key = _phase1_key_for_method(method)
         if key not in phase1:
             raise KeyError(f"Missing {key} in {phase1_path}")
         method_root = ensure_dir(out_root / method)
@@ -311,6 +312,52 @@ def heldout_k_command(args: argparse.Namespace) -> None:
         summaries["methods"][method] = heldout_summary
     save_json(summaries, out_root / "heldout_k_summary.json")
     logging.info("wrote held-out k* validation to %s", out_root)
+
+
+def contrastive_causal_command(args: argparse.Namespace) -> None:
+    config = load_config(args.config)
+    if args.outputs_dir:
+        config["paths"]["outputs_dir"] = args.outputs_dir
+    hidden_dir = Path(args.hidden_states_dir)
+    results_dir = Path(args.results_dir)
+    output_dir = Path(args.output_dir) if args.output_dir else results_dir / "contrastive_validation"
+    localizer_hs = load_localizer_arrays(hidden_dir)
+    analysis_hs = load_analysis_arrays(hidden_dir)
+    _require_localizer_arrays(localizer_hs, context=f"hidden states at {hidden_dir}")
+    if not analysis_hs:
+        raise KeyError(f"Missing analysis arrays in hidden states at {hidden_dir}")
+
+    methods = _csv(args.localizer_methods) if args.localizer_methods else ["t_test", "signed_t_test", "dim"]
+    _validate_localizer_methods(methods)
+    domains = _csv(args.domains) if args.domains else CATEGORIES
+    _validate_domains(domains)
+    model, tokenizer = load_model_and_tokenizer(
+        config["model"]["name"],
+        dtype=config["model"]["dtype"],
+        random_init=args.random_init,
+        output_hidden_states=False,
+    )
+    phase4_cfg = config.get("phase4", {})
+    result = run_contrastive_causal_validation(
+        model,
+        tokenizer,
+        config,
+        localizer_hs,
+        analysis_hs,
+        output_dir,
+        domains=domains,
+        localizer_methods=methods,
+        k_values=[int(x) for x in _csv(args.k_values)] if args.k_values else phase4_cfg.get("k_values", [10, 20, 50, 100, 200]),
+        n_random=args.n_random if args.n_random is not None else phase4_cfg.get("n_random", 5),
+        max_length=args.max_length or config["model"]["max_seq_length"],
+        batch_size=args.batch_size or phase4_cfg.get("batch_size", config["model"]["batch_size"]),
+        heldout_fraction=args.heldout_fraction,
+        max_eval_samples=args.max_eval_samples,
+        seed=args.seed,
+        debug=args.debug,
+    )
+    logging.info("wrote contrastive causal validation to %s", output_dir)
+    logging.info("contrastive validation domains: %s", ", ".join(result.get("domains", {}).keys()))
 
 
 def competence_command(args: argparse.Namespace) -> None:
@@ -686,13 +733,18 @@ def _require_localizer_arrays(localizer_hs: dict[str, np.ndarray], *, context: s
 
 
 def _validate_localizer_methods(methods: list[str]) -> None:
-    allowed = {"t_test", "dim"}
+    allowed = {"t_test", "signed_t_test", "dim"}
     unknown = [method for method in methods if method not in allowed]
     if unknown:
         raise ValueError(
             f"Unsupported localizer method(s): {', '.join(unknown)}. "
             f"Supported methods for these paper controls: {', '.join(sorted(allowed))}"
         )
+
+
+def _phase1_key_for_method(method: str) -> str:
+    _validate_localizer_methods([method])
+    return "neuron_sets" if method == "t_test" else f"{method}_neuron_sets"
 
 
 def _validate_domains(domains: list[str]) -> None:
@@ -1171,6 +1223,25 @@ def build_parser() -> argparse.ArgumentParser:
     heldout.add_argument("--debug", action="store_true")
     heldout.add_argument("--random-init", action="store_true")
     heldout.set_defaults(func=heldout_k_command)
+
+    contrastive = sub.add_parser("contrastive-causal")
+    contrastive.add_argument("--config", default="configs/default.yaml")
+    contrastive.add_argument("--hidden-states-dir", required=True)
+    contrastive.add_argument("--results-dir", required=True)
+    contrastive.add_argument("--output-dir", default=None)
+    contrastive.add_argument("--outputs-dir", default=None)
+    contrastive.add_argument("--domains", default="language")
+    contrastive.add_argument("--localizer-methods", default="t_test,signed_t_test,dim")
+    contrastive.add_argument("--k-values", default=None)
+    contrastive.add_argument("--n-random", type=int, default=None)
+    contrastive.add_argument("--heldout-fraction", type=float, default=0.5)
+    contrastive.add_argument("--max-eval-samples", type=int, default=100)
+    contrastive.add_argument("--max-length", type=int, default=None)
+    contrastive.add_argument("--batch-size", type=int, default=None)
+    contrastive.add_argument("--seed", type=int, default=42)
+    contrastive.add_argument("--debug", action="store_true")
+    contrastive.add_argument("--random-init", action="store_true")
+    contrastive.set_defaults(func=contrastive_causal_command)
 
     competence = sub.add_parser("competence")
     competence.add_argument("--config", default="configs/default.yaml")

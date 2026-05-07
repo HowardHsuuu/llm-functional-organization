@@ -221,6 +221,10 @@ def _save_localization_artifacts(phase1: dict, path: Path) -> None:
         scores = np.asarray(values, dtype=np.float32)
         arrays[f"{domain}__t_test_scores"] = scores
         arrays[f"{domain}__t_test_mask"] = np.asarray(phase1.get("neuron_sets", {}).get(domain, []), dtype=np.int32)
+        arrays[f"{domain}__signed_t_test_mask"] = np.asarray(
+            phase1.get("signed_t_test_neuron_sets", {}).get(domain, []),
+            dtype=np.int32,
+        )
     for domain, values in phase1.get("dim_values", {}).items():
         scores = np.asarray(values, dtype=np.float32)
         arrays[f"{domain}__dim_scores"] = scores

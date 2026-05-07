@@ -9,8 +9,10 @@ from brainlike_eval.data.loaders import (
     prontoqa_sample_from_item,
 )
 from brainlike_eval.evaluation import choice_log_likelihoods
+from brainlike_eval.phases.causal import rank_dims
+from brainlike_eval.phases.contrastive import _split_localizer_indices
 from brainlike_eval.phases.geometry import linear_cka
-from brainlike_eval.phases.localization import iou, topk_mask
+from brainlike_eval.phases.localization import iou, run_localization, topk_mask
 from brainlike_eval.phases.directions import dim_select, mean_diff_direction
 from brainlike_eval.phases.dissociation import extract_cross_task_matrix
 from brainlike_eval.phases.robustness import iou_chance_baseline
@@ -23,6 +25,40 @@ def test_topk_mask_selects_expected_fraction():
     t = np.arange(100)
     mask = topk_mask(t, 10.0)
     assert mask.sum() == 10
+
+
+def test_signed_t_test_is_separate_from_abs_t_test():
+    # Dim 0 is strongly negative, dim 1 is strongly positive. The legacy
+    # two-sided localizer should select both at 50%, while signed_t_test should
+    # prefer the positive contrast first.
+    localizer_hs = {
+        "language_target": np.array([[[0.0, 10.0, 0.0]], [[0.0, 11.0, 0.0]]], dtype=np.float32),
+        "language_control": np.array([[[10.0, 0.0, 0.0]], [[11.0, 0.0, 0.0]]], dtype=np.float32),
+    }
+    loc = run_localization(localizer_hs, layer=0, top_k_percent=50.0)
+    assert "signed_t_test_neuron_sets" in loc
+    assert 0 in loc["neuron_sets"]["language"]
+    assert 1 in loc["signed_t_test_neuron_sets"]["language"]
+    assert 0 not in loc["signed_t_test_neuron_sets"]["language"]
+
+
+def test_rank_dims_supports_signed_t_test():
+    localizer_hs = {
+        "language_target": np.array([[[0.0, 10.0, 2.0]], [[0.0, 11.0, 3.0]]], dtype=np.float32),
+        "language_control": np.array([[[10.0, 0.0, 2.0]], [[11.0, 0.0, 3.0]]], dtype=np.float32),
+    }
+    abs_order, _ = rank_dims(localizer_hs, "language", layer=0, method="t_test")
+    signed_order, _ = rank_dims(localizer_hs, "language", layer=0, method="signed_t_test")
+    assert abs_order[0] in {0, 1}
+    assert signed_order[0] == 1
+
+
+def test_contrastive_split_keeps_selection_and_eval_disjoint():
+    split = _split_localizer_indices(10, 12, heldout_fraction=0.5, max_eval_samples=3, seed=0)
+    assert len(split["target_eval_idx"]) == 3
+    assert len(split["control_eval_idx"]) == 3
+    assert set(split["target_eval_idx"]).isdisjoint(set(split["target_select_idx"]))
+    assert set(split["control_eval_idx"]).isdisjoint(set(split["control_select_idx"]))
 
 
 def test_iou():
