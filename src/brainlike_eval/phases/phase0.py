@@ -40,6 +40,8 @@ def extract_hidden_states_for_run(
         config["model"]["name"],
         dtype=config["model"]["dtype"],
         random_init=random_init,
+        loader=config["model"].get("loader"),
+        attn_implementation=config["model"].get("attn_implementation"),
     )
     batch_size = config["model"]["batch_size"]
     max_seq_length = config["model"]["max_seq_length"]

@@ -9,8 +9,8 @@ description = "Clean pipeline for organization-level brain-like evaluation of LL
 requires-python = ">=3.10"
 readme = "README.md"
 dependencies = [
-  "torch>=2.0",
-  "transformers>=4.40",
+  "torch>=2.8",
+  "transformers>=5.5.0",
   "datasets==3.5.1",
   "accelerate",
   "numpy>=1.24",

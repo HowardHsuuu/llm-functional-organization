@@ -102,6 +102,8 @@ def causal_command(args: argparse.Namespace) -> None:
         dtype=config["model"]["dtype"],
         random_init=args.random_init,
         output_hidden_states=False,
+        loader=config["model"].get("loader"),
+        attn_implementation=config["model"].get("attn_implementation"),
     )
     phase4_cfg = config.get("phase4", {})
     eval_texts = texts_from_config(
@@ -188,6 +190,8 @@ def null_localizer_command(args: argparse.Namespace) -> None:
         dtype=config["model"]["dtype"],
         random_init=args.random_init,
         output_hidden_states=False,
+        loader=config["model"].get("loader"),
+        attn_implementation=config["model"].get("attn_implementation"),
     )
     phase4_cfg = config.get("phase4", {})
     eval_texts = texts_from_config(
@@ -256,6 +260,8 @@ def heldout_k_command(args: argparse.Namespace) -> None:
         dtype=config["model"]["dtype"],
         random_init=args.random_init,
         output_hidden_states=False,
+        loader=config["model"].get("loader"),
+        attn_implementation=config["model"].get("attn_implementation"),
     )
     phase4_cfg = config.get("phase4", {})
     methods = _csv(args.localizer_methods) if args.localizer_methods else phase4_cfg.get("localizer_methods", ["t_test", "dim"])
@@ -341,6 +347,8 @@ def contrastive_causal_command(args: argparse.Namespace) -> None:
         dtype=config["model"]["dtype"],
         random_init=args.random_init,
         output_hidden_states=False,
+        loader=config["model"].get("loader"),
+        attn_implementation=config["model"].get("attn_implementation"),
     )
     phase4_cfg = config.get("phase4", {})
     result = run_contrastive_causal_validation(
@@ -391,6 +399,8 @@ def benchmark_causal_command(args: argparse.Namespace) -> None:
         dtype=config["model"]["dtype"],
         random_init=args.random_init,
         output_hidden_states=False,
+        loader=config["model"].get("loader"),
+        attn_implementation=config["model"].get("attn_implementation"),
     )
     phase4_cfg = config.get("phase4", {})
     result = run_benchmark_causal_validation(
@@ -428,6 +438,8 @@ def competence_command(args: argparse.Namespace) -> None:
         dtype=config["model"]["dtype"],
         random_init=args.random_init,
         output_hidden_states=False,
+        loader=config["model"].get("loader"),
+        attn_implementation=config["model"].get("attn_implementation"),
     )
     sample_source = args.sample_source
     if sample_source == "benchmark":
@@ -638,6 +650,8 @@ def components_command(args: argparse.Namespace) -> None:
         dtype=config["model"]["dtype"],
         random_init=args.random_init,
         output_hidden_states=False,
+        loader=config["model"].get("loader"),
+        attn_implementation=config["model"].get("attn_implementation"),
     )
     localizers = load_localizers(config, debug=args.debug)
     analysis_sets = load_analysis_sets(config, debug=args.debug)

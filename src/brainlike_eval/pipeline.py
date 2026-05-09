@@ -146,6 +146,8 @@ def run_pipeline(
             dtype=config["model"]["dtype"],
             random_init=random_init,
             output_hidden_states=False,
+            loader=config["model"].get("loader"),
+            attn_implementation=config["model"].get("attn_implementation"),
         )
         max_eval_samples = phase4_cfg.get("max_eval_samples", 100)
         eval_texts = texts_from_config(config, debug=debug, max_per_domain=max_eval_samples)

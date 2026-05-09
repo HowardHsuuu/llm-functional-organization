@@ -28,6 +28,11 @@ from brainlike_eval.phases.dissociation import extract_cross_task_matrix
 from brainlike_eval.phases.robustness import iou_chance_baseline
 from brainlike_eval.phases.rsa import run_domain_rsa
 from brainlike_eval.plotting.paper import _pair_matrix, generate_aggregate_figures, generate_standard_figures
+from brainlike_eval.models.hidden_states import (
+    TextProcessorAdapter,
+    infer_model_loader,
+    load_model_and_tokenizer,
+)
 from brainlike_eval.summary import format_summary, summarize_run
 
 
@@ -35,6 +40,97 @@ def test_topk_mask_selects_expected_fraction():
     t = np.arange(100)
     mask = topk_mask(t, 10.0)
     assert mask.sum() == 10
+
+
+def test_gemma4_uses_image_text_to_text_loader():
+    assert infer_model_loader("google/gemma-4-E2B") == "image_text_to_text"
+    assert infer_model_loader("google/gemma-4-E2B-it") == "image_text_to_text"
+    assert infer_model_loader("google/gemma-3-4b-it") == "causal_lm"
+
+
+def test_text_processor_adapter_delegates_to_processor_tokenizer():
+    class DummyTokenizer:
+        pad_token = None
+        eos_token = "<eos>"
+        pad_token_id = None
+        eos_token_id = 2
+
+        def __call__(self, text, **kwargs):
+            return {"input_ids": [1, len(text)], "kwargs": kwargs}
+
+        def decode(self, ids, **kwargs):
+            return "decoded"
+
+    class DummyProcessor:
+        tokenizer = DummyTokenizer()
+
+        def __call__(self, *, text, **kwargs):
+            return self.tokenizer(text, **kwargs)
+
+        def decode(self, ids, **kwargs):
+            return self.tokenizer.decode(ids, **kwargs)
+
+    adapter = TextProcessorAdapter(DummyProcessor())
+    adapter.pad_token = adapter.eos_token
+    assert adapter.pad_token == "<eos>"
+    assert adapter("abc", add_special_tokens=True)["input_ids"] == [1, 3]
+    assert adapter(text=["a", "bc"], padding=True)["input_ids"] == [1, 2]
+    assert adapter.decode([1, 2]) == "decoded"
+
+
+def test_gemma4_loader_uses_processor_and_image_text_auto_class(monkeypatch):
+    import transformers
+
+    calls = {}
+
+    class DummyTokenizer:
+        pad_token = None
+        eos_token = "<eos>"
+        pad_token_id = None
+        eos_token_id = 2
+
+    class DummyProcessor:
+        tokenizer = DummyTokenizer()
+
+    class DummyAutoProcessor:
+        @staticmethod
+        def from_pretrained(name):
+            calls["processor"] = name
+            return DummyProcessor()
+
+    class DummyModel:
+        def eval(self):
+            calls["eval"] = True
+
+    class DummyImageTextModel:
+        @staticmethod
+        def from_pretrained(name, **kwargs):
+            calls["model"] = name
+            calls["kwargs"] = kwargs
+            return DummyModel()
+
+    monkeypatch.setitem(transformers.__dict__, "AutoProcessor", DummyAutoProcessor)
+    monkeypatch.setitem(
+        transformers.__dict__,
+        "AutoModelForImageTextToText",
+        DummyImageTextModel,
+    )
+
+    _model, tokenizer = load_model_and_tokenizer(
+        "google/gemma-4-E2B",
+        dtype="bfloat16",
+        output_hidden_states=False,
+        loader="image_text_to_text",
+        attn_implementation="sdpa",
+    )
+
+    assert calls["processor"] == "google/gemma-4-E2B"
+    assert calls["model"] == "google/gemma-4-E2B"
+    assert calls["kwargs"]["attn_implementation"] == "sdpa"
+    assert calls["kwargs"]["output_hidden_states"] is False
+    assert calls["eval"] is True
+    assert isinstance(tokenizer, TextProcessorAdapter)
+    assert tokenizer.pad_token == "<eos>"
 
 
 def test_signed_t_test_is_separate_from_abs_t_test():

@@ -33,6 +33,6 @@ configs/models/gemma4_e2b.yaml
 configs/models/gemma4_e2b_it.yaml
 configs/models/gemma4_e4b.yaml
 configs/models/gemma4_e4b_it.yaml
-# Expected to be marginal or fail under the current AutoModelForCausalLM path,
-# but included intentionally so batch runs record the failure and continue.
+# Expected to be marginal or fail on memory/runtime, but included intentionally
+# so batch runs record the failure and continue.
 configs/models/gpt_oss_20b.yaml

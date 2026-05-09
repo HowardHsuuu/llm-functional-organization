@@ -1,5 +1,5 @@
-torch>=2.0
-transformers>=4.40
+torch>=2.8
+transformers>=5.5.0
 datasets==3.5.1
 accelerate
 numpy>=1.24
@@ -10,4 +10,3 @@ networkx>=3.0
 python-louvain>=0.16
 matplotlib>=3.7
 seaborn>=0.12
-

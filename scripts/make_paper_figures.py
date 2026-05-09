@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from brainlike_eval.plotting.paper import collect_aggregate_runs
+from summarize_benchmark_gate import DEFAULT_MIN_ACCURACY, summarize_gate
 
 
 DOMAINS = ["language", "reasoning", "emotion", "tom"]
@@ -45,6 +46,24 @@ CKA_STAT_METRICS = [
     ("cka_mean", "Mean pairwise CKA"),
     ("cka_language_tom", "Language-ToM CKA"),
 ]
+BENCHMARK_SUBDIR = os.environ.get("PAPER_BENCHMARK_SUBDIR", "benchmark_validation_final")
+BENCHMARK_MIN_RANDOM = int(os.environ.get("PAPER_BENCHMARK_MIN_RANDOM", "20"))
+BENCHMARK_ALPHA = float(os.environ.get("PAPER_BENCHMARK_ALPHA", "0.05"))
+BENCHMARK_MIN_EFFECT = float(os.environ.get("PAPER_BENCHMARK_MIN_EFFECT", "0.0"))
+GATE_STATUS_LABELS = {
+    0: "No final data",
+    1: "Low competence",
+    2: "Qualified diagnostic",
+    3: "Competence only",
+    4: "Primary candidate",
+}
+GATE_STATUS_COLORS = {
+    0: "#eef0f3",
+    1: "#f3c8a7",
+    2: "#cab6d9",
+    3: "#9cc7dc",
+    4: "#3f8f73",
+}
 
 
 def main() -> None:
@@ -64,16 +83,28 @@ def main() -> None:
 
     write_metrics_csv(runs, figures_dir / "paper_model_metrics.csv")
     family_stats = write_family_stats_csv(runs, figures_dir / "paper_family_stats.csv")
-    language_scorecard = write_language_scorecard_csv(runs, figures_dir / "paper_language_scorecard.csv")
     layerwise = write_family_layerwise_cka_csv(runs, figures_dir / "paper_family_layerwise_cka.csv")
+    gate_rows = write_benchmark_gate_csv(
+        root,
+        figures_dir / "paper_benchmark_gate.tsv",
+        subdir=BENCHMARK_SUBDIR,
+    )
+    domain_rows = write_domain_profile_csv(gate_rows, figures_dir / "paper_domain_profile.csv")
+    representative = choose_representative_case(gate_rows)
     plot_framework(figures_dir)
-    plot_cross_model_profile(runs, figures_dir)
+    plot_domain_gate_profile(domain_rows, figures_dir)
+    plot_domain_evidence_panels(gate_rows, figures_dir)
+    plot_cross_model_profile(runs, figures_dir, stem="fig4_geometry_profile")
     plot_family_cka_statistics(runs, family_stats, figures_dir)
     plot_localizer_profile(runs, figures_dir)
-    plot_component_example(Path("outputs/results/Qwen2.5-3B_n500_prontoqa_bigtom"), figures_dir)
-    plot_language_scorecard(language_scorecard, figures_dir)
+    plot_component_example(
+        representative.get("results_dir", Path("outputs/results/Qwen2.5-3B_n500_prontoqa_bigtom")),
+        figures_dir,
+        stem="fig5_component_profile_case_study",
+    )
     plot_family_layerwise_cka(layerwise, figures_dir)
     print(f"Included {len(runs)} runs; excluded {len(excluded)} runs. See {figures_dir / 'paper_figure_manifest.json'}")
+    print(f"Benchmark gate rows: {len(gate_rows)} from subdir {BENCHMARK_SUBDIR}")
     print(f"Wrote paper figures to {figures_dir}")
 
 
@@ -426,6 +457,139 @@ def write_family_stats_csv(runs, path: Path) -> dict[str, dict[str, float]]:
     return stats
 
 
+def write_benchmark_gate_csv(results_root: Path, path: Path, *, subdir: str) -> list[dict[str, object]]:
+    rows = summarize_gate(
+        results_root,
+        subdir=subdir,
+        alpha=BENCHMARK_ALPHA,
+        min_random=BENCHMARK_MIN_RANDOM,
+        min_effect=BENCHMARK_MIN_EFFECT,
+        min_accuracy=dict(DEFAULT_MIN_ACCURACY),
+    )
+    rows = [_normalize_gate_row(row) for row in rows]
+    fields = [
+        "model",
+        "domain",
+        "method",
+        "best_k",
+        "baseline_accuracy",
+        "baseline_mean_margin",
+        "specific_drop",
+        "random_drop_mean",
+        "validated_effect",
+        "random_n",
+        "random_p_value",
+        "validation_scope",
+        "exact_prompt_overlap",
+        "raw_text_overlap",
+        "semantic_key_overlap",
+        "competence_pass",
+        "scope_pass",
+        "causal_pass",
+        "primary_pass",
+        "note",
+    ]
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fields, delimiter="\t")
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({field: _format_gate_value(row.get(field)) for field in fields})
+    return rows
+
+
+def write_domain_profile_csv(rows: list[dict[str, object]], path: Path) -> list[dict[str, object]]:
+    profile_rows: list[dict[str, object]] = []
+    by_model_domain: dict[tuple[str, str], list[dict[str, object]]] = defaultdict(list)
+    for row in rows:
+        by_model_domain[(str(row["model"]), str(row["domain"]))].append(row)
+
+    for (model, domain), group in sorted(by_model_domain.items(), key=lambda item: (_model_sort_tuple(item[0][0]), DOMAINS.index(item[0][1]))):
+        best = _best_gate_row(group)
+        status_code = _domain_status_code(group)
+        status = GATE_STATUS_LABELS[status_code]
+        profile_rows.append(
+            {
+                "model": model,
+                "domain": domain,
+                "status": status,
+                "status_code": status_code,
+                "best_method": best.get("method", ""),
+                "best_k": best.get("best_k", ""),
+                "baseline_accuracy": best.get("baseline_accuracy"),
+                "validated_effect": best.get("validated_effect"),
+                "random_p_value": best.get("random_p_value"),
+                "validation_scope": best.get("validation_scope", ""),
+                "primary_pass": any(_as_bool(row.get("primary_pass")) for row in group),
+                "competence_pass": any(_as_bool(row.get("competence_pass")) for row in group),
+                "scope_pass": any(_as_bool(row.get("scope_pass")) for row in group),
+                "causal_pass": any(_as_bool(row.get("causal_pass")) for row in group),
+            }
+        )
+
+    fields = list(profile_rows[0]) if profile_rows else [
+        "model",
+        "domain",
+        "status",
+        "status_code",
+        "best_method",
+        "best_k",
+        "baseline_accuracy",
+        "validated_effect",
+        "random_p_value",
+        "validation_scope",
+        "primary_pass",
+        "competence_pass",
+        "scope_pass",
+        "causal_pass",
+    ]
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(profile_rows)
+    return profile_rows
+
+
+def choose_representative_case(rows: list[dict[str, object]]) -> dict[str, object]:
+    by_model: dict[str, list[dict[str, object]]] = defaultdict(list)
+    for row in rows:
+        by_model[str(row["model"])].append(row)
+    candidates = []
+    for model, group in by_model.items():
+        primary_domains = {
+            str(row["domain"])
+            for row in group
+            if _as_bool(row.get("primary_pass"))
+        }
+        tom_effect = _nanmax([
+            row.get("validated_effect")
+            for row in group
+            if str(row.get("domain")) == "tom" and _as_bool(row.get("primary_pass"))
+        ])
+        candidates.append(
+            (
+                len(primary_domains),
+                -1.0 if tom_effect is None else float(tom_effect),
+                -_model_size(model),
+                int(_is_instruct_model(model)),
+                model,
+            )
+        )
+    if candidates:
+        _, _, _, _, model = max(candidates)
+    else:
+        model = "Qwen2.5-3B"
+    results_dir = Path("outputs/results") / f"{model}_n500_prontoqa_bigtom"
+    if not (results_dir / "component_localization" / "component_localization.json").exists():
+        results_dir = Path("outputs/results/Qwen2.5-3B_n500_prontoqa_bigtom")
+        model = "Qwen2.5-3B"
+    payload = {"model": model, "results_dir": results_dir}
+    (Path("paper/figures") / "paper_representative_case.json").write_text(
+        json.dumps({"model": model, "results_dir": str(results_dir)}, indent=2),
+        encoding="utf-8",
+    )
+    return payload
+
+
 def write_language_scorecard_csv(runs, path: Path) -> list[dict[str, object]]:
     raw_rows = []
     for run in runs:
@@ -526,6 +690,108 @@ def _language_control_iou(run, key: str) -> float | None:
         if "language" in domains and domains & {"reasoning", "tom"} and isinstance(value, (int, float)):
             values.append(float(value))
     return _nanmean(values)
+
+
+def _normalize_gate_row(row: dict[str, object]) -> dict[str, object]:
+    out = dict(row)
+    for key in (
+        "baseline_accuracy",
+        "baseline_mean_margin",
+        "specific_drop",
+        "random_drop_mean",
+        "validated_effect",
+        "random_p_value",
+    ):
+        out[key] = _optional_number(out.get(key))
+    out["random_n"] = int(_optional_number(out.get("random_n")) or 0)
+    for key in ("exact_prompt_overlap", "raw_text_overlap", "semantic_key_overlap"):
+        out[key] = int(_optional_number(out.get(key)) or 0)
+    for key in ("competence_pass", "scope_pass", "causal_pass", "primary_pass"):
+        out[key] = _as_bool(out.get(key))
+    return out
+
+
+def _optional_number(value: object) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _as_bool(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "yes", "y"}
+    return bool(value)
+
+
+def _format_gate_value(value: object) -> object:
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, float):
+        return "" if not math.isfinite(value) else f"{value:.6g}"
+    return value
+
+
+def _domain_status_code(rows: list[dict[str, object]]) -> int:
+    if not rows:
+        return 0
+    if any(_as_bool(row.get("primary_pass")) for row in rows):
+        return 4
+    if not any(_as_bool(row.get("competence_pass")) for row in rows):
+        return 1
+    if any(not _as_bool(row.get("scope_pass")) for row in rows):
+        return 2
+    return 3
+
+
+def _best_gate_row(rows: list[dict[str, object]]) -> dict[str, object]:
+    if not rows:
+        return {}
+    primary = [row for row in rows if _as_bool(row.get("primary_pass"))]
+    scoped = [row for row in rows if _as_bool(row.get("scope_pass"))]
+    candidates = primary or scoped or rows
+    return max(candidates, key=lambda row: _numeric_sort_key(row.get("validated_effect")))
+
+
+def _numeric_sort_key(value: object) -> float:
+    number = _optional_number(value)
+    return float("-inf") if number is None else number
+
+
+def _model_size(model: str) -> float:
+    import re
+
+    match = re.search(r"(\d+(?:\.\d+)?)B", model)
+    if match:
+        return float(match.group(1))
+    match = re.search(r"E(\d+)B", model)
+    if match:
+        return float(match.group(1))
+    return float("inf")
+
+
+def _is_instruct_model(model: str) -> bool:
+    lower = model.lower()
+    return "instruct" in lower or lower.endswith("-it") or "-it_" in lower
+
+
+def _model_family_rank(model: str) -> int:
+    if model.startswith("Qwen2.5"):
+        return 0
+    if model.startswith("Llama-3.2"):
+        return 1
+    if model.startswith("Llama-3.1"):
+        return 2
+    if model.startswith("gemma"):
+        return 3
+    return 9
+
+
+def _model_sort_tuple(model: str) -> tuple[int, float, int, str]:
+    return (_model_family_rank(model), _model_size(model), int(_is_instruct_model(model)), model)
 
 
 def _minmax_scores(values: list[object], *, lower_is_better: bool) -> list[float | None]:
@@ -637,7 +903,7 @@ def plot_framework(figures_dir: Path) -> None:
     ax.text(
         0.5,
         0.96,
-        "Brain-likeness beyond encoding scores: profile functional organization",
+        "From encoding predictivity to functional organization profiles",
         ha="center",
         va="top",
         fontsize=10,
@@ -647,7 +913,164 @@ def plot_framework(figures_dir: Path) -> None:
     _save(fig, figures_dir, "fig1_framework")
 
 
-def plot_cross_model_profile(runs, figures_dir: Path) -> None:
+def plot_domain_gate_profile(rows: list[dict[str, object]], figures_dir: Path) -> None:
+    if not rows:
+        _plot_placeholder(
+            figures_dir,
+            "fig2_domain_gate_profile",
+            "Four-domain gate profile",
+            f"No {BENCHMARK_SUBDIR} benchmark gate rows found yet.",
+        )
+        return
+    from matplotlib.colors import BoundaryNorm, ListedColormap
+
+    plt = _plt()
+    models = sorted({str(row["model"]) for row in rows}, key=_model_sort_tuple)
+    matrix = np.zeros((len(models), len(DOMAINS)), dtype=float)
+    lookup = {(str(row["model"]), str(row["domain"])): int(row["status_code"]) for row in rows}
+    for i, model in enumerate(models):
+        for j, domain in enumerate(DOMAINS):
+            matrix[i, j] = lookup.get((model, domain), 0)
+
+    cmap = ListedColormap([GATE_STATUS_COLORS[i] for i in range(5)])
+    norm = BoundaryNorm(np.arange(-0.5, 5.5, 1), cmap.N)
+    fig_h = max(3.2, 0.28 * len(models) + 1.3)
+    fig, ax = plt.subplots(figsize=(7.4, fig_h))
+    image = ax.imshow(matrix, cmap=cmap, norm=norm, aspect="auto")
+    for i in range(matrix.shape[0]):
+        for j in range(matrix.shape[1]):
+            code = int(matrix[i, j])
+            token = {0: "", 1: "L", 2: "Q", 3: "C", 4: "P"}[code]
+            ax.text(j, i, token, ha="center", va="center", fontsize=8, weight="bold", color="#17202a")
+    ax.set_xticks(np.arange(len(DOMAINS)))
+    ax.set_xticklabels([DOMAIN_LABELS[domain] for domain in DOMAINS])
+    ax.set_yticks(np.arange(len(models)))
+    ax.set_yticklabels([_compact_model_label(model) for model in models])
+    ax.set_title("Domain-level gate profile")
+    ax.tick_params(length=0)
+    ax.set_xticks(np.arange(-0.5, len(DOMAINS), 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(models), 1), minor=True)
+    ax.grid(which="minor", color="white", linewidth=1.2)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    legend_handles = [
+        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[code], label=f"{token} {label}".strip(), markersize=8)
+        for code, token, label in [
+            (4, "P", "primary"),
+            (3, "C", "competence, causal weak"),
+            (2, "Q", "qualified diagnostic"),
+            (1, "L", "low competence"),
+            (0, "", "no final data"),
+        ]
+    ]
+    ax.legend(handles=legend_handles, frameon=False, loc="upper left", bbox_to_anchor=(1.01, 1.01))
+    fig.text(
+        0.10,
+        0.02,
+        "Primary requires competence, clean benchmark scope, and causal effect over random controls.",
+        ha="left",
+        va="bottom",
+        fontsize=7.5,
+        color="#4b5563",
+    )
+    fig.subplots_adjust(left=0.20, right=0.74, top=0.90, bottom=0.08)
+    _save(fig, figures_dir, "fig2_domain_gate_profile")
+
+
+def plot_domain_evidence_panels(rows: list[dict[str, object]], figures_dir: Path) -> None:
+    if not rows:
+        _plot_placeholder(
+            figures_dir,
+            "fig3_domain_evidence_panels",
+            "Four-domain causal evidence",
+            f"No {BENCHMARK_SUBDIR} benchmark gate rows found yet.",
+        )
+        return
+    plt = _plt()
+    models = sorted({str(row["model"]) for row in rows}, key=_model_sort_tuple)
+    fig, axes = plt.subplots(2, 2, figsize=(11.2, 6.2), sharex=False)
+    for panel_i, (ax, domain) in enumerate(zip(axes.ravel(), DOMAINS)):
+        domain_rows = [row for row in rows if str(row.get("domain")) == domain]
+        by_model = defaultdict(list)
+        for row in domain_rows:
+            by_model[str(row["model"])].append(row)
+        plot_rows = []
+        for model in models:
+            group = by_model.get(model)
+            if not group:
+                continue
+            best = _best_gate_row(group)
+            status_code = _domain_status_code(group)
+            plot_rows.append((model, best, status_code))
+        x = np.arange(len(plot_rows))
+        effects = [
+            float(row.get("validated_effect") or 0.0)
+            for _, row, _ in plot_rows
+        ]
+        colors = [GATE_STATUS_COLORS[code] for _, _, code in plot_rows]
+        ax.bar(x, effects, color=colors, edgecolor="white", linewidth=0.7, width=0.70)
+        for i, (_, row, code) in enumerate(plot_rows):
+            acc = row.get("baseline_accuracy")
+            pval = row.get("random_p_value")
+            label = ""
+            if isinstance(acc, (int, float)):
+                label += f"{acc:.2f}"
+            if isinstance(pval, (int, float)) and pval <= BENCHMARK_ALPHA:
+                label += "*" if label else "*"
+            if label:
+                y = effects[i]
+                ax.text(i, y + max(0.015, max(effects or [0]) * 0.025), label, ha="center", va="bottom", fontsize=6.8)
+            if code == 2:
+                ax.text(i, 0, "Q", ha="center", va="bottom", fontsize=7, weight="bold", color="#17202a")
+        ax.axhline(0, color="#8c98a4", lw=0.8)
+        ax.set_title(f"{DOMAIN_LABELS[domain]} benchmark effect")
+        ax.set_ylabel("Effect over random")
+        ax.set_xticks(x)
+        ax.set_xticklabels([_compact_model_label(model) for model, _, _ in plot_rows], rotation=48, ha="right")
+        _panel_label(ax, chr(ord("A") + panel_i))
+        _finish_axis(ax)
+    handles = [
+        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[4], label="primary", markersize=8),
+        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[3], label="competence, causal weak", markersize=8),
+        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[2], label="qualified diagnostic", markersize=8),
+        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[1], label="low competence", markersize=8),
+    ]
+    fig.legend(handles=handles, frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.5, 1.00))
+    fig.text(
+        0.08,
+        0.01,
+        "Numbers above bars are benchmark accuracy; * marks random-control p <= .05 for the selected method/k.",
+        ha="left",
+        va="bottom",
+        fontsize=7.5,
+        color="#4b5563",
+    )
+    fig.subplots_adjust(left=0.07, right=0.99, top=0.88, bottom=0.17, hspace=0.46, wspace=0.25)
+    _save(fig, figures_dir, "fig3_domain_evidence_panels")
+
+
+def _plot_placeholder(figures_dir: Path, stem: str, title: str, message: str) -> None:
+    plt = _plt()
+    fig, ax = plt.subplots(figsize=(7.0, 2.6))
+    ax.axis("off")
+    ax.text(0.5, 0.62, title, ha="center", va="center", fontsize=12, weight="bold", transform=ax.transAxes)
+    ax.text(0.5, 0.38, message, ha="center", va="center", fontsize=9, color="#4b5563", transform=ax.transAxes)
+    _save(fig, figures_dir, stem)
+
+
+def _compact_model_label(model: str) -> str:
+    label = model
+    label = label.replace("Qwen2.5-", "Q ")
+    label = label.replace("Llama-3.2-", "L3.2 ")
+    label = label.replace("Llama-3.1-", "L3.1 ")
+    label = label.replace("Instruct", "I")
+    label = label.replace("gemma-3-", "G3 ")
+    label = label.replace("gemma-4-", "G4 ")
+    label = label.replace("-pt", "")
+    return label
+
+
+def plot_cross_model_profile(runs, figures_dir: Path, *, stem: str = "fig2_cross_model_profile") -> None:
     plt = _plt()
     x = np.arange(len(runs))
     labels = [_short_label(run) for run in runs]
@@ -719,7 +1142,7 @@ def plot_cross_model_profile(runs, figures_dir: Path) -> None:
     ]
     fig.legend(handles=handles, frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.5, 1.05))
     fig.subplots_adjust(left=0.06, right=0.99, top=0.78, bottom=0.30, wspace=0.30)
-    _save(fig, figures_dir, "fig2_cross_model_profile")
+    _save(fig, figures_dir, stem)
 
 
 def plot_family_cka_statistics(runs, family_stats: dict[str, dict[str, float]], figures_dir: Path) -> None:
@@ -969,7 +1392,12 @@ def plot_localizer_profile(runs, figures_dir: Path) -> None:
     _save(fig, figures_dir, "fig3_localizer_profile")
 
 
-def plot_component_example(results_dir: Path, figures_dir: Path) -> None:
+def plot_component_example(
+    results_dir: Path,
+    figures_dir: Path,
+    *,
+    stem: str = "fig4_component_profile_qwen3b",
+) -> None:
     plt = _plt()
     path = results_dir / "component_localization" / "component_localization.json"
     if not path.exists():
@@ -1003,7 +1431,7 @@ def plot_component_example(results_dir: Path, figures_dir: Path) -> None:
     fig.colorbar(im0, ax=axes[0], fraction=0.042, pad=0.025, label="Layer")
     fig.colorbar(im1, ax=axes[1], fraction=0.042, pad=0.025, label="Share")
     fig.subplots_adjust(left=0.08, right=0.98, top=0.86, bottom=0.30, wspace=0.35)
-    _save(fig, figures_dir, "fig4_component_profile_qwen3b")
+    _save(fig, figures_dir, stem)
 
 
 def _top100_layer_share(payload: dict, layer: int) -> float:
