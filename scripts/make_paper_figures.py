@@ -49,19 +49,20 @@ CKA_STAT_METRICS = [
 BENCHMARK_SUBDIR = os.environ.get("PAPER_BENCHMARK_SUBDIR", "benchmark_validation_final")
 BENCHMARK_MIN_RANDOM = int(os.environ.get("PAPER_BENCHMARK_MIN_RANDOM", "20"))
 BENCHMARK_ALPHA = float(os.environ.get("PAPER_BENCHMARK_ALPHA", "0.05"))
+BENCHMARK_SUPPORT_ALPHA = float(os.environ.get("PAPER_BENCHMARK_SUPPORT_ALPHA", "0.10"))
 BENCHMARK_MIN_EFFECT = float(os.environ.get("PAPER_BENCHMARK_MIN_EFFECT", "0.0"))
 GATE_STATUS_LABELS = {
     0: "No final data",
-    1: "Low competence",
-    2: "Qualified diagnostic",
-    3: "Competence only",
-    4: "Primary candidate",
+    1: "Weak/no clear evidence",
+    2: "Behavior only",
+    3: "Causally active substrate",
+    4: "Behavior-validated network",
 }
 GATE_STATUS_COLORS = {
     0: "#eef0f3",
-    1: "#f3c8a7",
-    2: "#cab6d9",
-    3: "#9cc7dc",
+    1: "#f4cfad",
+    2: "#9cc7dc",
+    3: "#cab6d9",
     4: "#3f8f73",
 }
 
@@ -507,18 +508,26 @@ def write_domain_profile_csv(rows: list[dict[str, object]], path: Path) -> list[
         best = _best_gate_row(group)
         status_code = _domain_status_code(group)
         status = GATE_STATUS_LABELS[status_code]
+        causal_evidence = _causal_evidence_level(best)
+        competence_tier = _competence_tier(best)
+        scope_caveat = any(not _as_bool(row.get("scope_pass")) for row in group)
         profile_rows.append(
             {
                 "model": model,
                 "domain": domain,
                 "status": status,
                 "status_code": status_code,
+                "causal_evidence": causal_evidence,
+                "competence_tier": competence_tier,
+                "scope_caveat": scope_caveat,
                 "best_method": best.get("method", ""),
                 "best_k": best.get("best_k", ""),
                 "baseline_accuracy": best.get("baseline_accuracy"),
                 "validated_effect": best.get("validated_effect"),
                 "random_p_value": best.get("random_p_value"),
                 "validation_scope": best.get("validation_scope", ""),
+                "behavior_validated": status_code == 4,
+                "substrate_only": status_code == 3,
                 "primary_pass": any(_as_bool(row.get("primary_pass")) for row in group),
                 "competence_pass": any(_as_bool(row.get("competence_pass")) for row in group),
                 "scope_pass": any(_as_bool(row.get("scope_pass")) for row in group),
@@ -531,12 +540,17 @@ def write_domain_profile_csv(rows: list[dict[str, object]], path: Path) -> list[
         "domain",
         "status",
         "status_code",
+        "causal_evidence",
+        "competence_tier",
+        "scope_caveat",
         "best_method",
         "best_k",
         "baseline_accuracy",
         "validated_effect",
         "random_p_value",
         "validation_scope",
+        "behavior_validated",
+        "substrate_only",
         "primary_pass",
         "competence_pass",
         "scope_pass",
@@ -555,19 +569,29 @@ def choose_representative_case(rows: list[dict[str, object]]) -> dict[str, objec
         by_model[str(row["model"])].append(row)
     candidates = []
     for model, group in by_model.items():
-        primary_domains = {
-            str(row["domain"])
-            for row in group
-            if _as_bool(row.get("primary_pass"))
+        grouped_domains: dict[str, list[dict[str, object]]] = defaultdict(list)
+        for row in group:
+            grouped_domains[str(row["domain"])].append(row)
+        behavior_domains = {
+            domain
+            for domain, domain_rows in grouped_domains.items()
+            if _domain_status_code(domain_rows) == 4
+        }
+        substrate_domains = {
+            domain
+            for domain, domain_rows in grouped_domains.items()
+            if _domain_status_code(domain_rows) == 3
         }
         tom_effect = _nanmax([
             row.get("validated_effect")
             for row in group
-            if str(row.get("domain")) == "tom" and _as_bool(row.get("primary_pass"))
+            if str(row.get("domain")) == "tom" and _causal_evidence_level(row) in {"strong", "supportive"}
         ])
         candidates.append(
             (
-                len(primary_domains),
+                len(behavior_domains),
+                len(behavior_domains | substrate_domains),
+                1 if "tom" in behavior_domains else 0,
                 -1.0 if tom_effect is None else float(tom_effect),
                 -_model_size(model),
                 int(_is_instruct_model(model)),
@@ -575,7 +599,7 @@ def choose_representative_case(rows: list[dict[str, object]]) -> dict[str, objec
             )
         )
     if candidates:
-        _, _, _, _, model = max(candidates)
+        *_, model = max(candidates)
     else:
         model = "Qwen2.5-3B"
     results_dir = Path("outputs/results") / f"{model}_n500_prontoqa_bigtom"
@@ -738,22 +762,54 @@ def _format_gate_value(value: object) -> object:
 def _domain_status_code(rows: list[dict[str, object]]) -> int:
     if not rows:
         return 0
-    if any(_as_bool(row.get("primary_pass")) for row in rows):
+    causal_rows = [row for row in rows if _causal_evidence_level(row) in {"strong", "supportive"}]
+    if causal_rows and any(_as_bool(row.get("competence_pass")) for row in rows):
         return 4
-    if not any(_as_bool(row.get("competence_pass")) for row in rows):
-        return 1
-    if any(not _as_bool(row.get("scope_pass")) for row in rows):
+    if causal_rows:
+        return 3
+    if any(_as_bool(row.get("competence_pass")) for row in rows):
         return 2
-    return 3
+    return 1
 
 
 def _best_gate_row(rows: list[dict[str, object]]) -> dict[str, object]:
     if not rows:
         return {}
-    primary = [row for row in rows if _as_bool(row.get("primary_pass"))]
-    scoped = [row for row in rows if _as_bool(row.get("scope_pass"))]
-    candidates = primary or scoped or rows
+    causal = [row for row in rows if _causal_evidence_level(row) in {"strong", "supportive"}]
+    competent = [row for row in rows if _as_bool(row.get("competence_pass"))]
+    candidates = causal or competent or rows
     return max(candidates, key=lambda row: _numeric_sort_key(row.get("validated_effect")))
+
+
+def _causal_evidence_level(row: dict[str, object]) -> str:
+    random_n = int(_optional_number(row.get("random_n")) or 0)
+    p_value = _optional_number(row.get("random_p_value"))
+    effect = _optional_number(row.get("validated_effect"))
+    specific_drop = _optional_number(row.get("specific_drop"))
+    if (
+        random_n < BENCHMARK_MIN_RANDOM
+        or p_value is None
+        or effect is None
+        or specific_drop is None
+        or effect <= BENCHMARK_MIN_EFFECT
+        or specific_drop <= 0
+    ):
+        return "weak"
+    if p_value <= BENCHMARK_ALPHA:
+        return "strong"
+    if p_value <= BENCHMARK_SUPPORT_ALPHA:
+        return "supportive"
+    return "weak"
+
+
+def _competence_tier(row: dict[str, object]) -> str:
+    if _as_bool(row.get("competence_pass")):
+        return "competent"
+    accuracy = _optional_number(row.get("baseline_accuracy"))
+    if accuracy is None:
+        return "unknown"
+    chance = 0.25 if str(row.get("domain")) == "emotion" else 0.50
+    return "marginal" if accuracy >= chance else "non_competent"
 
 
 def _numeric_sort_key(value: object) -> float:
@@ -927,10 +983,10 @@ def plot_domain_gate_profile(rows: list[dict[str, object]], figures_dir: Path) -
     plt = _plt()
     models = sorted({str(row["model"]) for row in rows}, key=_model_sort_tuple)
     matrix = np.zeros((len(models), len(DOMAINS)), dtype=float)
-    lookup = {(str(row["model"]), str(row["domain"])): int(row["status_code"]) for row in rows}
+    lookup = {(str(row["model"]), str(row["domain"])): row for row in rows}
     for i, model in enumerate(models):
         for j, domain in enumerate(DOMAINS):
-            matrix[i, j] = lookup.get((model, domain), 0)
+            matrix[i, j] = int(lookup.get((model, domain), {}).get("status_code", 0))
 
     cmap = ListedColormap([GATE_STATUS_COLORS[i] for i in range(5)])
     norm = BoundaryNorm(np.arange(-0.5, 5.5, 1), cmap.N)
@@ -940,13 +996,16 @@ def plot_domain_gate_profile(rows: list[dict[str, object]], figures_dir: Path) -
     for i in range(matrix.shape[0]):
         for j in range(matrix.shape[1]):
             code = int(matrix[i, j])
-            token = {0: "", 1: "L", 2: "Q", 3: "C", 4: "P"}[code]
+            token = {0: "", 1: "W", 2: "C", 3: "S", 4: "B"}[code]
+            row = lookup.get((models[i], DOMAINS[j]), {})
+            if token and _as_bool(row.get("scope_caveat")):
+                token = f"{token}!"
             ax.text(j, i, token, ha="center", va="center", fontsize=8, weight="bold", color="#17202a")
     ax.set_xticks(np.arange(len(DOMAINS)))
     ax.set_xticklabels([DOMAIN_LABELS[domain] for domain in DOMAINS])
     ax.set_yticks(np.arange(len(models)))
     ax.set_yticklabels([_compact_model_label(model) for model in models])
-    ax.set_title("Domain-level gate profile")
+    ax.set_title("Domain-level validation profile")
     ax.tick_params(length=0)
     ax.set_xticks(np.arange(-0.5, len(DOMAINS), 1), minor=True)
     ax.set_yticks(np.arange(-0.5, len(models), 1), minor=True)
@@ -956,10 +1015,10 @@ def plot_domain_gate_profile(rows: list[dict[str, object]], figures_dir: Path) -
     legend_handles = [
         plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[code], label=f"{token} {label}".strip(), markersize=8)
         for code, token, label in [
-            (4, "P", "primary"),
-            (3, "C", "competence, causal weak"),
-            (2, "Q", "qualified diagnostic"),
-            (1, "L", "low competence"),
+            (4, "B", "behavior-validated network"),
+            (3, "S", "causally active substrate"),
+            (2, "C", "competent, no localized causal support"),
+            (1, "W", "weak/no clear evidence"),
             (0, "", "no final data"),
         ]
     ]
@@ -967,7 +1026,7 @@ def plot_domain_gate_profile(rows: list[dict[str, object]], figures_dir: Path) -
     fig.text(
         0.10,
         0.02,
-        "Primary requires competence, clean benchmark scope, and causal effect over random controls.",
+        f"Causal evidence uses positive effect over random controls with p <= {BENCHMARK_SUPPORT_ALPHA:.2f}; competence changes claim strength, not substrate existence. ! marks a scope caveat.",
         ha="left",
         va="bottom",
         fontsize=7.5,
@@ -1017,11 +1076,11 @@ def plot_domain_evidence_panels(rows: list[dict[str, object]], figures_dir: Path
                 label += f"{acc:.2f}"
             if isinstance(pval, (int, float)) and pval <= BENCHMARK_ALPHA:
                 label += "*" if label else "*"
+            elif isinstance(pval, (int, float)) and pval <= BENCHMARK_SUPPORT_ALPHA:
+                label += "+" if label else "+"
             if label:
                 y = effects[i]
                 ax.text(i, y + max(0.015, max(effects or [0]) * 0.025), label, ha="center", va="bottom", fontsize=6.8)
-            if code == 2:
-                ax.text(i, 0, "Q", ha="center", va="bottom", fontsize=7, weight="bold", color="#17202a")
         ax.axhline(0, color="#8c98a4", lw=0.8)
         ax.set_title(f"{DOMAIN_LABELS[domain]} benchmark effect")
         ax.set_ylabel("Effect over random")
@@ -1030,16 +1089,16 @@ def plot_domain_evidence_panels(rows: list[dict[str, object]], figures_dir: Path
         _panel_label(ax, chr(ord("A") + panel_i))
         _finish_axis(ax)
     handles = [
-        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[4], label="primary", markersize=8),
-        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[3], label="competence, causal weak", markersize=8),
-        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[2], label="qualified diagnostic", markersize=8),
-        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[1], label="low competence", markersize=8),
+        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[4], label="behavior-validated", markersize=8),
+        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[3], label="causal substrate", markersize=8),
+        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[2], label="competent, no localized causal support", markersize=8),
+        plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=GATE_STATUS_COLORS[1], label="weak/no clear evidence", markersize=8),
     ]
     fig.legend(handles=handles, frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.5, 1.00))
     fig.text(
         0.08,
         0.01,
-        "Numbers above bars are benchmark accuracy; * marks random-control p <= .05 for the selected method/k.",
+        f"Numbers above bars are benchmark accuracy; * marks p <= {BENCHMARK_ALPHA:.2f}, + marks p <= {BENCHMARK_SUPPORT_ALPHA:.2f} for the selected method/k.",
         ha="left",
         va="bottom",
         fontsize=7.5,
