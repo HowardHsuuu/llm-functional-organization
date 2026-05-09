@@ -1,0 +1,5 @@
+model,domain,sample_source,scoring,choice_normalization,n,correct,accuracy,status
+google/gemma-3-12b-pt,language,benchmark,forced_choice,avg_logprob,100,79,0.79,ok
+google/gemma-3-12b-pt,reasoning,benchmark,forced_choice,avg_logprob,100,55,0.55,ok
+google/gemma-3-12b-pt,emotion,benchmark,forced_choice,avg_logprob,100,51,0.51,ok
+google/gemma-3-12b-pt,tom,benchmark,forced_choice,avg_logprob,100,26,0.26,ok

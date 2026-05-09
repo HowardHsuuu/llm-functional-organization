@@ -1,0 +1,8 @@
+{
+  "type": "shuffled_labels",
+  "description": "Target/control rows are permuted within each domain while preserving original sample counts.",
+  "seed": 42,
+  "domain_map": null,
+  "source_results_dir": "outputs/results/Qwen2.5-3B_n500_prontoqa_bigtom",
+  "source_hidden_states_dir": "outputs/hidden_states/Qwen2.5-3B_n500_prontoqa_bigtom"
+}
