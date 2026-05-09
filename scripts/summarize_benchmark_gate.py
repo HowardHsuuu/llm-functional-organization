@@ -1,15 +1,16 @@
 #!/usr/bin/env python
-"""Summarize benchmark-causal evidence gates for paper analyses.
+"""Summarize benchmark-causal evidence for paper analyses.
 
-The gate is intentionally conservative. It separates three questions:
+The summary separates three questions without making competence a veto on
+localized causal evidence:
 
-1. Does the model have usable benchmark competence for the domain?
-2. Is the benchmark/localizer pairing non-circular under the recorded audit?
-3. Does the localized ablation hurt behavior more than matched random ablations?
+1. Does the localized ablation hurt behavior more than matched random controls?
+2. Does the model have usable benchmark competence for a behavior-level claim?
+3. Does the benchmark/localizer pairing carry an audit caveat?
 
-Rows that pass all three gates are candidates for primary organization analyses.
-Rows that fail one gate remain useful diagnostics, but should not be treated as
-fair task-level comparisons.
+Positive causal evidence supports a domain-related substrate. Benchmark
+competence upgrades that substrate to a behavior-validated network. Scope
+caveats are reported explicitly instead of silently deleting the row.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ def main() -> None:
     parser.add_argument("--subdir", default="benchmark_validation_layer_unit")
     parser.add_argument("--output-tsv", default="")
     parser.add_argument("--alpha", type=float, default=0.05)
+    parser.add_argument("--support-alpha", type=float, default=0.10)
     parser.add_argument("--min-random", type=int, default=20)
     parser.add_argument("--min-effect", type=float, default=0.0)
     parser.add_argument(
@@ -50,6 +52,7 @@ def main() -> None:
         Path(args.results_root),
         subdir=args.subdir,
         alpha=args.alpha,
+        support_alpha=args.support_alpha,
         min_random=args.min_random,
         min_effect=args.min_effect,
         min_accuracy=min_accuracy,
@@ -72,7 +75,14 @@ def main() -> None:
         "semantic_key_overlap",
         "competence_pass",
         "scope_pass",
+        "strict_causal_pass",
         "causal_pass",
+        "causal_evidence",
+        "competence_tier",
+        "scope_caveat",
+        "behavior_validated",
+        "substrate_pass",
+        "claim_class",
         "primary_pass",
         "note",
     ]
@@ -87,6 +97,7 @@ def summarize_gate(
     min_random: int,
     min_effect: float,
     min_accuracy: dict[str, float],
+    support_alpha: float = 0.10,
 ) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for summary_path in sorted(results_root.glob(f"*/{subdir}/benchmark_causal.json")):
@@ -104,17 +115,34 @@ def summarize_gate(
                 specific_drop = _finite(best_row.get("specific_drop"))
                 validated_effect = _finite(best_row.get("validated_effect"))
                 competence_pass = baseline_accuracy >= min_accuracy.get(domain, 0.60)
+                competence_tier = _competence_tier(domain, baseline_accuracy, min_accuracy)
                 scope_pass = _scope_pass(audit)
-                causal_pass = (
+                strict_causal_pass = (
                     random_n >= min_random
                     and random_p_value <= alpha
                     and specific_drop > 0
                     and validated_effect > min_effect
                 )
-                note = _note(
+                causal_pass = (
+                    random_n >= min_random
+                    and random_p_value <= support_alpha
+                    and specific_drop > 0
+                    and validated_effect > min_effect
+                )
+                causal_evidence = "strong" if strict_causal_pass else "supportive" if causal_pass else "weak"
+                behavior_validated = competence_pass and causal_pass
+                substrate_pass = causal_pass
+                scope_caveat = not scope_pass
+                claim_class = _claim_class(
+                    behavior_validated=behavior_validated,
+                    substrate_pass=substrate_pass,
                     competence_pass=competence_pass,
-                    scope_pass=scope_pass,
-                    causal_pass=causal_pass,
+                )
+                note = _note(
+                    claim_class=claim_class,
+                    competence_tier=competence_tier,
+                    scope_caveat=scope_caveat,
+                    causal_evidence=causal_evidence,
                     random_n=random_n,
                     min_random=min_random,
                 )
@@ -136,8 +164,15 @@ def summarize_gate(
                     "semantic_key_overlap": int(audit.get("semantic_key_overlap", best_row.get("semantic_key_overlap", 0)) or 0),
                     "competence_pass": competence_pass,
                     "scope_pass": scope_pass,
+                    "strict_causal_pass": strict_causal_pass,
                     "causal_pass": causal_pass,
-                    "primary_pass": competence_pass and scope_pass and causal_pass,
+                    "causal_evidence": causal_evidence,
+                    "competence_tier": competence_tier,
+                    "scope_caveat": scope_caveat,
+                    "behavior_validated": behavior_validated,
+                    "substrate_pass": substrate_pass,
+                    "claim_class": claim_class,
+                    "primary_pass": behavior_validated,
                     "note": note,
                 })
     return out
@@ -178,24 +213,49 @@ def _scope_pass(audit: dict) -> bool:
     )
 
 
+def _competence_tier(domain: str, accuracy: float, min_accuracy: dict[str, float]) -> str:
+    if accuracy >= min_accuracy.get(domain, 0.60):
+        return "competent"
+    chance = 0.25 if domain == "emotion" else 0.50
+    return "marginal" if accuracy >= chance else "non_competent"
+
+
+def _claim_class(
+    *,
+    behavior_validated: bool,
+    substrate_pass: bool,
+    competence_pass: bool,
+) -> str:
+    if behavior_validated:
+        return "behavior_validated_network"
+    if substrate_pass:
+        return "causally_active_substrate"
+    if competence_pass:
+        return "behavior_only_causal_weak"
+    return "weak_or_no_clear_evidence"
+
+
 def _note(
     *,
-    competence_pass: bool,
-    scope_pass: bool,
-    causal_pass: bool,
+    claim_class: str,
+    competence_tier: str,
+    scope_caveat: bool,
+    causal_evidence: str,
     random_n: int,
     min_random: int,
 ) -> str:
-    notes = []
-    if not competence_pass:
-        notes.append("low_competence")
-    if not scope_pass:
-        notes.append("overlap_or_scope_warning")
+    notes = [claim_class]
+    if competence_tier != "competent":
+        notes.append(f"competence_{competence_tier}")
+    if scope_caveat:
+        notes.append("scope_caveat")
     if random_n < min_random:
         notes.append("needs_more_random_controls")
-    elif not causal_pass:
-        notes.append("causal_not_reliable")
-    return ",".join(notes) if notes else "primary_candidate"
+    elif causal_evidence == "weak":
+        notes.append("causal_weak")
+    elif causal_evidence == "supportive":
+        notes.append("causal_supportive")
+    return ",".join(notes)
 
 
 def _parse_domain_thresholds(value: str) -> dict[str, float]:

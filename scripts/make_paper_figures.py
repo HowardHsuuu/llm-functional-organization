@@ -83,8 +83,8 @@ def main() -> None:
         raise SystemExit("No complete runs found.")
 
     write_metrics_csv(runs, figures_dir / "paper_model_metrics.csv")
-    family_stats = write_family_stats_csv(runs, figures_dir / "paper_family_stats.csv")
-    layerwise = write_family_layerwise_cka_csv(runs, figures_dir / "paper_family_layerwise_cka.csv")
+    write_family_stats_csv(runs, figures_dir / "paper_family_stats.csv")
+    write_family_layerwise_cka_csv(runs, figures_dir / "paper_family_layerwise_cka.csv")
     gate_rows = write_benchmark_gate_csv(
         root,
         figures_dir / "paper_benchmark_gate.tsv",
@@ -95,15 +95,13 @@ def main() -> None:
     plot_framework(figures_dir)
     plot_domain_gate_profile(domain_rows, figures_dir)
     plot_domain_evidence_panels(gate_rows, figures_dir)
-    plot_cross_model_profile(runs, figures_dir, stem="fig4_geometry_profile")
-    plot_family_cka_statistics(runs, family_stats, figures_dir)
-    plot_localizer_profile(runs, figures_dir)
+    plot_domain_claim_map(domain_rows, figures_dir)
     plot_component_example(
         representative.get("results_dir", Path("outputs/results/Qwen2.5-3B_n500_prontoqa_bigtom")),
         figures_dir,
         stem="fig5_component_profile_case_study",
     )
-    plot_family_layerwise_cka(layerwise, figures_dir)
+    plot_cross_model_profile(runs, figures_dir, stem="fig6_geometry_profile")
     print(f"Included {len(runs)} runs; excluded {len(excluded)} runs. See {figures_dir / 'paper_figure_manifest.json'}")
     print(f"Benchmark gate rows: {len(gate_rows)} from subdir {BENCHMARK_SUBDIR}")
     print(f"Wrote paper figures to {figures_dir}")
@@ -463,6 +461,7 @@ def write_benchmark_gate_csv(results_root: Path, path: Path, *, subdir: str) -> 
         results_root,
         subdir=subdir,
         alpha=BENCHMARK_ALPHA,
+        support_alpha=BENCHMARK_SUPPORT_ALPHA,
         min_random=BENCHMARK_MIN_RANDOM,
         min_effect=BENCHMARK_MIN_EFFECT,
         min_accuracy=dict(DEFAULT_MIN_ACCURACY),
@@ -486,7 +485,14 @@ def write_benchmark_gate_csv(results_root: Path, path: Path, *, subdir: str) -> 
         "semantic_key_overlap",
         "competence_pass",
         "scope_pass",
+        "strict_causal_pass",
         "causal_pass",
+        "causal_evidence",
+        "competence_tier",
+        "scope_caveat",
+        "behavior_validated",
+        "substrate_pass",
+        "claim_class",
         "primary_pass",
         "note",
     ]
@@ -730,7 +736,16 @@ def _normalize_gate_row(row: dict[str, object]) -> dict[str, object]:
     out["random_n"] = int(_optional_number(out.get("random_n")) or 0)
     for key in ("exact_prompt_overlap", "raw_text_overlap", "semantic_key_overlap"):
         out[key] = int(_optional_number(out.get(key)) or 0)
-    for key in ("competence_pass", "scope_pass", "causal_pass", "primary_pass"):
+    for key in (
+        "competence_pass",
+        "scope_pass",
+        "strict_causal_pass",
+        "causal_pass",
+        "scope_caveat",
+        "behavior_validated",
+        "substrate_pass",
+        "primary_pass",
+    ):
         out[key] = _as_bool(out.get(key))
     return out
 
@@ -1106,6 +1121,125 @@ def plot_domain_evidence_panels(rows: list[dict[str, object]], figures_dir: Path
     )
     fig.subplots_adjust(left=0.07, right=0.99, top=0.88, bottom=0.17, hspace=0.46, wspace=0.25)
     _save(fig, figures_dir, "fig3_domain_evidence_panels")
+
+
+def plot_domain_claim_map(rows: list[dict[str, object]], figures_dir: Path) -> None:
+    if not rows:
+        _plot_placeholder(
+            figures_dir,
+            "fig4_domain_claim_map",
+            "Competence and causal evidence by domain",
+            f"No {BENCHMARK_SUBDIR} benchmark profile rows found yet.",
+        )
+        return
+    plt = _plt()
+    fig, axes = plt.subplots(2, 2, figsize=(9.4, 6.2), sharex=False, sharey=False)
+    status_order = [4, 3, 2, 1]
+    marker_by_status = {4: "o", 3: "s", 2: "^", 1: "x"}
+    label_by_status = {
+        4: "behavior-validated network",
+        3: "causally active substrate",
+        2: "behavior only",
+        1: "weak/no clear evidence",
+    }
+    for panel_i, (ax, domain) in enumerate(zip(axes.ravel(), DOMAINS)):
+        domain_rows = [row for row in rows if str(row.get("domain")) == domain]
+        xs = [_optional_number(row.get("baseline_accuracy")) for row in domain_rows]
+        ys = [_optional_number(row.get("validated_effect")) for row in domain_rows]
+        finite_ys = [y for y in ys if y is not None]
+        y_top = max(0.15, max(finite_ys, default=0.0) * 1.18)
+        y_bottom = min(-0.04, min(finite_ys, default=0.0) * 1.12)
+        competence_cutoff = float(DEFAULT_MIN_ACCURACY.get(domain, 0.60))
+        ax.axvline(competence_cutoff, color="#8c98a4", lw=0.9, ls="--")
+        ax.axhline(0, color="#8c98a4", lw=0.8)
+        for status_code in status_order:
+            subrows = [row for row in domain_rows if int(row.get("status_code", 0)) == status_code]
+            if not subrows:
+                continue
+            x = [_optional_number(row.get("baseline_accuracy")) for row in subrows]
+            y = [_optional_number(row.get("validated_effect")) for row in subrows]
+            keep = [i for i, (xi, yi) in enumerate(zip(x, y)) if xi is not None and yi is not None]
+            if not keep:
+                continue
+            ax.scatter(
+                [x[i] for i in keep],
+                [y[i] for i in keep],
+                s=46,
+                marker=marker_by_status[status_code],
+                color=GATE_STATUS_COLORS[status_code],
+                edgecolor="white" if marker_by_status[status_code] != "x" else GATE_STATUS_COLORS[status_code],
+                linewidth=0.75,
+                alpha=0.92,
+                label=label_by_status[status_code],
+                zorder=3,
+            )
+        highlight_rows = [
+            row for row in domain_rows
+            if int(row.get("status_code", 0)) in {3, 4}
+            and _optional_number(row.get("baseline_accuracy")) is not None
+            and _optional_number(row.get("validated_effect")) is not None
+        ]
+        highlight_rows = sorted(
+            highlight_rows,
+            key=lambda row: (
+                int(row.get("status_code", 0)),
+                _numeric_sort_key(row.get("validated_effect")),
+            ),
+            reverse=True,
+        )[:4]
+        for row in highlight_rows:
+            ax.text(
+                float(row["baseline_accuracy"]) + 0.006,
+                float(row["validated_effect"]) + y_top * 0.012,
+                _compact_model_label(str(row["model"])),
+                fontsize=5.8,
+                ha="left",
+                va="bottom",
+                color="#26313d",
+            )
+        ax.set_xlim(-0.02, 1.02)
+        ax.set_ylim(y_bottom, y_top)
+        ax.set_title(DOMAIN_LABELS[domain])
+        ax.set_xlabel("Benchmark accuracy")
+        ax.set_ylabel("Effect over random")
+        ax.text(
+            competence_cutoff + 0.012,
+            0.96,
+            "competence cutoff",
+            transform=ax.get_xaxis_transform(),
+            ha="left",
+            va="top",
+            fontsize=6.5,
+            color="#697586",
+        )
+        _panel_label(ax, chr(ord("A") + panel_i))
+        _finish_axis(ax)
+    handles = [
+        plt.Line2D(
+            [0],
+            [0],
+            marker=marker_by_status[code],
+            color="w",
+            markerfacecolor=GATE_STATUS_COLORS[code],
+            markeredgecolor=GATE_STATUS_COLORS[code],
+            label=label_by_status[code],
+            markersize=6.5,
+            linewidth=0,
+        )
+        for code in status_order
+    ]
+    fig.legend(handles=handles, frameon=False, ncol=2, loc="upper center", bbox_to_anchor=(0.5, 1.01))
+    fig.text(
+        0.08,
+        0.012,
+        "Each point is one model-domain winner. Causal evidence places a row on the substrate axis; benchmark accuracy determines whether the claim is behavior-validated.",
+        ha="left",
+        va="bottom",
+        fontsize=7.5,
+        color="#4b5563",
+    )
+    fig.subplots_adjust(left=0.08, right=0.985, top=0.87, bottom=0.11, hspace=0.42, wspace=0.30)
+    _save(fig, figures_dir, "fig4_domain_claim_map")
 
 
 def _plot_placeholder(figures_dir: Path, stem: str, title: str, message: str) -> None:
