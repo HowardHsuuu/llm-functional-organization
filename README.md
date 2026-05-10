@@ -214,7 +214,8 @@ brainlike-eval organization \
   --output-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom/organization_abs_t_selected \
   --domains language,reasoning,emotion,tom \
   --localizer-methods layer_unit_abs_t \
-  --selected-k language=50,reasoning=200,emotion=100,tom=500
+  --selected-k language=50,reasoning=200,emotion=100,tom=500 \
+  --skip-topology
 ```
 
 Required local data:

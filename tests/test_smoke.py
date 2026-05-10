@@ -149,13 +149,14 @@ def test_organization_analysis_runs_post_causal_metrics(tmp_path):
         tmp_path / "organization",
         domains=["language", "reasoning"],
         localizer_methods=["layer_unit_abs_t"],
+        skip_topology=True,
     )
 
     assert result["analysis"] == "organization"
     assert result["substrates"]["language"]["n_units"] == 1
     assert result["geometry"]["substrate_union_domain_rsa"]["status"] == "ok"
     assert result["coactivation"]["n_nodes"] == 2
-    assert "topology" in result
+    assert result["topology"]["status"] == "skipped"
     assert (tmp_path / "organization" / "organization_analysis.json").exists()
 
 

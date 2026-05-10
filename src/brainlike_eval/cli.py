@@ -520,6 +520,9 @@ def organization_command(args: argparse.Namespace) -> None:
         output_dir,
         domains=domains,
         localizer_methods=methods,
+        skip_topology=args.skip_topology,
+        topology_threshold_percentile=args.topology_threshold_percentile,
+        topology_random_graphs=args.topology_random_graphs,
     )
     logging.info("wrote organization analysis to %s", output_dir)
     logging.info(
@@ -1265,6 +1268,9 @@ def build_parser() -> argparse.ArgumentParser:
             "Requires exactly one localizer method."
         ),
     )
+    organization.add_argument("--skip-topology", action="store_true")
+    organization.add_argument("--topology-threshold-percentile", type=float, default=95)
+    organization.add_argument("--topology-random-graphs", type=int, default=20)
     organization.set_defaults(func=organization_command)
 
     steering = sub.add_parser("loss-steering")

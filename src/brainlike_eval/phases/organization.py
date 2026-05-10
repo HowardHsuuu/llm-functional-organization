@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+import logging
 import math
 from itertools import combinations
 from pathlib import Path
@@ -21,6 +22,9 @@ def run_organization_analysis(
     *,
     domains: list[str],
     localizer_methods: list[str],
+    skip_topology: bool = False,
+    topology_threshold_percentile: float = 95,
+    topology_random_graphs: int = 20,
 ) -> dict:
     """Compute organization metrics from causally selected layer-unit substrates.
 
@@ -34,6 +38,7 @@ def run_organization_analysis(
     if not benchmark_ablation_path.exists():
         raise FileNotFoundError(f"Organization analysis requires benchmark-ablation output: {benchmark_ablation_path}")
 
+    logging.info("organization: selecting substrates from %s", benchmark_ablation_path)
     payload = json.loads(benchmark_ablation_path.read_text(encoding="utf-8"))
     selections = _select_domain_substrates(payload, domains=domains, localizer_methods=localizer_methods)
     first = next(iter(analysis_hs.values()))
@@ -43,6 +48,7 @@ def run_organization_analysis(
     unit_sets: dict[str, set[tuple[int, int]]] = {}
     unit_lists: dict[str, list[tuple[int, int]]] = {}
     for domain, selection in selections.items():
+        logging.info("organization: ranking %s/%s k=%s", domain, selection["method"], selection["k"])
         order, scores = rank_layer_units(localizer_hs, domain, method=selection["method"])
         units = normalize_layer_units(order[: int(selection["k"])])
         unit_lists[domain] = units
@@ -55,6 +61,7 @@ def run_organization_analysis(
             **_layer_profile(units, n_layers=n_layers),
         }
 
+    logging.info("organization: computing pairwise overlap and CKA")
     relations = []
     for a, b in combinations(domains, 2):
         units_a = unit_sets[a]
@@ -77,7 +84,9 @@ def run_organization_analysis(
         )
 
     substrate_union = sorted(set().union(*unit_sets.values())) if unit_sets else []
+    logging.info("organization: computing coactivation outputs over %d selected units", len(substrate_union))
     coactivation_payload = _coactivation_outputs(analysis_hs, unit_lists, domains)
+    logging.info("organization: computing geometry summaries")
     geometry = {
         "full_layerwise_cka": _full_layerwise_cka(analysis_hs, domains),
         "full_last_layer_domain_rsa": _domain_separation_rsa(
@@ -91,12 +100,20 @@ def run_organization_analysis(
             seed=42,
         ),
     }
-    topology = _topology_summary(
-        coactivation_payload["matrix"],
-        coactivation_payload["labels"],
-        threshold_percentile=95,
-        n_random_graphs=20,
-    )
+    if skip_topology:
+        topology = {"status": "skipped", "reason": "requested_by_user", "n_nodes": int(coactivation_payload["matrix"].shape[0])}
+    else:
+        logging.info(
+            "organization: computing topology at p%s with %d random graphs",
+            topology_threshold_percentile,
+            topology_random_graphs,
+        )
+        topology = _topology_summary(
+            coactivation_payload["matrix"],
+            coactivation_payload["labels"],
+            threshold_percentile=topology_threshold_percentile,
+            n_random_graphs=topology_random_graphs,
+        )
     result = {
         "analysis": "organization",
         "selection_source": str(benchmark_ablation_path),
