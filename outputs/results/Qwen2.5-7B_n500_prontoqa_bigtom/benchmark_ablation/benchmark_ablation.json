@@ -1,5 +1,5 @@
 {
-  "validation": "benchmark_causal",
+  "validation": "benchmark_ablation",
   "description": "For each domain, select units from the localizer contrast, ablate them, and measure the drop in labeled benchmark performance relative to layer-matched random ablations. Positive validated_effect means the localized units are more task-relevant than random controls.",
   "localizer_methods": [
     "layer_unit_abs_t",
