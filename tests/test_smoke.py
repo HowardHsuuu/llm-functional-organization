@@ -7,6 +7,8 @@ import torch
 from brainlike_eval.cli import (
     _framework_validation_names,
     _hidden_state_cache_complete,
+    _selected_k_map,
+    _write_selected_benchmark_ablation,
 )
 from brainlike_eval.models.hidden_states import (
     TextProcessorAdapter,
@@ -155,6 +157,40 @@ def test_organization_analysis_runs_post_causal_metrics(tmp_path):
     assert result["coactivation"]["n_nodes"] == 2
     assert "topology" in result
     assert (tmp_path / "organization" / "organization_analysis.json").exists()
+
+
+def test_selected_k_override_filters_benchmark_ablation_payload(tmp_path):
+    payload = {
+        "domains": {
+            domain: {
+                "methods": {
+                    "layer_unit_abs_t": {
+                        "sweep": {
+                            "10": {"validated_effect": 0.1, "specific_drop": 0.1},
+                            "50": {"validated_effect": 0.5, "specific_drop": 0.5},
+                        }
+                    }
+                }
+            }
+            for domain in ["language", "reasoning"]
+        }
+    }
+    source = tmp_path / "benchmark_ablation.json"
+    source.write_text(json.dumps(payload), encoding="utf-8")
+
+    selected = _selected_k_map("language=50,reasoning=10", domains=["language", "reasoning"])
+    out = _write_selected_benchmark_ablation(
+        source,
+        tmp_path / "organization",
+        domains=["language", "reasoning"],
+        method="layer_unit_abs_t",
+        selected_k=selected,
+    )
+    filtered = json.loads(out.read_text(encoding="utf-8"))
+
+    assert filtered["selection_override"]["selected_k"] == {"language": 50, "reasoning": 10}
+    assert list(filtered["domains"]["language"]["methods"]["layer_unit_abs_t"]["sweep"]) == ["50"]
+    assert list(filtered["domains"]["reasoning"]["methods"]["layer_unit_abs_t"]["sweep"]) == ["10"]
 
 
 def test_gemma4_uses_image_text_to_text_loader():

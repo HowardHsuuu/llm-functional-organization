@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import logging
 import re
+from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
@@ -478,6 +480,54 @@ def benchmark_steering_command(args: argparse.Namespace) -> None:
     logging.info("benchmark steering methods: %s", ", ".join(result.get("methods", {}).keys()))
 
 
+def organization_command(args: argparse.Namespace) -> None:
+    hidden_dir = Path(args.hidden_states_dir)
+    results_dir = Path(args.results_dir)
+    output_dir = Path(args.output_dir) if args.output_dir else results_dir / "organization"
+    benchmark_ablation_path = (
+        Path(args.benchmark_ablation)
+        if args.benchmark_ablation
+        else results_dir / "benchmark_ablation" / "benchmark_ablation.json"
+    )
+    domains = _csv(args.domains) if args.domains else CATEGORIES
+    _validate_domains(domains)
+    methods = _csv(args.localizer_methods) if args.localizer_methods else ["layer_unit_abs_t"]
+    _validate_final_layer_unit_methods(methods, command="organization")
+
+    localizer_hs = load_localizer_arrays(hidden_dir)
+    analysis_hs = load_analysis_arrays(hidden_dir)
+    _require_localizer_arrays(localizer_hs, context=f"hidden states at {hidden_dir}")
+    if not analysis_hs:
+        raise KeyError(f"Missing analysis arrays in hidden states at {hidden_dir}")
+
+    selected_k = _selected_k_map(args.selected_k, domains=domains)
+    selection_source = benchmark_ablation_path
+    if selected_k:
+        if len(methods) != 1:
+            raise ValueError("--selected-k requires exactly one --localizer-methods value.")
+        selection_source = _write_selected_benchmark_ablation(
+            benchmark_ablation_path,
+            output_dir,
+            domains=domains,
+            method=methods[0],
+            selected_k=selected_k,
+        )
+
+    result = run_organization_analysis(
+        localizer_hs,
+        analysis_hs,
+        selection_source,
+        output_dir,
+        domains=domains,
+        localizer_methods=methods,
+    )
+    logging.info("wrote organization analysis to %s", output_dir)
+    logging.info(
+        "organization substrates: %s",
+        ", ".join(f"{domain}:{row.get('method')}@k={row.get('k')}" for domain, row in result.get("substrates", {}).items()),
+    )
+
+
 def loss_steering_command(args: argparse.Namespace) -> None:
     config = load_config(args.config)
     if args.outputs_dir:
@@ -818,6 +868,95 @@ def _framework_validation_complete(output_root: Path, validation: str) -> bool:
     return _framework_validation_file(output_root, validation).exists()
 
 
+def _selected_k_map(value: str | None, *, domains: list[str]) -> dict[str, int]:
+    if not value:
+        return {}
+    selected: dict[str, int] = {}
+    aliases = {
+        "lang": "language",
+        "language": "language",
+        "reason": "reasoning",
+        "reasoning": "reasoning",
+        "md": "reasoning",
+        "emotion": "emotion",
+        "appraisal": "emotion",
+        "emo": "emotion",
+        "tom": "tom",
+        "theory_of_mind": "tom",
+    }
+    for part in _csv(value):
+        if "=" in part:
+            raw_domain, raw_k = part.split("=", 1)
+        elif ":" in part:
+            raw_domain, raw_k = part.split(":", 1)
+        else:
+            raise ValueError(
+                f"Could not parse --selected-k entry {part!r}. "
+                "Use comma-separated domain=k pairs, e.g. language=50,reasoning=200."
+            )
+        domain = aliases.get(raw_domain.strip().lower())
+        if domain is None:
+            raise ValueError(f"Unsupported --selected-k domain {raw_domain!r}.")
+        try:
+            k = int(raw_k)
+        except ValueError as exc:
+            raise ValueError(f"Invalid --selected-k value for {domain}: {raw_k!r}") from exc
+        if k <= 0:
+            raise ValueError(f"--selected-k for {domain} must be positive, got {k}.")
+        selected[domain] = k
+
+    missing = [domain for domain in domains if domain not in selected]
+    extra = [domain for domain in selected if domain not in domains]
+    if missing or extra:
+        message = []
+        if missing:
+            message.append(f"missing selected k for: {', '.join(missing)}")
+        if extra:
+            message.append(f"selected k includes domains outside --domains: {', '.join(extra)}")
+        raise ValueError("--selected-k must specify exactly the requested domains; " + "; ".join(message))
+    return selected
+
+
+def _write_selected_benchmark_ablation(
+    benchmark_ablation_path: Path,
+    output_dir: Path,
+    *,
+    domains: list[str],
+    method: str,
+    selected_k: dict[str, int],
+) -> Path:
+    if not benchmark_ablation_path.exists():
+        raise FileNotFoundError(f"Missing benchmark-ablation source: {benchmark_ablation_path}")
+    payload = json.loads(benchmark_ablation_path.read_text(encoding="utf-8"))
+    selected_payload = deepcopy(payload)
+    selected_payload["selection_override"] = {
+        "source": str(benchmark_ablation_path),
+        "method": method,
+        "selected_k": {domain: int(selected_k[domain]) for domain in domains},
+    }
+    for domain in domains:
+        domain_payload = selected_payload.get("domains", {}).get(domain)
+        if not domain_payload:
+            raise KeyError(f"Missing benchmark-ablation domain result for {domain!r}.")
+        method_payload = domain_payload.get("methods", {}).get(method)
+        if not method_payload:
+            raise KeyError(f"Missing benchmark-ablation method {method!r} for domain {domain!r}.")
+        k_key = str(int(selected_k[domain]))
+        if k_key not in method_payload.get("sweep", {}):
+            raise KeyError(f"Missing benchmark-ablation sweep entry for {domain}/{method}/k={k_key}.")
+        domain_payload["methods"] = {
+            method: {
+                **method_payload,
+                "sweep": {k_key: method_payload["sweep"][k_key]},
+            }
+        }
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    selection_path = output_dir / "benchmark_ablation_selected.json"
+    save_json(selected_payload, selection_path)
+    return selection_path
+
+
 def _save_direction_arrays(result: dict, path: Path) -> None:
     arrays = {}
     layer = int(result.get("layer", -1))
@@ -1106,6 +1245,27 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark_steering.add_argument("--debug", action="store_true")
     benchmark_steering.add_argument("--random-init", action="store_true")
     benchmark_steering.set_defaults(func=benchmark_steering_command)
+
+    organization = sub.add_parser(
+        "organization",
+        help="Compute post-validation organization metrics from cached hidden states and selected layer-unit substrates.",
+    )
+    organization.add_argument("--hidden-states-dir", required=True)
+    organization.add_argument("--results-dir", required=True)
+    organization.add_argument("--output-dir", default=None)
+    organization.add_argument("--benchmark-ablation", default=None)
+    organization.add_argument("--domains", default="language,reasoning,emotion,tom")
+    organization.add_argument("--localizer-methods", default="layer_unit_abs_t")
+    organization.add_argument(
+        "--selected-k",
+        default=None,
+        help=(
+            "Optional domain=k override for the substrate used in organization analysis, "
+            "for example language=50,reasoning=200,emotion=100,tom=500. "
+            "Requires exactly one localizer method."
+        ),
+    )
+    organization.set_defaults(func=organization_command)
 
     steering = sub.add_parser("loss-steering")
     steering.add_argument("--config", default="configs/default.yaml")

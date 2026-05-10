@@ -25,6 +25,8 @@ Final validation endpoints all use all-layer layer-unit localizers:
   all benchmark domains.
 - `brainlike-eval benchmark-steering`: steer localizer directions and score all
   benchmark domains.
+- `brainlike-eval organization`: compute overlap, layer profile, geometry,
+  RSA-style separation, coactivation, and topology from validated substrates.
 - `brainlike-eval loss-ablation`, `contrastive-ablation`, and `loss-steering`:
   loss/contrastive diagnostics on held-out localizer or analysis stimuli.
 
@@ -198,6 +200,21 @@ brainlike-eval benchmark-steering \
   --max-eval-samples 40 \
   --max-length 1024 \
   --choice-normalization avg_logprob
+```
+
+Run post-validation organization analysis from cached hidden states. By default,
+this reads `benchmark_ablation/benchmark_ablation.json` and selects the best
+target-validated substrate. Use `--selected-k` when the paper analysis chooses
+domain-specific substrates from specificity or steering diagnostics.
+
+```bash
+brainlike-eval organization \
+  --hidden-states-dir outputs/hidden_states/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
+  --results-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
+  --output-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom/organization_abs_t_selected \
+  --domains language,reasoning,emotion,tom \
+  --localizer-methods layer_unit_abs_t \
+  --selected-k language=50,reasoning=200,emotion=100,tom=500
 ```
 
 Required local data:
