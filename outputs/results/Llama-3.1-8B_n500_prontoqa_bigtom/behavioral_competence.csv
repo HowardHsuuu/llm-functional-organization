@@ -1,5 +1,0 @@
-model,domain,sample_source,scoring,choice_normalization,n,correct,accuracy,status
-meta-llama/Llama-3.1-8B,language,benchmark,forced_choice,avg_logprob,100,79,0.79,ok
-meta-llama/Llama-3.1-8B,reasoning,benchmark,forced_choice,avg_logprob,100,57,0.57,ok
-meta-llama/Llama-3.1-8B,emotion,benchmark,forced_choice,avg_logprob,100,44,0.44,ok
-meta-llama/Llama-3.1-8B,tom,benchmark,forced_choice,avg_logprob,100,29,0.29,ok

@@ -1,8 +1,0 @@
-{
-  "type": "domain_swap",
-  "description": "Each domain is localized with target/control arrays from a different source domain.",
-  "seed": 42,
-  "domain_map": null,
-  "source_results_dir": "outputs/results/Qwen2.5-3B_n500_prontoqa_bigtom",
-  "source_hidden_states_dir": "outputs/hidden_states/Qwen2.5-3B_n500_prontoqa_bigtom"
-}

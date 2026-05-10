@@ -1,3 +1,3 @@
-from brainlike_eval.plotting.paper import generate_aggregate_figures, generate_standard_figures
+"""Plotting helpers live in scripts/make_paper_figures.py for the paper lineage."""
 
-__all__ = ["generate_aggregate_figures", "generate_standard_figures"]
+__all__: list[str] = []

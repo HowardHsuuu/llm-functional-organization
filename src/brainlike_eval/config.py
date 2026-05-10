@@ -57,8 +57,3 @@ def output_dirs(config: dict, tag: str) -> dict[str, Path]:
         "logs": root / "logs" / tag,
     }
 
-
-def phase_list(value: str) -> list[str]:
-    if value == "all":
-        return ["phase0", "phase1", "phase2", "phase3", "phase4"]
-    return [part.strip() for part in value.split(",") if part.strip()]

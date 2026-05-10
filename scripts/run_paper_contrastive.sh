@@ -10,7 +10,7 @@ ONLY="qwen3b"
 FORCE=0
 FAIL_FAST=0
 STATUS_FILE=""
-OUTPUT_SUBDIR="contrastive_validation_layer_unit"
+OUTPUT_SUBDIR="contrastive_ablation"
 VALID_CASES="qwen3b,qwen7b_i,llama8b_i"
 DOMAINS="language"
 METHODS="layer_unit_abs_t,layer_unit_signed_t,layer_unit_dim"
@@ -22,7 +22,7 @@ usage() {
   cat <<'EOF'
 Usage: scripts/run_paper_contrastive.sh [options]
 
-Runs held-out target-vs-control causal validation for localizer contrasts.
+Runs held-out target-vs-control ablation validation for localizer contrasts.
 This is designed for questions like language: does ablating the localized subset
 damage held-out target stimuli more than held-out control stimuli?
 
@@ -34,7 +34,7 @@ Options:
   --k-values LIST      K sweep. Default: 1,2,5,10,20,50,100,200,500,1000
   --n-random N         Random ablations per k. Default: 5
   --max-eval-samples N Held-out target/control samples per side. Default: 100
-  --output-subdir DIR  Results subdirectory. Default: contrastive_validation_layer_unit
+  --output-subdir DIR  Results subdirectory. Default: contrastive_ablation
   --log-dir DIR        Directory for per-job logs. Default: outputs/logs/paper_contrastive
   --status-file PATH   TSV status file. Default: LOG_DIR/status.tsv
   --force              Re-run even if expected output already exists and is valid.
@@ -125,8 +125,8 @@ valid_json() {
 
 contrastive_complete() {
   local output_dir="$1"
-  valid_json "${output_dir}/contrastive_causal.json" \
-    && [[ -s "${output_dir}/contrastive_causal_summary.csv" ]]
+  valid_json "${output_dir}/contrastive_ablation.json" \
+    && [[ -s "${output_dir}/contrastive_ablation_summary.csv" ]]
 }
 
 validate_only() {
@@ -203,7 +203,7 @@ run_contrastive() {
   echo "Results: $results_dir"
   echo "Output: $output_dir"
 
-  if [[ "$FORCE" -eq 0 && -e "${output_dir}/contrastive_causal.json" ]]; then
+  if [[ "$FORCE" -eq 0 && -e "${output_dir}/contrastive_ablation.json" ]]; then
     if contrastive_complete "$output_dir"; then
       echo "Skip: existing complete contrastive output. Use --force to re-run."
       record_status "$case_id" "$job_id" "skipped" 0 "$(( $(date +%s) - started ))" "$log_file" "existing complete output"
@@ -220,7 +220,7 @@ run_contrastive() {
   require_dir "$results_dir" || { record_status "$case_id" "$job_id" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "required results directory not found"; return 1; }
 
   set +e
-  "$PYTHON_BIN" -m brainlike_eval.cli contrastive-causal \
+  "$PYTHON_BIN" -m brainlike_eval.cli contrastive-ablation \
     --config "$config" \
     --hidden-states-dir "$hidden_dir" \
     --results-dir "$results_dir" \
@@ -238,7 +238,7 @@ run_contrastive() {
     record_status "$case_id" "$job_id" "ok" 0 "$elapsed" "$log_file" "completed"
     return 0
   fi
-  record_status "$case_id" "$job_id" "failed" "$exit_code" "$elapsed" "$log_file" "contrastive-causal command failed"
+  record_status "$case_id" "$job_id" "failed" "$exit_code" "$elapsed" "$log_file" "contrastive-ablation command failed"
   return "$exit_code"
 }
 

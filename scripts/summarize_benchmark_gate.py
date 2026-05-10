@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Summarize benchmark-causal evidence for paper analyses.
+"""Summarize benchmark-ablation evidence for paper analyses.
 
 The summary separates three questions without making competence a veto on
 localized causal evidence:
@@ -34,7 +34,7 @@ DEFAULT_MIN_ACCURACY = {
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results-root", default="outputs/results")
-    parser.add_argument("--subdir", default="benchmark_validation_layer_unit")
+    parser.add_argument("--subdir", default="benchmark_ablation")
     parser.add_argument("--output-tsv", default="")
     parser.add_argument("--alpha", type=float, default=0.05)
     parser.add_argument("--support-alpha", type=float, default=0.10)
@@ -69,6 +69,7 @@ def main() -> None:
         "validated_effect",
         "random_n",
         "random_p_value",
+        "layer_unit_counts",
         "validation_scope",
         "exact_prompt_overlap",
         "raw_text_overlap",
@@ -100,7 +101,7 @@ def summarize_gate(
     support_alpha: float = 0.10,
 ) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    for summary_path in sorted(results_root.glob(f"*/{subdir}/benchmark_causal.json")):
+    for summary_path in sorted(results_root.glob(f"*/{subdir}/benchmark_ablation.json")):
         model = summary_path.parent.parent.name.replace("_n500_prontoqa_bigtom", "")
         payload = _load_json(summary_path)
         for domain, domain_result in payload.get("domains", {}).items():
@@ -158,6 +159,7 @@ def summarize_gate(
                     "validated_effect": validated_effect,
                     "random_n": random_n,
                     "random_p_value": random_p_value,
+                    "layer_unit_counts": json.dumps(best_row.get("layer_unit_counts", {}), sort_keys=True),
                     "validation_scope": audit.get("validation_scope", domain_result.get("validation_scope", "")),
                     "exact_prompt_overlap": int(audit.get("exact_prompt_overlap", best_row.get("exact_prompt_overlap", 0)) or 0),
                     "raw_text_overlap": int(audit.get("raw_text_overlap", best_row.get("raw_text_overlap", 0)) or 0),

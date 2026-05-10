@@ -1,5 +1,0 @@
-model,domain,sample_source,scoring,choice_normalization,n,correct,accuracy,status
-Qwen/Qwen2.5-7B-Instruct,language,benchmark,forced_choice,avg_logprob,100,81,0.81,ok
-Qwen/Qwen2.5-7B-Instruct,reasoning,benchmark,forced_choice,avg_logprob,100,67,0.67,ok
-Qwen/Qwen2.5-7B-Instruct,emotion,benchmark,forced_choice,avg_logprob,100,50,0.5,ok
-Qwen/Qwen2.5-7B-Instruct,tom,benchmark,forced_choice,avg_logprob,100,51,0.51,ok

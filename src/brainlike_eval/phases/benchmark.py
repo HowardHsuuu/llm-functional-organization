@@ -18,18 +18,15 @@ from brainlike_eval.evaluation import accepted_answers, evaluate_forced_choice_s
 from brainlike_eval.io import ensure_dir, save_json
 from brainlike_eval.phases.causal import (
     LayerUnitMeanAblation,
-    ResidualMeanAblation,
-    mean_values_by_layer,
     mean_values_by_layer_unit,
     normalize_layer_units,
     random_layer_units_like,
-    rank_dims,
     rank_layer_units,
 )
 from brainlike_eval.phases.localization import is_layer_unit_method
 
 
-def run_benchmark_causal_validation(
+def run_benchmark_ablation_validation(
     model,
     tokenizer,
     config: dict,
@@ -58,9 +55,10 @@ def run_benchmark_causal_validation(
     """
     domains = domains or CATEGORIES
     localizer_methods = localizer_methods or ["layer_unit_abs_t", "layer_unit_signed_t", "layer_unit_dim"]
+    _require_layer_unit_methods(localizer_methods)
     k_values = k_values or [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
     if n_random < 1:
-        raise ValueError("benchmark causal validation requires --n-random >= 1.")
+        raise ValueError("benchmark-ablation validation requires --n-random >= 1.")
     if score_metric not in {"mean_margin", "accuracy"}:
         raise ValueError(f"Unsupported score metric: {score_metric}")
 
@@ -74,7 +72,7 @@ def run_benchmark_causal_validation(
     localizer_samples = _load_requested_localizers(config, domains, debug=debug)
     out_dir = ensure_dir(output_dir)
     result: dict = {
-        "validation": "benchmark_causal",
+        "validation": "benchmark_ablation",
         "description": (
             "For each domain, select units from the localizer contrast, ablate "
             "them, and measure the drop in labeled benchmark performance relative "
@@ -116,12 +114,8 @@ def run_benchmark_causal_validation(
             "methods": {},
         }
         for method in localizer_methods:
-            if is_layer_unit_method(method):
-                order, scores = rank_layer_units(localizer_hs, domain, method=method)
-                max_k = order.shape[0]
-            else:
-                order, scores = rank_dims(localizer_hs, domain, layer=config["phase1"]["layer"], method=method)
-                max_k = width
+            order, scores = rank_layer_units(localizer_hs, domain, method=method)
+            max_k = order.shape[0]
             method_result = {
                 "score_summary": _score_summary(scores),
                 "sweep": {},
@@ -130,101 +124,31 @@ def run_benchmark_causal_validation(
                 if k > max_k:
                     continue
                 rng = np.random.RandomState(seed + 10_000 * _stable_domain_offset(domain) + k)
-                if is_layer_unit_method(method):
-                    units = normalize_layer_units(order[:k])
-                    row = _benchmark_layer_unit_ablation_row(
-                        model,
-                        tokenizer,
-                        domain,
-                        samples,
-                        analysis_hs,
-                        baseline=baseline,
-                        units=units,
-                        width=width,
-                        n_random=n_random,
-                        score_metric=score_metric,
-                        max_length=max_length,
-                        batch_size=batch_size,
-                        choice_normalization=choice_normalization,
-                        rng=rng,
-                    )
-                else:
-                    dims = order[:k].astype(int).tolist()
-                    row = _benchmark_dim_ablation_row(
-                        model,
-                        tokenizer,
-                        domain,
-                        samples,
-                        analysis_hs,
-                        baseline=baseline,
-                        dims=dims,
-                        width=width,
-                        n_random=n_random,
-                        score_metric=score_metric,
-                        max_length=max_length,
-                        batch_size=batch_size,
-                        choice_normalization=choice_normalization,
-                        rng=rng,
-                    )
+                units = normalize_layer_units(order[:k])
+                row = _benchmark_layer_unit_ablation_row(
+                    model,
+                    tokenizer,
+                    domain,
+                    samples,
+                    analysis_hs,
+                    baseline=baseline,
+                    units=units,
+                    width=width,
+                    n_random=n_random,
+                    score_metric=score_metric,
+                    max_length=max_length,
+                    batch_size=batch_size,
+                    choice_normalization=choice_normalization,
+                    rng=rng,
+                )
                 row["k"] = k
                 method_result["sweep"][str(k)] = row
             domain_result["methods"][method] = method_result
         result["domains"][domain] = domain_result
 
-    save_json(result, out_dir / "benchmark_causal.json")
-    _write_summary_csv(result, out_dir / "benchmark_causal_summary.csv")
+    save_json(result, out_dir / "benchmark_ablation.json")
+    _write_summary_csv(result, out_dir / "benchmark_ablation_summary.csv")
     return result
-
-
-def _benchmark_dim_ablation_row(
-    model,
-    tokenizer,
-    domain: str,
-    samples: list,
-    analysis_hs: dict[str, np.ndarray],
-    *,
-    baseline: dict,
-    dims: list[int],
-    width: int,
-    n_random: int,
-    score_metric: str,
-    max_length: int,
-    batch_size: int,
-    choice_normalization: str,
-    rng: np.random.RandomState,
-) -> dict:
-    means = mean_values_by_layer(analysis_hs, dims)
-    with ResidualMeanAblation(model, dims, means):
-        specific = evaluate_forced_choice_samples(
-            model,
-            tokenizer,
-            domain,
-            samples,
-            max_length=max_length,
-            batch_size=batch_size,
-            normalize=choice_normalization,
-        )
-    random_runs = []
-    random_drops = []
-    random_pool = np.asarray([idx for idx in range(width) if idx not in set(dims)], dtype=np.int64)
-    if random_pool.size < len(dims):
-        random_pool = np.arange(width, dtype=np.int64)
-    for _ in range(n_random):
-        random_dims = rng.choice(random_pool, len(dims), replace=False).astype(int).tolist()
-        random_means = mean_values_by_layer(analysis_hs, random_dims)
-        with ResidualMeanAblation(model, random_dims, random_means):
-            random_result = evaluate_forced_choice_samples(
-                model,
-                tokenizer,
-                domain,
-                samples,
-                max_length=max_length,
-                batch_size=batch_size,
-                normalize=choice_normalization,
-            )
-        random_runs.append(random_result)
-        random_drops.append(_drop(baseline, random_result, score_metric))
-    return _benchmark_row_payload(baseline, specific, random_runs, random_drops, score_metric)
 
 
 def _benchmark_layer_unit_ablation_row(
@@ -471,6 +395,15 @@ def _score_summary(scores: np.ndarray) -> dict:
 
 def _stable_domain_offset(domain: str) -> int:
     return {name: idx + 1 for idx, name in enumerate(CATEGORIES)}[domain]
+
+
+def _require_layer_unit_methods(methods: list[str]) -> None:
+    bad = [method for method in methods if not is_layer_unit_method(method)]
+    if bad:
+        raise ValueError(
+            "benchmark-ablation validation only supports final all-layer layer-unit localizers. "
+            f"Unsupported method(s): {', '.join(bad)}."
+        )
 
 
 def _write_summary_csv(result: dict, path: Path) -> None:

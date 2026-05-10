@@ -4,10 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
-PHASES="all"
 DEBUG=0
 SKIP_DOWNLOAD=0
-SKIP_EXTRACTION=0
 WITH_RANDOM=0
 WITH_COMPONENTS=0
 WITH_DIRECTIONS=0
@@ -16,7 +14,6 @@ COMPONENTS="residual,attention_head,attention_output,mlp_gate,mlp_intermediate"
 COMPONENT_K_PERCENTS="1.0,5.0,10.0"
 COMPONENT_SKIP_ABLATION=0
 DIRECTION_METHODS="dim,mean_diff"
-PHASE4_LOCALIZERS="t_test"
 OUTPUTS_DIR=""
 STATUS_FILE=""
 MODELS=()
@@ -25,14 +22,17 @@ usage() {
   cat <<'USAGE'
 Usage: ./reproduce.sh [options]
 
-Runs the canonical project pipeline for one or more model configs.
+Prepares stimuli and cached hidden states for one or more model configs.
+Paper validation and organization analyses are run explicitly from those cached
+hidden states with benchmark-ablation, benchmark-specificity, benchmark-steering,
+and the figure-generation scripts.
 
 Default:
   ./reproduce.sh
-  Runs LLaMA-3.2-1B trained model, phases phase0-phase4.
+  Extracts hidden states for the LLaMA-3.2-1B trained model.
 
 Reviewer smoke test:
-  ./reproduce.sh --debug --skip-extraction
+  ./reproduce.sh --debug --skip-download
 
 Paper-scale RTX 5090 run:
   ./reproduce.sh --paper-5090
@@ -42,12 +42,10 @@ Options:
   --model-suite PATH        Read model config paths from a newline-delimited file.
   --paper-5090              Run the Qwen/LLaMA/Gemma base+instruct suite for RTX 5090.
   --all-models              Run all configs under configs/models.
-  --phases LIST             all, or comma list such as phase0,phase1,phase2,phase3,phase4.
   --debug                   Use debug sample counts from config.
   --with-random             Also run architecture-matched random-init baseline.
   --with-directions         Save DIM and mean-difference direction artifacts.
   --direction-methods LIST  Direction methods for --with-directions.
-  --phase4-localizers LIST  Localizer methods for causal validation, e.g. t_test,dim.
   --with-components         Also run component-level localization/ablation.
   --component-localize-only With --with-components, skip component ablation.
   --components LIST         Component list for --with-components.
@@ -56,7 +54,6 @@ Options:
   --fail-fast               Stop after the first failed model.
   --status-file PATH        TSV status file. Default: outputs/logs/reproduce/status.tsv.
   --skip-download           Do not run download_stimuli.sh first.
-  --skip-extraction         Reuse hidden states already in outputs/hidden_states.
   --outputs-dir PATH        Override config paths.outputs_dir.
   -h, --help                Show this message.
 USAGE
@@ -92,7 +89,6 @@ while [[ $# -gt 0 ]]; do
       add_model_suite "configs/model_suites/paper_5090.txt"
       WITH_DIRECTIONS=1
       WITH_COMPONENTS=1
-      PHASE4_LOCALIZERS="t_test,dim"
       CONTINUE_ON_ERROR=1
       shift
       ;;
@@ -100,10 +96,6 @@ while [[ $# -gt 0 ]]; do
       mapfile -t MODELS < <(find "$ROOT/configs/models" -maxdepth 1 -name '*.yaml' | sort)
       CONTINUE_ON_ERROR=1
       shift
-      ;;
-    --phases)
-      PHASES="$2"
-      shift 2
       ;;
     --debug)
       DEBUG=1
@@ -119,10 +111,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     --direction-methods)
       DIRECTION_METHODS="$2"
-      shift 2
-      ;;
-    --phase4-localizers)
-      PHASE4_LOCALIZERS="$2"
       shift 2
       ;;
     --with-components)
@@ -155,10 +143,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-download)
       SKIP_DOWNLOAD=1
-      shift
-      ;;
-    --skip-extraction)
-      SKIP_EXTRACTION=1
       shift
       ;;
     --outputs-dir)
@@ -231,24 +215,12 @@ except Exception:
 PY
 }
 
-summarize_if_present() {
-  local results_dir="$1"
-  if [[ -f "$results_dir/manifest.json" ]]; then
-    PYTHONPATH="$ROOT/src" python -m brainlike_eval.cli summarize \
-      --results-dir "$results_dir" \
-      --json "$results_dir/summary.json"
-  fi
-}
-
 run_one() {
   local config="$1"
   local random_flag="$2"
-  local args=(run --config "$config" --phases "$PHASES" --phase4-localizers "$PHASE4_LOCALIZERS")
+  local args=(extract --config "$config")
   if [[ "$DEBUG" -eq 1 ]]; then
     args+=(--debug)
-  fi
-  if [[ "$SKIP_EXTRACTION" -eq 1 ]]; then
-    args+=(--skip-extraction)
   fi
   if [[ -n "$OUTPUTS_DIR" ]]; then
     args+=(--outputs-dir "$OUTPUTS_DIR")
@@ -290,7 +262,6 @@ run_one() {
     PYTHONPATH="$ROOT/src" python -m brainlike_eval.cli "${comp_args[@]}"
   fi
 
-  summarize_if_present "$results_dir"
 }
 
 run_logged() {

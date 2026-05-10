@@ -7,13 +7,26 @@ domains: language, reasoning / Multiple Demand, theory of mind, and emotion.
 
 ## Pipeline
 
-- `phase0`: prepare localizer and analysis stimuli, optionally extract hidden states.
-- `phase1`: contrast-based localization with top-k selection by Welch `|t|`,
-  plus a parallel DIM (`|mean_target - mean_control|`) mask.
-- `phase2`: representation geometry, primarily compactness and CKA.
-- `phase3`: functional connectivity and graph topology.
-- `phase4`: causal validation, including ablation sweeps, steering, and sigma/IC
-  cross-task dissociation analysis.
+The paper pipeline is organized around cached hidden states:
+
+1. Prepare stimuli and extract hidden states with `brainlike-eval extract` or
+   `./reproduce.sh`.
+2. Localize candidate substrates from the cached localizer arrays and validate
+   them with explicit causal endpoints.
+3. Run organization analyses from the causally selected substrates: overlap,
+   layer profile, CKA geometry, RSA-style domain separation, coactivation
+   topology, specificity outputs, and paper figures.
+
+Final validation endpoints all use all-layer layer-unit localizers:
+
+- `brainlike-eval benchmark-ablation`: target-domain benchmark ablation versus
+  random controls.
+- `brainlike-eval benchmark-specificity`: ablate one domain substrate and score
+  all benchmark domains.
+- `brainlike-eval benchmark-steering`: steer localizer directions and score all
+  benchmark domains.
+- `brainlike-eval loss-ablation`, `contrastive-ablation`, and `loss-steering`:
+  loss/contrastive diagnostics on held-out localizer or analysis stimuli.
 
 Historical one-off analyses are intentionally not included here. This repo is the clean run path.
 
@@ -29,51 +42,41 @@ Download the local stimuli:
 ./download_stimuli.sh
 ```
 
-Run the canonical pipeline:
+Run the framework path for one model:
 
 ```bash
-./reproduce.sh --model configs/models/llama32_1b.yaml
+brainlike-eval framework \
+  --config configs/models/llama32_1b.yaml \
+  --localizer-methods layer_unit_abs_t \
+  --validations target,specificity,steering
 ```
 
-Generate figures from a completed run:
+This command extracts hidden states if needed, skips cached intermediates that
+already exist, and writes validation outputs under
+`outputs/results/{run_tag}/framework_layer_unit_abs_t/`. Use `--force-extract`
+to refresh hidden states and `--rerun-existing` to refresh validation outputs.
+It also writes post-validation organization metrics under
+`outputs/results/{run_tag}/framework_layer_unit_abs_t/organization/`.
+
+Extract hidden states only:
 
 ```bash
-brainlike-eval plot \
-  --results-dir outputs/results/Llama-3.2-1B_n500_prontoqa_bigtom \
-  --figures-dir outputs/figures/Llama-3.2-1B_n500_prontoqa_bigtom \
-  --hidden-states-dir outputs/hidden_states/Llama-3.2-1B_n500_prontoqa_bigtom
+brainlike-eval extract --config configs/models/llama32_1b.yaml
 ```
 
-Generate aggregate figures across completed Qwen runs:
+Generate the paper figure set from completed validation results:
 
 ```bash
-brainlike-eval plot-aggregate \
-  --results-root outputs/results \
-  --figures-dir outputs/figures/aggregate_qwen \
-  --model-prefix Qwen2.5 \
-  --require-dim
-```
-
-Aggregate causal figures use domain-adaptive `k*`, selected separately for each
-model/domain/localizer by the strongest target effect above matched random
-ablation. Specialization/IC is then reported at that same `k*`.
-
-For an existing run, regenerate the validated substrate artifact without rerunning
-the model:
-
-```bash
-brainlike-eval substrates \
-  --results-dir outputs/results/Llama-3.2-1B_n500_prontoqa_bigtom \
-  --hidden-states-dir outputs/hidden_states/Llama-3.2-1B_n500_prontoqa_bigtom
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python scripts/make_paper_figures.py
 ```
 
 For a quick smoke run against already cached hidden states:
 
 ```bash
-./reproduce.sh --debug --skip-download --skip-extraction
+./reproduce.sh --debug --skip-download
 ```
 
-For the trained/random pair used during development:
+For a trained/random hidden-state pair:
 
 ```bash
 ./reproduce.sh \
@@ -81,23 +84,21 @@ For the trained/random pair used during development:
   --with-random
 ```
 
-For the full model matrix:
+For the full hidden-state matrix:
 
 ```bash
 ./reproduce.sh --all-models --with-random
 ```
 
-For the paper-scale RTX 5090 matrix:
+For the paper-scale RTX 5090 hidden-state matrix:
 
 ```bash
 ./reproduce.sh --paper-5090
 ```
 
 This runs Qwen2.5, LLaMA, and Gemma base/instruct configs from
-`configs/model_suites/paper_5090.txt`, saves DIM/mean-difference direction
-artifacts, runs residual-stream causal validation with both `t_test` and `dim`
-localizers, runs component-level localization/ablation, and continues to the
-next model if one checkpoint fails or runs out of memory.
+`configs/model_suites/paper_5090.txt`, saves hidden-state artifacts, and
+continues to the next model if one checkpoint fails or runs out of memory.
 
 Add component-level extensions when needed:
 
@@ -108,20 +109,95 @@ Add component-level extensions when needed:
   --component-localize-only
 ```
 
-The equivalent direct CLI call is:
+The same validation endpoints can also be run manually from cached hidden
+states. Target-domain benchmark ablation validation:
 
 ```bash
-brainlike-eval run --config configs/models/llama31_8b.yaml --phases all
+brainlike-eval benchmark-ablation \
+  --config configs/models/qwen25_3b_instruct.yaml \
+  --hidden-states-dir outputs/hidden_states/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
+  --results-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
+  --output-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom/benchmark_ablation \
+  --domains language,reasoning,emotion,tom \
+  --localizer-methods layer_unit_abs_t,layer_unit_signed_t,layer_unit_dim \
+  --k-values 10,50,100,200,500 \
+  --n-random 20 \
+  --max-eval-samples 100 \
+  --max-length 1024 \
+  --choice-normalization avg_logprob
 ```
 
-Run only the paper-critical causal stage from cached hidden states:
+Run the matching all-layer layer-unit steering diagnostic:
 
 ```bash
-brainlike-eval causal \
-  --config configs/models/llama31_8b.yaml \
-  --run-tag Llama-3.1-8B_n500 \
-  --experiments ablation,steering,probe,directional,caa,counterfactual \
-  --localizer-methods t_test,dim
+brainlike-eval loss-steering \
+  --config configs/models/qwen25_3b_instruct.yaml \
+  --hidden-states-dir outputs/hidden_states/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
+  --results-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
+  --output-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom/loss_steering \
+  --domains language,reasoning,emotion,tom \
+  --localizer-methods layer_unit_abs_t \
+  --k-values 10,50,100,200,500 \
+  --alphas=-2,-1,-0.5,0,0.5,1,2 \
+  --max-eval-samples 100 \
+  --max-length 1024
+```
+
+Run cross-domain benchmark specificity for a selected localizer family. This is
+the analysis that distinguishes target-over-random enrichment from functional
+dissociation: it ablates a domain substrate and evaluates all four benchmark
+domains.
+
+```bash
+brainlike-eval benchmark-specificity \
+  --config configs/models/qwen25_3b_instruct.yaml \
+  --hidden-states-dir outputs/hidden_states/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
+  --results-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
+  --output-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom/benchmark_specificity_abs_t \
+  --domains language,reasoning,emotion,tom \
+  --localizer-methods layer_unit_abs_t \
+  --k-values 10,50,100,200,500 \
+  --max-eval-samples 100 \
+  --max-length 1024 \
+  --choice-normalization avg_logprob
+```
+
+Add a cheap layer-matched random sanity check by evaluating random ablations on
+the ablated domain only:
+
+```bash
+brainlike-eval benchmark-specificity \
+  --config configs/models/qwen25_3b_instruct.yaml \
+  --hidden-states-dir outputs/hidden_states/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
+  --results-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
+  --output-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom/benchmark_specificity_abs_t_random_target \
+  --domains language,reasoning,emotion,tom \
+  --localizer-methods layer_unit_abs_t \
+  --k-values 10,50,100,200,500 \
+  --n-random 2 \
+  --random-control target \
+  --max-eval-samples 100 \
+  --max-length 1024
+```
+
+Run signed steering directly on labeled benchmarks. `benchmark-steering`
+complements the loss-based `loss-steering` endpoint by reporting benchmark
+score deltas, absolute controllability, benchmark drops, and cross-domain
+specificity under each alpha.
+
+```bash
+brainlike-eval benchmark-steering \
+  --config configs/models/qwen25_3b_instruct.yaml \
+  --hidden-states-dir outputs/hidden_states/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
+  --results-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
+  --output-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom/benchmark_steering_abs_t_cheap \
+  --domains language,reasoning,emotion,tom \
+  --localizer-methods layer_unit_abs_t \
+  --k-values 10,50,100,200,500 \
+  --alphas=-1,0,1 \
+  --max-eval-samples 40 \
+  --max-length 1024 \
+  --choice-normalization avg_logprob
 ```
 
 Required local data:
@@ -239,8 +315,7 @@ mkdir -p outputs/logs/manual
 ./reproduce.sh \
   --debug \
   --model configs/models/llama32_1b.yaml \
-  --phases phase0,phase1 \
-  2>&1 | tee outputs/logs/manual/llama32_1b_phase01_debug.log
+  2>&1 | tee outputs/logs/manual/llama32_1b_extract_debug.log
 ```
 
 Monitor GPU memory from another tmux pane or SSH session:
@@ -249,15 +324,14 @@ Monitor GPU memory from another tmux pane or SSH session:
 watch -n 5 nvidia-smi
 ```
 
-After the smoke test passes, run the 1B pipeline:
+After the smoke test passes, extract the full 1B hidden states:
 
 ```bash
 ./reproduce.sh \
-  --model configs/models/llama32_1b.yaml \
-  --phases phase0,phase1,phase2,phase3,phase4
+  --model configs/models/llama32_1b.yaml
 ```
 
-Run the full paper-scale matrix after the 1B smoke test passes:
+Run the full paper-scale hidden-state matrix after the 1B smoke test passes:
 
 ```bash
 ./reproduce.sh --paper-5090
@@ -283,13 +357,13 @@ and keeps going after OOM or gated-model failures. Qwen2.5 does not provide a
    ./download_stimuli.sh
    ```
 
-3. Run the default model:
+3. Extract hidden states for the default model:
 
    ```bash
    ./reproduce.sh --model configs/models/llama32_1b.yaml
    ```
 
-4. Run a paper-scale trained/random comparison:
+4. Extract a trained/random hidden-state pair:
 
    ```bash
    ./reproduce.sh --model configs/models/llama31_8b.yaml --with-random
@@ -299,43 +373,21 @@ and keeps going after OOM or gated-model failures. Qwen2.5 does not provide a
 
    ```text
    outputs/results/{run_tag}/manifest.json
-   outputs/results/{run_tag}/phase0_data.json
-   outputs/results/{run_tag}/phase1_localization.json
-   outputs/results/{run_tag}/phase1_localization_artifacts.npz
-   outputs/results/{run_tag}/phase2_geometry.json
-   outputs/results/{run_tag}/phase3_connectivity.json
-   outputs/results/{run_tag}/phase3_topology.json
-   outputs/results/{run_tag}/directional_localization.json
-   outputs/results/{run_tag}/directional_localization.npz
-   outputs/results/{run_tag}/causal_validation/exp1_sweep.json
-   outputs/results/{run_tag}/causal_validation/cross_task_matrix.json
-   outputs/results/{run_tag}/causal_validation_dim/exp1_sweep.json
-   outputs/results/{run_tag}/component_localization/component_localization.json
-   outputs/results/{run_tag}/component_localization/component_control_means.npz
-   outputs/figures/{run_tag}/fig*.png
+   outputs/hidden_states/{run_tag}/*_hidden_states.npy
+   outputs/results/{run_tag}/benchmark_ablation/benchmark_ablation.json
+   outputs/results/{run_tag}/benchmark_specificity*/benchmark_specificity.json
+   outputs/results/{run_tag}/benchmark_steering*/benchmark_steering.json
+   paper/figures/*.png
    ```
 
 6. Regenerate paper-style figures:
 
    ```bash
-   brainlike-eval plot \
-     --results-dir outputs/results/{run_tag} \
-     --figures-dir outputs/figures/{run_tag} \
-     --hidden-states-dir outputs/hidden_states/{run_tag}
+   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python scripts/make_paper_figures.py
    ```
 
-7. Generate cross-model aggregate figures:
-
-   ```bash
-   brainlike-eval plot-aggregate \
-     --results-root outputs/results \
-     --figures-dir outputs/figures/aggregate_qwen \
-     --model-prefix Qwen2.5 \
-     --require-dim
-   ```
-
-The migration status against the original codebase and paper is tracked in
-`docs/migration_audit.md`.
+The current pipeline is intentionally narrow: hidden-state extraction,
+validation, organization analysis, and figure generation.
 
 ## Reasoning Analysis
 
@@ -348,7 +400,7 @@ data:
 ```
 
 This is intended to reduce the language-comprehension confound in ARC-Challenge.
-ARC remains available as a legacy appendix baseline by setting:
+ARC remains available as an explicit comparison by setting:
 
 ```yaml
 data:
@@ -360,7 +412,7 @@ paths:
 
 The default output tag includes the analysis suffix, for example
 `Llama-3.2-1B_n500_prontoqa_bigtom`, so ProntoQA/BigToM hidden states do not
-overwrite older ARC/remote-ToM runs.
+overwrite ARC/remote-ToM comparison runs.
 
 ## ToM Analysis
 
@@ -373,7 +425,7 @@ data:
     analysis_dataset: bigtom
 ```
 
-The older ExploreToM + SocialIQA loader remains available as a legacy baseline:
+ExploreToM + SocialIQA remains available as an explicit comparison:
 
 ```yaml
 data:
@@ -389,7 +441,7 @@ ToM analysis closer to belief-tracking rather than broad social commonsense.
 
 ## Extensions
 
-Directional localizers and interventions:
+Directional localizers for diagnostics:
 
 ```bash
 brainlike-eval directions \
@@ -399,42 +451,12 @@ brainlike-eval directions \
 ```
 
 This writes both a JSON summary and `directional_localization.npz` for faster
-downstream steering/evaluation reuse.
+downstream analysis reuse.
 
-Robustness analyses:
-
-```bash
-brainlike-eval robustness \
-  --hidden-states-dir outputs/hidden_states/{run_tag} \
-  --results-dir outputs/results/{run_tag}
-```
-
-Phase 3 also writes an RSA control:
-
-```text
-outputs/results/{run_tag}/phase3_rsa.json
-outputs/figures/{run_tag}/fig_phase3_rsa.png
-```
-
-This RSA uses analysis samples rather than localizer-selected dimensions, giving
-a less circular check of whether same-domain samples form coherent
-representational clusters.
-
-Summarize a completed run:
+Mean-pooling comparison uses extraction with a pooling override:
 
 ```bash
-brainlike-eval summarize \
-  --results-dir outputs/results/{run_tag}
-```
-
-This prints Phase 1 t-test and DIM peaks, CKA, compactness, RSA, ablation
-self-vs-random deltas, and interaction contrasts. Add `--json summary.json` to
-save the parsed summary.
-
-Mean-pooling robustness uses the same pipeline with a pooling override:
-
-```bash
-brainlike-eval run \
+brainlike-eval extract \
   --config configs/models/llama32_1b.yaml \
   --pooling mean
 ```
@@ -459,7 +481,7 @@ official Tak et al. enVENT / crowd-enVENT CSVs from
 `hidden_emo_text` vignettes from `enVent_gen_Data.csv` under two task prompts:
 emotion inference as the target condition and first-word prediction as the
 isomorphic control condition. This keeps lexical stimuli fixed and removes the
-old synthetic appraisal generator from the canonical path.
+synthetic appraisal generator from the canonical path.
 
 GoEmotions remains available as a weak baseline via
 `--emotion-localizer goemotions`, but it is not the preferred localizer for
@@ -477,5 +499,6 @@ outputs/
   logs/{run_tag}/
 ```
 
-The results folder includes a `manifest.json` and one JSON file per phase. Hidden states are
+The results folder includes a `manifest.json` and validation outputs such as `benchmark_ablation.json`,
+`benchmark_specificity.json`, and `benchmark_steering.json`. Hidden states are
 stored as NumPy arrays with matching metadata JSON.

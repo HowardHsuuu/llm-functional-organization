@@ -184,9 +184,9 @@ run_competence() {
         record_status "$config" "$tag" "skipped" 0 "$(( $(date +%s) - started ))" "$log_file" "existing valid output"
         return 0
       fi
-      echo "Existing competence output uses different or legacy source/scoring: $out_json" >&2
+      echo "Existing competence output uses a different source/scoring configuration: $out_json" >&2
       echo "Use --force to replace it with sample_source=$SAMPLE_SOURCE scoring=$SCORING normalization=$CHOICE_NORMALIZATION." >&2
-      record_status "$config" "$tag" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "existing output uses different or legacy source/scoring"
+      record_status "$config" "$tag" "failed" 1 "$(( $(date +%s) - started ))" "$log_file" "existing output uses different source/scoring"
       return 1
     fi
     echo "Existing competence output is non-empty but not valid JSON: $out_json" >&2

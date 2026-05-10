@@ -17,18 +17,15 @@ from brainlike_eval.evaluation import average_loss
 from brainlike_eval.io import ensure_dir, save_json
 from brainlike_eval.phases.causal import (
     LayerUnitMeanAblation,
-    ResidualMeanAblation,
-    mean_values_by_layer,
     mean_values_by_layer_unit,
     normalize_layer_units,
     random_layer_units_like,
-    rank_dims,
     rank_layer_units,
 )
 from brainlike_eval.phases.localization import is_layer_unit_method
 
 
-def run_contrastive_causal_validation(
+def run_contrastive_ablation_validation(
     model,
     tokenizer,
     config: dict,
@@ -49,8 +46,8 @@ def run_contrastive_causal_validation(
 ) -> dict:
     """Validate whether a localized subset damages target more than control stimuli.
 
-    Standard phase-4 validation asks whether ablating a domain-localized subset
-    increases that domain's analysis-set loss relative to random ablations. For
+    Benchmark-ablation validation asks whether ablating a domain-localized subset
+    changes downstream benchmark behavior relative to random ablations. For
     localizer-style claims, especially language, the closer diagnostic is
     contrastive: does the same subset damage the localizer target condition more
     than the matched control condition? This function uses a held-out split of
@@ -59,6 +56,12 @@ def run_contrastive_causal_validation(
 
     domains = domains or CATEGORIES
     localizer_methods = localizer_methods or ["layer_unit_abs_t", "layer_unit_signed_t", "layer_unit_dim"]
+    bad_methods = [method for method in localizer_methods if not is_layer_unit_method(method)]
+    if bad_methods:
+        raise ValueError(
+            "contrastive-ablation validation only supports final all-layer layer-unit localizers. "
+            f"Unsupported method(s): {', '.join(bad_methods)}."
+        )
     k_values = k_values or [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
     _validate_fraction(heldout_fraction)
     n_layers = next(iter(analysis_hs.values())).shape[1]
@@ -70,13 +73,12 @@ def run_contrastive_causal_validation(
     localizer_samples = _load_requested_localizers(config, domains, debug=debug)
     out_dir = ensure_dir(output_dir)
     result: dict = {
-        "validation": "contrastive_causal",
+        "validation": "contrastive_ablation",
         "description": (
-            "For each domain, select dimensions or layer-specific units from one "
-            "split of the target/control localizer contrast, then ablate them while "
-            "measuring held-out target loss increase minus held-out control loss "
-            "increase. Positive values mean target stimuli are more affected than "
-            "matched controls."
+            "For each domain, select all-layer layer-units from one split of the "
+            "target/control localizer contrast, then ablate them while measuring "
+            "held-out target loss increase minus held-out control loss increase. "
+            "Positive values mean target stimuli are more affected than matched controls."
         ),
         "localizer_methods": localizer_methods,
         "k_values": k_values,
@@ -144,12 +146,8 @@ def run_contrastive_causal_validation(
             "methods": {},
         }
         for method in localizer_methods:
-            if is_layer_unit_method(method):
-                order, scores = rank_layer_units(split_hs, domain, method=method)
-                max_k = order.shape[0]
-            else:
-                order, scores = rank_dims(split_hs, domain, layer=config["phase1"]["layer"], method=method)
-                max_k = width
+            order, scores = rank_layer_units(split_hs, domain, method=method)
+            max_k = order.shape[0]
             method_result = {
                 "score_summary": _score_summary(scores, method),
                 "sweep": {},
@@ -158,120 +156,30 @@ def run_contrastive_causal_validation(
                 if k > max_k:
                     continue
                 rng = np.random.RandomState(seed + 10_000 * _stable_domain_offset(domain) + k)
-                if is_layer_unit_method(method):
-                    units = normalize_layer_units(order[:k])
-                    row = _contrastive_layer_unit_ablation_row(
-                        model,
-                        tokenizer,
-                        analysis_hs,
-                        target_eval_texts,
-                        control_eval_texts,
-                        target_baseline=target_baseline,
-                        control_baseline=control_baseline,
-                        units=units,
-                        width=width,
-                        n_random=n_random,
-                        max_length=max_length,
-                        batch_size=batch_size,
-                        rng=rng,
-                    )
-                else:
-                    dims = order[:k].astype(int).tolist()
-                    row = _contrastive_ablation_row(
-                        model,
-                        tokenizer,
-                        analysis_hs,
-                        target_eval_texts,
-                        control_eval_texts,
-                        target_baseline=target_baseline,
-                        control_baseline=control_baseline,
-                        dims=dims,
-                        width=width,
-                        n_random=n_random,
-                        max_length=max_length,
-                        batch_size=batch_size,
-                        rng=rng,
-                    )
+                units = normalize_layer_units(order[:k])
+                row = _contrastive_layer_unit_ablation_row(
+                    model,
+                    tokenizer,
+                    analysis_hs,
+                    target_eval_texts,
+                    control_eval_texts,
+                    target_baseline=target_baseline,
+                    control_baseline=control_baseline,
+                    units=units,
+                    width=width,
+                    n_random=n_random,
+                    max_length=max_length,
+                    batch_size=batch_size,
+                    rng=rng,
+                )
                 row["k"] = k
                 method_result["sweep"][str(k)] = row
             domain_result["methods"][method] = method_result
         result["domains"][domain] = domain_result
 
-    save_json(result, out_dir / "contrastive_causal.json")
-    _write_summary_csv(result, out_dir / "contrastive_causal_summary.csv")
+    save_json(result, out_dir / "contrastive_ablation.json")
+    _write_summary_csv(result, out_dir / "contrastive_ablation_summary.csv")
     return result
-
-
-def _contrastive_ablation_row(
-    model,
-    tokenizer,
-    analysis_hs: dict[str, np.ndarray],
-    target_texts: list[str],
-    control_texts: list[str],
-    *,
-    target_baseline: float,
-    control_baseline: float,
-    dims: list[int],
-    width: int,
-    n_random: int,
-    max_length: int,
-    batch_size: int,
-    rng: np.random.RandomState,
-) -> dict:
-    means = mean_values_by_layer(analysis_hs, dims)
-    with ResidualMeanAblation(model, dims, means):
-        target_loss = average_loss(model, tokenizer, target_texts, max_length=max_length, batch_size=batch_size)
-        control_loss = average_loss(model, tokenizer, control_texts, max_length=max_length, batch_size=batch_size)
-    target_delta = target_loss - target_baseline
-    control_delta = control_loss - control_baseline
-    contrast_effect = target_delta - control_delta
-
-    random_runs = []
-    random_contrasts = []
-    for _ in range(n_random):
-        random_dims = rng.choice(width, len(dims), replace=False).astype(int).tolist()
-        random_means = mean_values_by_layer(analysis_hs, random_dims)
-        with ResidualMeanAblation(model, random_dims, random_means):
-            random_target_loss = average_loss(
-                model,
-                tokenizer,
-                target_texts,
-                max_length=max_length,
-                batch_size=batch_size,
-            )
-            random_control_loss = average_loss(
-                model,
-                tokenizer,
-                control_texts,
-                max_length=max_length,
-                batch_size=batch_size,
-            )
-        random_target_delta = random_target_loss - target_baseline
-        random_control_delta = random_control_loss - control_baseline
-        random_contrast = random_target_delta - random_control_delta
-        random_contrasts.append(random_contrast)
-        random_runs.append(
-            {
-                "target_loss": random_target_loss,
-                "control_loss": random_control_loss,
-                "target_delta": random_target_delta,
-                "control_delta": random_control_delta,
-                "contrast_effect": random_contrast,
-            }
-        )
-    random_mean = float(np.mean(random_contrasts)) if random_contrasts else 0.0
-    random_std = float(np.std(random_contrasts)) if random_contrasts else 0.0
-    return {
-        "target_loss": target_loss,
-        "control_loss": control_loss,
-        "target_delta": target_delta,
-        "control_delta": control_delta,
-        "contrast_effect": contrast_effect,
-        "random_contrast_mean": random_mean,
-        "random_contrast_std": random_std,
-        "contrast_minus_random": contrast_effect - random_mean,
-        "random_runs": random_runs,
-    }
 
 
 def _contrastive_layer_unit_ablation_row(
