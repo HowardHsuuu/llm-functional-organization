@@ -1,5 +1,3 @@
-import json
-
 import numpy as np
 import pytest
 import torch
@@ -8,14 +6,12 @@ from brainlike_eval.cli import (
     _framework_validation_names,
     _hidden_state_cache_complete,
     _selected_k_map,
-    _write_selected_benchmark_ablation,
 )
 from brainlike_eval.models.hidden_states import (
     TextProcessorAdapter,
     infer_model_loader,
     load_model_and_tokenizer,
 )
-from brainlike_eval.phases.benchmark import _benchmark_row_payload
 from brainlike_eval.phases.benchmark_steering import (
     _steering_specificity_metrics,
     run_benchmark_steering_validation,
@@ -32,19 +28,15 @@ from brainlike_eval.phases.causal import (
     run_ablation_sweep,
     steering_values_by_layer_unit,
 )
-from brainlike_eval.phases.contrastive import _split_localizer_indices
-from brainlike_eval.phases.organization import _select_domain_substrates, run_organization_analysis
-from brainlike_eval.phases.loss_steering import run_loss_steering_validation
+from brainlike_eval.phases.organization import run_organization_analysis
 
 
 def test_framework_validation_aliases_are_canonical():
-    assert _framework_validation_names("target,specificity,steering") == [
-        "benchmark-ablation",
+    assert _framework_validation_names("specificity,steering") == [
         "benchmark-specificity",
         "benchmark-steering",
     ]
-    assert _framework_validation_names("benchmark-ablation,dissociation") == [
-        "benchmark-ablation",
+    assert _framework_validation_names("dissociation") == [
         "benchmark-specificity",
     ]
 
@@ -52,7 +44,7 @@ def test_framework_validation_aliases_are_canonical():
 def test_framework_default_steps_include_post_validation_organization():
     from brainlike_eval.cli import _framework_steps
 
-    assert _framework_steps(None) == ["hidden-states", "validation", "organization"]
+    assert _framework_steps(None) == ["hidden-states", "validation"]
     assert _framework_steps("all") == ["hidden-states", "validation", "organization"]
     assert _framework_steps("extract,analysis") == ["hidden-states", "organization"]
 
@@ -66,35 +58,6 @@ def test_hidden_state_cache_complete_requires_localizers_and_analysis(tmp_path):
     assert _hidden_state_cache_complete(tmp_path, domains)
     (tmp_path / "reasoning_hidden_states.npy").unlink()
     assert not _hidden_state_cache_complete(tmp_path, domains)
-
-
-def test_organization_selects_best_validated_substrate_after_causal():
-    payload = {
-        "domains": {
-            "language": {
-                "methods": {
-                    "layer_unit_abs_t": {
-                        "sweep": {
-                            "10": {"validated_effect": 0.1, "random_p_value": 0.1, "specific_drop": 0.2},
-                            "50": {"validated_effect": 0.4, "random_p_value": 0.2, "specific_drop": 0.5},
-                        }
-                    },
-                    "layer_unit_dim": {
-                        "sweep": {
-                            "10": {"validated_effect": 0.3, "random_p_value": 0.01, "specific_drop": 0.4},
-                        }
-                    },
-                }
-            }
-        }
-    }
-    selected = _select_domain_substrates(
-        payload,
-        domains=["language"],
-        localizer_methods=["layer_unit_abs_t", "layer_unit_dim"],
-    )
-    assert selected["language"]["method"] == "layer_unit_abs_t"
-    assert selected["language"]["k"] == 50
 
 
 def test_organization_analysis_runs_post_causal_metrics(tmp_path):
@@ -120,78 +83,24 @@ def test_organization_analysis_runs_post_causal_metrics(tmp_path):
         "language": np.random.RandomState(0).normal(size=(6, 2, 3)).astype(np.float32),
         "reasoning": np.random.RandomState(1).normal(size=(6, 2, 3)).astype(np.float32),
     }
-    benchmark = {
-        "domains": {
-            domain: {
-                "methods": {
-                    "layer_unit_abs_t": {
-                        "sweep": {
-                            "1": {
-                                "validated_effect": 1.0,
-                                "random_p_value": 0.05,
-                                "specific_drop": 1.0,
-                                "random_drop_mean": 0.0,
-                            }
-                        }
-                    }
-                }
-            }
-            for domain in ["language", "reasoning"]
-        }
-    }
-    benchmark_path = tmp_path / "benchmark_ablation.json"
-    benchmark_path.write_text(json.dumps(benchmark), encoding="utf-8")
-
     result = run_organization_analysis(
         localizer_hs,
         analysis_hs,
-        benchmark_path,
         tmp_path / "organization",
         domains=["language", "reasoning"],
         localizer_methods=["layer_unit_abs_t"],
-        skip_topology=True,
+        selected_k={"language": 1, "reasoning": 1},
     )
 
     assert result["analysis"] == "organization"
     assert result["substrates"]["language"]["n_units"] == 1
     assert result["geometry"]["substrate_union_domain_rsa"]["status"] == "ok"
-    assert result["coactivation"]["n_nodes"] == 2
-    assert result["topology"]["status"] == "skipped"
     assert (tmp_path / "organization" / "organization_analysis.json").exists()
 
 
-def test_selected_k_override_filters_benchmark_ablation_payload(tmp_path):
-    payload = {
-        "domains": {
-            domain: {
-                "methods": {
-                    "layer_unit_abs_t": {
-                        "sweep": {
-                            "10": {"validated_effect": 0.1, "specific_drop": 0.1},
-                            "50": {"validated_effect": 0.5, "specific_drop": 0.5},
-                        }
-                    }
-                }
-            }
-            for domain in ["language", "reasoning"]
-        }
-    }
-    source = tmp_path / "benchmark_ablation.json"
-    source.write_text(json.dumps(payload), encoding="utf-8")
-
+def test_selected_k_map_parses_domain_specific_substrate_sizes():
     selected = _selected_k_map("language=50,reasoning=10", domains=["language", "reasoning"])
-    out = _write_selected_benchmark_ablation(
-        source,
-        tmp_path / "organization",
-        domains=["language", "reasoning"],
-        method="layer_unit_abs_t",
-        selected_k=selected,
-    )
-    filtered = json.loads(out.read_text(encoding="utf-8"))
-
-    assert filtered["selection_override"]["selected_k"] == {"language": 50, "reasoning": 10}
-    assert list(filtered["domains"]["language"]["methods"]["layer_unit_abs_t"]["sweep"]) == ["50"]
-    assert list(filtered["domains"]["reasoning"]["methods"]["layer_unit_abs_t"]["sweep"]) == ["10"]
+    assert selected == {"language": 50, "reasoning": 10}
 
 
 def test_gemma4_uses_image_text_to_text_loader():
@@ -361,42 +270,6 @@ def test_ablation_sweep_rejects_single_layer_methods():
             k_values=[1],
             localizer_method="t_test",
         )
-
-
-def test_loss_steering_rejects_single_layer_methods():
-    with pytest.raises(ValueError, match="all-layer layer-unit"):
-        run_loss_steering_validation(
-            model=None,
-            tokenizer=None,
-            config={},
-            localizer_hs={},
-            analysis_hs={},
-            output_dir="/tmp/unused",
-            localizer_methods=["t_test"],
-        )
-
-
-def test_contrastive_split_keeps_selection_and_eval_disjoint():
-    split = _split_localizer_indices(10, 12, heldout_fraction=0.5, max_eval_samples=3, seed=0)
-    assert len(split["target_eval_idx"]) == 3
-    assert len(split["control_eval_idx"]) == 3
-    assert set(split["target_eval_idx"]).isdisjoint(set(split["target_select_idx"]))
-    assert set(split["control_eval_idx"]).isdisjoint(set(split["control_select_idx"]))
-
-
-def test_benchmark_payload_records_random_rank_p_value():
-    baseline = {"mean_margin": 1.0, "accuracy": 0.8}
-    specific = {"mean_margin": 0.4, "accuracy": 0.6}
-    random_runs = [
-        {"mean_margin": 0.9, "accuracy": 0.8},
-        {"mean_margin": 0.7, "accuracy": 0.7},
-        {"mean_margin": 0.2, "accuracy": 0.5},
-    ]
-    random_drops = [0.1, 0.3, 0.8]
-    row = _benchmark_row_payload(baseline, specific, random_runs, random_drops, "mean_margin")
-    assert row["specific_drop"] == pytest.approx(0.6)
-    assert row["random_n"] == 3
-    assert row["random_p_value"] == pytest.approx(2 / 4)
 
 
 def test_specificity_metrics_are_self_vs_offtarget_not_random():

@@ -49,11 +49,9 @@ def run_benchmark_specificity_validation(
 ) -> dict:
     """Measure benchmark-domain dissociation for localized layer-unit substrates.
 
-    This endpoint is deliberately distinct from benchmark-ablation validation.
-    Benchmark-ablation asks whether a domain substrate hurts its own benchmark
-    more than layer-matched random units. Benchmark-specificity asks whether ablating a
-    domain substrate hurts its own benchmark more than the other benchmark
-    domains. The former is localizer enrichment; the latter is specificity.
+    Benchmark-specificity asks whether ablating a domain substrate hurts its own
+    benchmark more than the other benchmark domains. Optional random rows are
+    sanity checks, not part of the main organization profile.
     """
     domains = domains or CATEGORIES
     localizer_methods = localizer_methods or ["layer_unit_abs_t"]
@@ -109,7 +107,7 @@ def run_benchmark_specificity_validation(
             "For each ablation domain A, select units from A's localizer, ablate "
             "them, and evaluate every benchmark domain B. specificity_ic is "
             "drop(A->A) minus the mean off-target drop(A->B, B != A). This tests "
-            "cross-domain dissociation, not target-over-random enrichment."
+            "cross-domain dissociation."
         ),
         "localizer_methods": localizer_methods,
         "k_values": k_values,
@@ -179,10 +177,6 @@ def run_benchmark_specificity_validation(
                             rng=rng,
                         )
                     )
-                    if row.get("random_target_drop_mean") is not None:
-                        row["target_enrichment_over_random"] = (
-                            row["target_drop"] - row["random_target_drop_mean"]
-                        )
                 row["k"] = k
                 domain_result["sweep"][str(k)] = row
             method_result["ablation_domains"][ablate_domain] = domain_result
@@ -347,7 +341,6 @@ def _write_specificity_summary_csv(result: dict, path: Path) -> None:
         "random_control",
         "random_drop_mean",
         "random_target_drop_mean",
-        "target_enrichment_over_random",
         "benchmark_n",
         "validation_scope",
     ]
@@ -382,7 +375,6 @@ def _write_specificity_summary_csv(result: dict, path: Path) -> None:
                                 "random_control": row.get("random_control", "none"),
                                 "random_drop_mean": row.get("random_drop_mean_by_domain", {}).get(eval_domain),
                                 "random_target_drop_mean": row.get("random_target_drop_mean"),
-                                "target_enrichment_over_random": row.get("target_enrichment_over_random"),
                                 "benchmark_n": domain_meta.get("benchmark_n"),
                                 "validation_scope": domain_meta.get("validation_scope"),
                             }

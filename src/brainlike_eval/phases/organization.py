@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import csv
-import json
 import logging
 import math
 from itertools import combinations
@@ -17,41 +16,50 @@ from brainlike_eval.phases.geometry import linear_cka
 def run_organization_analysis(
     localizer_hs: dict[str, np.ndarray],
     analysis_hs: dict[str, np.ndarray],
-    benchmark_ablation_path: str | Path,
     output_dir: str | Path,
     *,
     domains: list[str],
     localizer_methods: list[str],
-    skip_topology: bool = False,
-    topology_threshold_percentile: float = 95,
-    topology_random_graphs: int = 20,
+    selected_k: dict[str, int],
 ) -> dict:
     """Compute organization metrics from causally selected layer-unit substrates.
 
-    This is the post-validation organization layer. It deliberately reconstructs
-    substrates from the same all-layer localizers and k values selected by
-    benchmark-ablation validation, then computes the quantities used for the
-    functional-organization story: layer profile, overlap, substrate geometry,
-    domain separation, and coactivation topology.
+    This is the post-validation organization layer. It reconstructs substrates
+    from the same all-layer localizers and selected k values, then computes the
+    quantities used for the functional-organization story: layer profile,
+    overlap, substrate geometry, and domain separation.
     """
-    benchmark_ablation_path = Path(benchmark_ablation_path)
-    if not benchmark_ablation_path.exists():
-        raise FileNotFoundError(f"Organization analysis requires benchmark-ablation output: {benchmark_ablation_path}")
-
-    logging.info("organization: selecting substrates from %s", benchmark_ablation_path)
-    payload = json.loads(benchmark_ablation_path.read_text(encoding="utf-8"))
-    selections = _select_domain_substrates(payload, domains=domains, localizer_methods=localizer_methods)
+    if len(localizer_methods) != 1:
+        raise ValueError("organization analysis requires exactly one localizer method.")
+    missing = [domain for domain in domains if domain not in selected_k]
+    if missing:
+        raise ValueError(f"selected_k is missing domains: {', '.join(missing)}")
+    selections = {
+        domain: {
+            "domain": domain,
+            "method": localizer_methods[0],
+            "k": int(selected_k[domain]),
+            "selection_source": "selected_k",
+            "validated_effect": None,
+            "random_p_value": None,
+            "specific_drop": None,
+            "random_drop_mean": None,
+            "baseline_accuracy": None,
+            "baseline_mean_margin": None,
+        }
+        for domain in domains
+    }
+    selection_source = {"type": "selected_k", "method": localizer_methods[0], "selected_k": selected_k}
+    logging.info("organization: using explicit selected k values: %s", selected_k)
     first = next(iter(analysis_hs.values()))
     n_layers = int(first.shape[1])
 
     substrates = {}
     unit_sets: dict[str, set[tuple[int, int]]] = {}
-    unit_lists: dict[str, list[tuple[int, int]]] = {}
     for domain, selection in selections.items():
         logging.info("organization: ranking %s/%s k=%s", domain, selection["method"], selection["k"])
         order, scores = rank_layer_units(localizer_hs, domain, method=selection["method"])
         units = normalize_layer_units(order[: int(selection["k"])])
-        unit_lists[domain] = units
         unit_sets[domain] = set(units)
         substrates[domain] = {
             **selection,
@@ -84,8 +92,6 @@ def run_organization_analysis(
         )
 
     substrate_union = sorted(set().union(*unit_sets.values())) if unit_sets else []
-    logging.info("organization: computing coactivation outputs over %d selected units", len(substrate_union))
-    coactivation_payload = _coactivation_outputs(analysis_hs, unit_lists, domains)
     logging.info("organization: computing geometry summaries")
     geometry = {
         "full_layerwise_cka": _full_layerwise_cka(analysis_hs, domains),
@@ -100,82 +106,21 @@ def run_organization_analysis(
             seed=42,
         ),
     }
-    if skip_topology:
-        topology = {"status": "skipped", "reason": "requested_by_user", "n_nodes": int(coactivation_payload["matrix"].shape[0])}
-    else:
-        logging.info(
-            "organization: computing topology at p%s with %d random graphs",
-            topology_threshold_percentile,
-            topology_random_graphs,
-        )
-        topology = _topology_summary(
-            coactivation_payload["matrix"],
-            coactivation_payload["labels"],
-            threshold_percentile=topology_threshold_percentile,
-            n_random_graphs=topology_random_graphs,
-        )
     result = {
         "analysis": "organization",
-        "selection_source": str(benchmark_ablation_path),
+        "selection_source": selection_source,
         "domains": domains,
         "localizer_methods": localizer_methods,
         "substrates": substrates,
         "relations": relations,
         "geometry": geometry,
-        "coactivation": coactivation_payload["summary"],
-        "topology": topology,
     }
 
     out_dir = ensure_dir(output_dir)
     save_json(result, out_dir / "organization_analysis.json")
     _write_substrates_csv(substrates, out_dir / "organization_substrates.csv")
     _write_relations_csv(relations, out_dir / "organization_relations.csv")
-    _write_topology_csv(topology, out_dir / "organization_topology.csv")
     return result
-
-
-def _select_domain_substrates(
-    payload: dict,
-    *,
-    domains: list[str],
-    localizer_methods: list[str],
-) -> dict[str, dict]:
-    selections = {}
-    for domain in domains:
-        domain_payload = payload.get("domains", {}).get(domain)
-        if not domain_payload:
-            raise KeyError(f"Missing benchmark-ablation domain result for {domain!r}.")
-        candidates = []
-        for method in localizer_methods:
-            method_payload = domain_payload.get("methods", {}).get(method)
-            if not method_payload:
-                continue
-            for k, row in method_payload.get("sweep", {}).items():
-                candidates.append(
-                    {
-                        "domain": domain,
-                        "method": method,
-                        "k": int(k),
-                        "validated_effect": _float(row.get("validated_effect")),
-                        "random_p_value": _float(row.get("random_p_value")),
-                        "specific_drop": _float(row.get("specific_drop")),
-                        "random_drop_mean": _float(row.get("random_drop_mean")),
-                        "baseline_accuracy": _float(row.get("baseline_accuracy")),
-                        "baseline_mean_margin": _float(row.get("baseline_mean_margin")),
-                    }
-                )
-        if not candidates:
-            raise KeyError(f"No benchmark-ablation candidates for {domain!r} using {localizer_methods}.")
-        selections[domain] = max(
-            candidates,
-            key=lambda row: (
-                row["validated_effect"],
-                -row["random_p_value"],
-                row["specific_drop"],
-                -row["k"],
-            ),
-        )
-    return selections
 
 
 def _layer_profile(units: list[tuple[int, int]], *, n_layers: int) -> dict:
@@ -313,94 +258,9 @@ def _rankdata(x: np.ndarray) -> np.ndarray:
     return ranks
 
 
-def _coactivation_outputs(
-    analysis_hs: dict[str, np.ndarray],
-    unit_lists: dict[str, list[tuple[int, int]]],
-    domains: list[str],
-) -> dict:
-    matrices = []
-    labels: list[tuple[str, int]] = []
-    for domain in domains:
-        units = unit_lists.get(domain, [])
-        if not units:
-            continue
-        matrices.append(_layer_unit_matrix(np.concatenate([analysis_hs[d] for d in domains], axis=0), units))
-        labels.extend((domain, idx) for idx in range(len(units)))
-    if not matrices:
-        return {
-            "summary": {"n_nodes": 0, "within_mean_abs": None, "between_mean_abs": None, "within_between_ratio_abs": None},
-            "matrix": np.zeros((0, 0), dtype=np.float32),
-            "labels": [],
-        }
-    x = np.concatenate(matrices, axis=1).astype(np.float64, copy=False)
-    x -= x.mean(axis=0, keepdims=True)
-    std = x.std(axis=0, keepdims=True)
-    std[std < 1e-10] = 1.0
-    x /= std
-    corr = (x.T @ x) / max(1, x.shape[0] - 1)
-    np.fill_diagonal(corr, 0.0)
-    abs_corr = np.abs(corr)
-    within = []
-    between = []
-    for i in range(len(labels)):
-        for j in range(i + 1, len(labels)):
-            (within if labels[i][0] == labels[j][0] else between).append(float(abs_corr[i, j]))
-    within_mean = float(np.mean(within)) if within else None
-    between_mean = float(np.mean(between)) if between else None
-    ratio = None if within_mean is None or between_mean is None else within_mean / (between_mean + 1e-12)
-    return {
-        "summary": {
-            "n_nodes": len(labels),
-            "within_mean_abs": within_mean,
-            "between_mean_abs": between_mean,
-            "within_between_ratio_abs": ratio,
-        },
-        "matrix": corr.astype(np.float32, copy=False),
-        "labels": labels,
-    }
-
-
-def _topology_summary(
-    corr: np.ndarray,
-    labels: list[tuple[str, int]],
-    *,
-    threshold_percentile: float,
-    n_random_graphs: int,
-) -> dict:
-    if corr.shape[0] < 2:
-        return {"status": "unavailable", "reason": "too_few_nodes", "n_nodes": int(corr.shape[0])}
-    try:
-        from brainlike_eval.phases.topology import modularity, small_world, sparse_graph
-    except ImportError as exc:
-        return {"status": "unavailable", "reason": f"missing_dependency:{exc.name}"}
-
-    try:
-        graph, threshold = sparse_graph(corr, threshold_percentile=threshold_percentile)
-        return {
-            "status": "ok",
-            "threshold_percentile": float(threshold_percentile),
-            "n_random_graphs": int(n_random_graphs),
-            "graph_stats": {
-                "n_nodes": graph.number_of_nodes(),
-                "n_edges": graph.number_of_edges(),
-                "threshold": float(threshold),
-            },
-            "modularity": modularity(graph, labels),
-            "small_world": small_world(graph, n_random=n_random_graphs),
-        }
-    except Exception as exc:  # pragma: no cover - defensive around optional graph backends
-        return {"status": "unavailable", "reason": f"topology_failed:{type(exc).__name__}", "message": str(exc)}
-
-
 def _iou(a: set[tuple[int, int]], b: set[tuple[int, int]]) -> float:
     union = a | b
     return float(len(a & b) / len(union)) if union else 0.0
-
-
-def _float(value) -> float:
-    if value is None:
-        return float("-inf")
-    return float(value)
 
 
 def _write_substrates_csv(substrates: dict[str, dict], path: Path) -> None:
@@ -444,33 +304,3 @@ def _write_relations_csv(relations: list[dict], path: Path) -> None:
         writer.writeheader()
         for row in relations:
             writer.writerow({field: row.get(field) for field in fields})
-
-
-def _write_topology_csv(topology: dict, path: Path) -> None:
-    fields = [
-        "status",
-        "n_nodes",
-        "n_edges",
-        "threshold",
-        "modularity_Q",
-        "n_communities",
-        "nmi_with_task_labels",
-        "small_world_sigma",
-    ]
-    graph_stats = topology.get("graph_stats", {})
-    modularity = topology.get("modularity", {})
-    small_world = topology.get("small_world", {})
-    row = {
-        "status": topology.get("status"),
-        "n_nodes": graph_stats.get("n_nodes", topology.get("n_nodes")),
-        "n_edges": graph_stats.get("n_edges"),
-        "threshold": graph_stats.get("threshold"),
-        "modularity_Q": modularity.get("modularity_Q"),
-        "n_communities": modularity.get("n_communities"),
-        "nmi_with_task_labels": modularity.get("nmi_with_task_labels"),
-        "small_world_sigma": small_world.get("sigma"),
-    }
-    with path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fields)
-        writer.writeheader()
-        writer.writerow(row)

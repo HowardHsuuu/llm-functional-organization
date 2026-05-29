@@ -46,11 +46,9 @@ def run_benchmark_steering_validation(
 ) -> dict:
     """Apply signed localizer steering directions and score benchmark behavior.
 
-    This is the benchmark-behavior counterpart of loss-steering.
-    The existing loss-steering endpoint remains useful for held-out localizer
-    target/control loss. This endpoint asks whether steering a domain direction
-    has a benchmark-behavior effect, and whether that effect is stronger on the
-    steered domain than on off-target benchmark domains.
+    This endpoint asks whether steering a domain direction has a benchmark
+    behavior effect, and whether that effect is stronger on the steered domain
+    than on off-target benchmark domains.
     """
     del analysis_hs  # Kept for signature symmetry with other validation phases.
     domains = domains or CATEGORIES
