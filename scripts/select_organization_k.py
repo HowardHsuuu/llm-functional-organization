@@ -47,6 +47,14 @@ def main() -> None:
         action="store_true",
         help="Print one line per selected domain before the --selected-k string.",
     )
+    parser.add_argument(
+        "--allow-fallback",
+        action="store_true",
+        help=(
+            "If a domain has no non-trivial self-domain effect, still select the best fallback k. "
+            "Do not use this for multi-model organization summaries."
+        ),
+    )
     args = parser.parse_args()
 
     rows = list(csv.DictReader(args.summary_csv.open(newline="", encoding="utf-8")))
@@ -64,13 +72,39 @@ def main() -> None:
         if not candidates:
             raise SystemExit(f"No self-domain rows for {domain}/{args.method} in {args.summary_csv}")
 
-        best = max(candidates, key=lambda row: selection_key(row, args.min_target_drop, args.min_accuracy_drop))
+        nontrivial = [row for row in candidates if is_nontrivial(row, args.min_target_drop, args.min_accuracy_drop)]
+        if nontrivial:
+            pool = nontrivial
+            status = "SELECT"
+        elif args.allow_fallback:
+            pool = candidates
+            status = "FALLBACK"
+        else:
+            if args.explain:
+                best_skip = max(candidates, key=lambda row: selection_key(row, args.min_target_drop, args.min_accuracy_drop))
+                print(
+                    "\t".join(
+                        [
+                            domain,
+                            "SKIP",
+                            f"best_k={best_skip['k']}",
+                            f"target_drop={to_float(best_skip.get('target_drop')):.6g}",
+                            f"accuracy_drop={accuracy_drop(best_skip):.6g}",
+                            f"ic={to_float(best_skip.get('specificity_ic')):.6g}",
+                            "reason=no_nontrivial_target_effect",
+                        ]
+                    )
+                )
+            continue
+
+        best = max(pool, key=lambda row: selection_key(row, args.min_target_drop, args.min_accuracy_drop))
         selected[domain] = int(best["k"])
         if args.explain:
             print(
                 "\t".join(
                     [
                         domain,
+                        status,
                         f"k={best['k']}",
                         f"target_drop={to_float(best.get('target_drop')):.6g}",
                         f"accuracy_drop={accuracy_drop(best):.6g}",
@@ -81,6 +115,8 @@ def main() -> None:
                 )
             )
 
+    if not selected:
+        raise SystemExit("No domains passed the non-trivial target-effect guard.")
     print(",".join(f"{domain}={selected[domain]}" for domain in domains))
 
 
@@ -94,12 +130,18 @@ def selection_key(row: dict[str, str], min_target_drop: float, min_accuracy_drop
 
     target = to_float(row.get("target_drop"))
     active = truthy(row.get("active")) or target > 0
-    nontrivial = active and (target >= min_target_drop or accuracy_drop(row) >= min_accuracy_drop)
+    nontrivial = is_nontrivial(row, min_target_drop, min_accuracy_drop)
     max_specific = truthy(row.get("max_specific"))
     mean_specific = truthy(row.get("mean_specific"))
     ic = to_float(row.get("specificity_ic"))
     k = int(row.get("k") or 0)
     return (nontrivial, active, max_specific, mean_specific, ic, target, accuracy_drop(row), -k)
+
+
+def is_nontrivial(row: dict[str, str], min_target_drop: float, min_accuracy_drop: float) -> bool:
+    target = to_float(row.get("target_drop"))
+    active = truthy(row.get("active")) or target > 0
+    return active and (target >= min_target_drop or accuracy_drop(row) >= min_accuracy_drop)
 
 
 def accuracy_drop(row: dict[str, str]) -> float:
