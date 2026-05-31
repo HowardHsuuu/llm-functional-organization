@@ -1,0 +1,5 @@
+domain,method,k,validated_effect,random_p_value,specific_drop,random_drop_mean,baseline_accuracy,n_units,n_layers_touched,peak_layer,peak_layer_fraction,mean_layer,layer_entropy
+language,layer_unit_abs_t,200,,,,,,200,23,7,0.15,13.425,0.9145133642166952
+reasoning,layer_unit_abs_t,10,,,,,,10,7,9,0.3,10.8,0.5771997795499234
+emotion,layer_unit_abs_t,100,,,,,,100,13,19,0.21,16.84,0.7221125475207956
+tom,layer_unit_abs_t,200,,,,,,200,11,12,0.215,12.24,0.6376987192117419

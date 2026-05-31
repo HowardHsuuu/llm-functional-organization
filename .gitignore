@@ -23,3 +23,5 @@ data/**
 
 lab_meeting_slides
 paper
+
+.venv/

@@ -1,0 +1,94 @@
+{
+  "analysis": "organization",
+  "selection_source": {
+    "type": "selected_k",
+    "method": "layer_unit_abs_t",
+    "selected_k": {
+      "emotion": 500
+    }
+  },
+  "domains": [
+    "emotion"
+  ],
+  "localizer_methods": [
+    "layer_unit_abs_t"
+  ],
+  "substrates": {
+    "emotion": {
+      "domain": "emotion",
+      "method": "layer_unit_abs_t",
+      "k": 500,
+      "selection_source": "selected_k",
+      "validated_effect": null,
+      "random_p_value": null,
+      "specific_drop": null,
+      "random_drop_mean": null,
+      "baseline_accuracy": null,
+      "baseline_mean_margin": null,
+      "n_units": 500,
+      "score_mean": 1.4737926877779357,
+      "score_max": 179.92433469291754,
+      "n_layers_total": 28,
+      "n_layers_touched": 25,
+      "peak_layer": 17,
+      "peak_layer_fraction": 0.106,
+      "mean_layer": 16.132,
+      "layer_entropy": 0.9055296096960878,
+      "layer_counts": {
+        "2": 13,
+        "3": 2,
+        "5": 3,
+        "6": 7,
+        "7": 6,
+        "8": 9,
+        "9": 16,
+        "10": 35,
+        "11": 21,
+        "12": 21,
+        "13": 12,
+        "14": 26,
+        "15": 35,
+        "16": 33,
+        "17": 53,
+        "18": 36,
+        "19": 29,
+        "20": 34,
+        "21": 21,
+        "22": 26,
+        "23": 19,
+        "24": 15,
+        "25": 12,
+        "26": 9,
+        "27": 7
+      }
+    }
+  },
+  "relations": [],
+  "geometry": {
+    "full_layerwise_cka": {},
+    "full_last_layer_domain_rsa": {
+      "status": "ok",
+      "n_samples": 100,
+      "n_per_domain": 100,
+      "sample_counts": {
+        "emotion": 100
+      },
+      "rsa_spearman": 0.0,
+      "within_mean_distance": 0.27705289062903943,
+      "between_mean_distance": null,
+      "between_minus_within": null
+    },
+    "substrate_union_domain_rsa": {
+      "status": "ok",
+      "n_samples": 100,
+      "n_per_domain": 100,
+      "sample_counts": {
+        "emotion": 100
+      },
+      "rsa_spearman": 0.0,
+      "within_mean_distance": 0.021254813584425013,
+      "between_mean_distance": null,
+      "between_minus_within": null
+    }
+  }
+}

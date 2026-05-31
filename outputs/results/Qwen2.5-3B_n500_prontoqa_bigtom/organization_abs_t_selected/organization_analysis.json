@@ -1,0 +1,202 @@
+{
+  "analysis": "organization",
+  "selection_source": {
+    "type": "selected_k",
+    "method": "layer_unit_abs_t",
+    "selected_k": {
+      "reasoning": 100,
+      "emotion": 500
+    }
+  },
+  "domains": [
+    "reasoning",
+    "emotion"
+  ],
+  "localizer_methods": [
+    "layer_unit_abs_t"
+  ],
+  "substrates": {
+    "reasoning": {
+      "domain": "reasoning",
+      "method": "layer_unit_abs_t",
+      "k": 100,
+      "selection_source": "selected_k",
+      "validated_effect": null,
+      "random_p_value": null,
+      "specific_drop": null,
+      "random_drop_mean": null,
+      "baseline_accuracy": null,
+      "baseline_mean_margin": null,
+      "n_units": 100,
+      "score_mean": 0.7603233485743248,
+      "score_max": 28.780211279970512,
+      "n_layers_total": 36,
+      "n_layers_touched": 31,
+      "peak_layer": 28,
+      "peak_layer_fraction": 0.08,
+      "mean_layer": 24.88,
+      "layer_entropy": 0.8808175225645205,
+      "layer_counts": {
+        "3": 2,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1,
+        "10": 1,
+        "13": 2,
+        "14": 2,
+        "15": 1,
+        "16": 1,
+        "17": 2,
+        "18": 1,
+        "19": 2,
+        "20": 1,
+        "21": 6,
+        "22": 4,
+        "23": 1,
+        "24": 4,
+        "25": 5,
+        "26": 7,
+        "27": 6,
+        "28": 8,
+        "29": 7,
+        "30": 7,
+        "31": 2,
+        "32": 6,
+        "33": 6,
+        "34": 3,
+        "35": 7
+      }
+    },
+    "emotion": {
+      "domain": "emotion",
+      "method": "layer_unit_abs_t",
+      "k": 500,
+      "selection_source": "selected_k",
+      "validated_effect": null,
+      "random_p_value": null,
+      "specific_drop": null,
+      "random_drop_mean": null,
+      "baseline_accuracy": null,
+      "baseline_mean_margin": null,
+      "n_units": 500,
+      "score_mean": 0.1480783741796913,
+      "score_max": 182.73248240502477,
+      "n_layers_total": 36,
+      "n_layers_touched": 24,
+      "peak_layer": 22,
+      "peak_layer_fraction": 0.19,
+      "mean_layer": 24.622,
+      "layer_entropy": 0.7266881145069607,
+      "layer_counts": {
+        "9": 1,
+        "10": 1,
+        "11": 1,
+        "14": 1,
+        "16": 1,
+        "17": 2,
+        "18": 1,
+        "19": 4,
+        "20": 26,
+        "21": 64,
+        "22": 95,
+        "23": 67,
+        "24": 25,
+        "25": 32,
+        "26": 38,
+        "27": 28,
+        "28": 15,
+        "29": 18,
+        "30": 17,
+        "31": 21,
+        "32": 20,
+        "33": 11,
+        "34": 7,
+        "35": 4
+      }
+    }
+  },
+  "relations": [
+    {
+      "domain_a": "reasoning",
+      "domain_b": "emotion",
+      "layer_unit_iou": 0.001669449081803005,
+      "n_units_union": 599,
+      "n_units_intersection": 1,
+      "full_last_layer_cka": 0.01637540775838648,
+      "substrate_union_cka": 0.007095410269290441,
+      "peak_layer_gap": 6,
+      "mean_layer_gap": 0.2579999999999991
+    }
+  ],
+  "geometry": {
+    "full_layerwise_cka": {
+      "reasoning_vs_emotion": [
+        0.015932412259976804,
+        0.01427801181558087,
+        0.015529886557069448,
+        0.013423863919347473,
+        0.014026197646132048,
+        0.014534952381170169,
+        0.015195125046352776,
+        0.015065503724502716,
+        0.016773559504090662,
+        0.01681140976739333,
+        0.01757825914508304,
+        0.017060744247717186,
+        0.017100551117598534,
+        0.016317926173509884,
+        0.013865931995633796,
+        0.014850118659600006,
+        0.01637647871118712,
+        0.015642394571049212,
+        0.01474078692920368,
+        0.015731422591948156,
+        0.015513888572188711,
+        0.017224290342016897,
+        0.0203361322965388,
+        0.022568314659581777,
+        0.025703265986469007,
+        0.0231367896577628,
+        0.01723086979970168,
+        0.009446125702148098,
+        0.01224403093119307,
+        0.011665817880090986,
+        0.00907659719915813,
+        0.007377395660675311,
+        0.008098761566201542,
+        0.011035384464492983,
+        0.014275079209988984,
+        0.01637540775838648
+      ]
+    },
+    "full_last_layer_domain_rsa": {
+      "status": "ok",
+      "n_samples": 200,
+      "n_per_domain": 100,
+      "sample_counts": {
+        "reasoning": 100,
+        "emotion": 100
+      },
+      "rsa_spearman": 0.866014470420766,
+      "within_mean_distance": 0.04281759613817353,
+      "between_mean_distance": 0.957435595148794,
+      "between_minus_within": 0.9146179990106205
+    },
+    "substrate_union_domain_rsa": {
+      "status": "ok",
+      "n_samples": 200,
+      "n_per_domain": 100,
+      "sample_counts": {
+        "reasoning": 100,
+        "emotion": 100
+      },
+      "rsa_spearman": 0.874972923082496,
+      "within_mean_distance": 0.0005536358567175604,
+      "between_mean_distance": 0.05730060288200239,
+      "between_minus_within": 0.056746967025284825
+    }
+  }
+}

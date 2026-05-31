@@ -117,7 +117,7 @@ def main() -> None:
 
     if not selected:
         raise SystemExit("No domains passed the non-trivial target-effect guard.")
-    print(",".join(f"{domain}={selected[domain]}" for domain in domains))
+    print(",".join(f"{domain}={selected[domain]}" for domain in domains if domain in selected))
 
 
 def selection_key(row: dict[str, str], min_target_drop: float, min_accuracy_drop: float) -> tuple[bool, bool, bool, bool, float, float, float, int]:
