@@ -39,11 +39,12 @@ CASE_TAG = f"{CASE_MODEL}_n500_prontoqa_bigtom"
 CASE_DIR = RESULTS_ROOT / CASE_TAG
 METHOD = os.environ.get("PAPER_LOCALIZER_METHOD", "layer_unit_abs_t")
 SELECTED_K = {
-    "language": int(os.environ.get("PAPER_K_LANGUAGE", "50")),
+    "language": int(os.environ.get("PAPER_K_LANGUAGE", "200")),
     "reasoning": int(os.environ.get("PAPER_K_REASONING", "200")),
     "emotion": int(os.environ.get("PAPER_K_EMOTION", "100")),
     "tom": int(os.environ.get("PAPER_K_TOM", "500")),
 }
+FIG2_DISPLAY_K = SELECTED_K
 DEPRECATED_SOURCE_FIELDS = {
     "validated_effect",
     "random_p_value",
@@ -55,10 +56,10 @@ DEPRECATED_SOURCE_FIELDS = {
 
 
 def main() -> None:
-    prepare_output_dir(FIGURES_DIR)
-
     source = load_source_data()
     tables = build_summary_tables(source)
+
+    prepare_output_dir(FIGURES_DIR)
     write_source_tables(tables, FIGURES_DIR)
     write_manifest(source, tables, FIGURES_DIR)
 
@@ -80,11 +81,9 @@ def prepare_output_dir(path: Path) -> None:
 
 def load_source_data() -> dict[str, Any]:
     specificity_path = CASE_DIR / "benchmark_specificity_abs_t" / "benchmark_specificity_summary.csv"
-    steering_path = CASE_DIR / "benchmark_steering_abs_t" / "benchmark_steering_summary.csv"
     organization_dir = CASE_DIR / "organization_abs_t_selected"
     required = [
         specificity_path,
-        steering_path,
         organization_dir / "organization_analysis.json",
         organization_dir / "organization_substrates.csv",
         organization_dir / "organization_relations.csv",
@@ -97,7 +96,6 @@ def load_source_data() -> dict[str, Any]:
         "case_model": CASE_MODEL,
         "case_dir": CASE_DIR,
         "specificity": read_csv(specificity_path),
-        "steering": read_csv(steering_path),
         "organization": json.loads((organization_dir / "organization_analysis.json").read_text(encoding="utf-8")),
         "substrates": read_csv(organization_dir / "organization_substrates.csv"),
         "relations": read_csv(organization_dir / "organization_relations.csv"),
@@ -124,17 +122,16 @@ def model_from_result_path(path: Path) -> str:
 
 def build_summary_tables(source: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     specificity_selected = selected_specificity_rows(source["specificity"], method=METHOD, selected_k=SELECTED_K)
-    steering_selected = selected_steering_rows(source["steering"], method=METHOD, selected_k=SELECTED_K)
+    fig2_display_specificity = selected_specificity_rows(source["specificity"], method=METHOD, selected_k=FIG2_DISPLAY_K)
     cross_model_specificity = cross_model_specificity_summary(source["specificity_rows"])
     organization_substrates = organization_substrate_rows_from_json(source["organization"])
+    validate_organization_k(organization_substrates, SELECTED_K)
     organization_relations = normalize_rows(source["relations"])
 
     domain_profile: list[dict[str, Any]] = []
-    steering_by_domain = {row["domain"]: row for row in steering_selected}
     specificity_by_domain = {row["domain"]: row for row in specificity_selected}
     for domain in DOMAINS:
         spec = specificity_by_domain[domain]
-        steer = steering_by_domain.get(domain, {})
         domain_profile.append(
             {
                 "model": CASE_MODEL,
@@ -148,17 +145,12 @@ def build_summary_tables(source: dict[str, Any]) -> dict[str, list[dict[str, Any
                 "target_drop": spec["target_drop"],
                 "off_target_mean_drop": spec["off_target_mean_drop"],
                 "off_target_max_drop": spec["off_target_max_drop"],
-                "steering_drop_specific": steer.get("drop_specific", False),
-                "steering_abs_specific": steer.get("abs_specific", False),
-                "best_steering_alpha": steer.get("alpha", ""),
-                "best_steering_target_drop": steer.get("target_drop", ""),
-                "best_steering_drop_ic": steer.get("drop_specificity_ic", ""),
             }
         )
 
     return {
         "specificity_selected": specificity_selected,
-        "steering_selected": steering_selected,
+        "fig2_display_specificity": fig2_display_specificity,
         "cross_model_specificity": cross_model_specificity,
         "organization_substrates": organization_substrates,
         "organization_relations": organization_relations,
@@ -177,6 +169,21 @@ def organization_substrate_rows_from_json(organization: dict[str, Any]) -> list[
         row["layer_counts_json"] = json.dumps(layer_counts, sort_keys=True)
         rows.append(row)
     return rows
+
+
+def validate_organization_k(rows: list[dict[str, Any]], selected_k: dict[str, int]) -> None:
+    stale = []
+    for row in rows:
+        domain = row["domain"]
+        if domain in selected_k and int(float(row["k"])) != int(selected_k[domain]):
+            stale.append(f"{domain}: organization k={row['k']} but selected k={selected_k[domain]}")
+    if stale:
+        raise SystemExit(
+            "Organization outputs do not match the selected-k map used for paper figures.\n"
+            + "\n".join(stale)
+            + "\nRerun brainlike-eval organization with --selected-k "
+            + ",".join(f"{domain}={selected_k[domain]}" for domain in DOMAINS)
+        )
 
 
 def selected_specificity_rows(rows: list[dict[str, Any]], *, method: str, selected_k: dict[str, int]) -> list[dict[str, Any]]:
@@ -200,38 +207,6 @@ def selected_specificity_rows(rows: list[dict[str, Any]], *, method: str, select
         row["max_specific"] = to_bool(row["max_specific"])
         numeric_fields(row)
         out.append(row)
-    return out
-
-
-def selected_steering_rows(rows: list[dict[str, Any]], *, method: str, selected_k: dict[str, int]) -> list[dict[str, Any]]:
-    out: list[dict[str, Any]] = []
-    for domain in DOMAINS:
-        candidates = [
-            dict(row)
-            for row in rows
-            if row["method"] == method
-            and row["steer_domain"] == domain
-            and row["eval_domain"] == domain
-            and int(row["k"]) == int(selected_k[domain])
-        ]
-        if not candidates:
-            raise SystemExit(f"Missing selected steering rows for {domain}/{method}/k={selected_k[domain]}")
-        for row in candidates:
-            row["abs_specific"] = to_bool(row["abs_specific"])
-            row["drop_specific"] = to_bool(row["drop_specific"])
-            numeric_fields(row)
-        best = max(
-            candidates,
-            key=lambda row: (
-                bool(row["drop_specific"]),
-                float(row["drop_specificity_ic"]),
-                float(row["target_drop"]),
-                float(row["target_abs_delta"]),
-            ),
-        )
-        best["model"] = CASE_MODEL
-        best["domain"] = domain
-        out.append(best)
     return out
 
 
@@ -273,22 +248,22 @@ def write_manifest(source: dict[str, Any], tables: dict[str, list[dict[str, Any]
         "case_model": CASE_MODEL,
         "method": METHOD,
         "selected_k": SELECTED_K,
+        "fig2_display_k": FIG2_DISPLAY_K,
         "result_root": str(RESULTS_ROOT),
         "case_dir": str(CASE_DIR),
         "figures": {
-            "fig2_behavior_causal_validation": "Specificity matrix and benchmark steering curves.",
+            "fig2_behavior_causal_validation": "Ablation target effects and off-target specificity profile.",
             "fig3_four_domain_organization_profile": "Selected layer-unit depth profile.",
             "fig4_domain_relation_analysis": "CKA, overlap, and RSA separation summaries.",
         },
         "source_rows": {name: len(rows) for name, rows in tables.items()},
-        "organization_selection_source": source["organization"].get("selection_source"),
     }
     (out_dir / "paper_figure_manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
 
 
 def plot_fig2_behavior_causal(source: dict[str, Any], tables: dict[str, list[dict[str, Any]]], out_dir: Path) -> None:
     plt = configured_plt()
-    fig, axes = plt.subplots(1, 2, figsize=(7.3, 2.75), gridspec_kw={"width_ratios": [1.03, 1.0]})
+    fig, axes = plt.subplots(1, 2, figsize=(7.3, 2.75), gridspec_kw={"width_ratios": [1.05, 1.0]})
     fig.subplots_adjust(wspace=0.34)
 
     spec_matrix = specificity_drop_matrix(source["specificity"], method=METHOD, selected_k=SELECTED_K)
@@ -308,27 +283,25 @@ def plot_fig2_behavior_causal(source: dict[str, Any], tables: dict[str, list[dic
     for spine in ax.spines.values():
         spine.set_visible(False)
     cbar = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.02)
-    cbar.ax.set_ylabel("Drop", rotation=270, labelpad=8)
+    cbar.ax.tick_params(labelsize=6.5)
     panel_label(ax, "A")
 
     ax = axes[1]
-    for domain in DOMAINS:
-        curve = steering_target_curve(source["steering"], domain=domain, method=METHOD, k=SELECTED_K[domain])
-        ax.plot(
-            [row["alpha"] for row in curve],
-            [row["drop"] for row in curve],
-            marker="o",
-            linewidth=1.6,
-            markersize=3.5,
-            color=DOMAIN_COLORS[domain],
-            label=DOMAIN_LABELS[domain],
-        )
+    display_rows = {row["domain"]: row for row in tables["fig2_display_specificity"]}
+    x = np.arange(len(DOMAINS))
+    width = 0.24
+    target = [float(display_rows[domain]["target_drop"]) for domain in DOMAINS]
+    off_mean = [float(display_rows[domain]["off_target_mean_drop"]) for domain in DOMAINS]
+    off_max = [float(display_rows[domain]["off_target_max_drop"]) for domain in DOMAINS]
+    ax.bar(x - width, target, width=width, color="#2f855a", label="Target")
+    ax.bar(x, off_mean, width=width, color="#9ecae1", label="Off-target mean")
+    ax.bar(x + width, off_max, width=width, color="#d0d5dd", label="Off-target max")
     ax.axhline(0, color="#98a2b3", linewidth=0.8)
-    ax.set_title("Target-domain steering")
-    ax.set_xlabel("Steering strength")
+    ax.set_xticks(x, [f"{DOMAIN_LABELS[d]}\nk={FIG2_DISPLAY_K[d]}" for d in DOMAINS])
     ax.set_ylabel("Benchmark margin drop")
+    ax.set_title("Target and off-target effects")
     finish_axis(ax)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.52, 1.00), ncol=2)
+    ax.legend(loc="upper left", bbox_to_anchor=(0.0, 1.02), ncol=1)
     panel_label(ax, "B")
 
     save_figure(fig, out_dir, "fig2_behavior_causal_validation")
@@ -415,18 +388,6 @@ def specificity_drop_matrix(rows: list[dict[str, Any]], *, method: str, selected
     if np.isnan(matrix).any():
         raise SystemExit("Specificity matrix has missing values for selected k.")
     return matrix
-
-
-def steering_target_curve(rows: list[dict[str, Any]], *, domain: str, method: str, k: int) -> list[dict[str, float]]:
-    curve = []
-    for raw in rows:
-        if raw["method"] == method and raw["steer_domain"] == domain and raw["eval_domain"] == domain and int(raw["k"]) == int(k):
-            row = {key: parse_scalar(value) for key, value in raw.items()}
-            curve.append(row)
-    curve.sort(key=lambda row: float(row["alpha"]))
-    if not curve:
-        raise SystemExit(f"Missing steering curve for {domain}/{method}/k={k}")
-    return curve
 
 
 def layer_profile_matrix(substrate_rows: list[dict[str, Any]]) -> tuple[np.ndarray, list[int]]:

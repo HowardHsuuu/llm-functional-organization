@@ -24,8 +24,8 @@ Usage: ./reproduce.sh [options]
 
 Prepares stimuli and cached hidden states for one or more model configs.
 Paper validation and organization analyses are run explicitly from those cached
-hidden states with benchmark-ablation, benchmark-specificity, benchmark-steering,
-and the figure-generation scripts.
+hidden states with benchmark-specificity, organization, competence, and the
+figure-generation scripts.
 
 Default:
   ./reproduce.sh

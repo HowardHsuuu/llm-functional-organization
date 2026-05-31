@@ -32,13 +32,17 @@ from brainlike_eval.phases.organization import run_organization_analysis
 
 
 def test_framework_validation_aliases_are_canonical():
-    assert _framework_validation_names("specificity,steering") == [
+    assert _framework_validation_names(None) == [
         "benchmark-specificity",
-        "benchmark-steering",
+    ]
+    assert _framework_validation_names("all") == [
+        "benchmark-specificity",
     ]
     assert _framework_validation_names("dissociation") == [
         "benchmark-specificity",
     ]
+    with pytest.raises(ValueError, match="standalone benchmark-steering"):
+        _framework_validation_names("specificity,steering")
 
 
 def test_framework_default_steps_include_post_validation_organization():

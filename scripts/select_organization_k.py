@@ -4,7 +4,8 @@
 The organization figures compare the substrates after causal validation. This
 helper chooses the displayed k for each domain from a benchmark-specificity
 summary, preferring rows with a positive target effect and cleaner off-target
-specificity. It prints the exact --selected-k value expected by
+specificity. A small target-effect guard prevents near-zero self effects from
+being selected only because off-target effects are negative. It prints the exact --selected-k value expected by
 ``brainlike-eval organization``.
 """
 
@@ -23,6 +24,24 @@ def main() -> None:
     parser.add_argument("summary_csv", type=Path, help="benchmark_specificity_summary.csv")
     parser.add_argument("--method", default="layer_unit_abs_t")
     parser.add_argument("--domains", default=",".join(DOMAINS))
+    parser.add_argument(
+        "--min-target-drop",
+        type=float,
+        default=0.1,
+        help=(
+            "Minimum self-domain margin drop for a non-trivial intervention point. "
+            "This prevents a positive IC caused only by negative off-target drops from selecting k."
+        ),
+    )
+    parser.add_argument(
+        "--min-accuracy-drop",
+        type=float,
+        default=0.05,
+        help=(
+            "Minimum self-domain accuracy drop for a non-trivial intervention point. "
+            "A row passes the non-triviality guard if either margin or accuracy drop clears its threshold."
+        ),
+    )
     parser.add_argument(
         "--explain",
         action="store_true",
@@ -45,7 +64,7 @@ def main() -> None:
         if not candidates:
             raise SystemExit(f"No self-domain rows for {domain}/{args.method} in {args.summary_csv}")
 
-        best = max(candidates, key=selection_key)
+        best = max(candidates, key=lambda row: selection_key(row, args.min_target_drop, args.min_accuracy_drop))
         selected[domain] = int(best["k"])
         if args.explain:
             print(
@@ -54,6 +73,7 @@ def main() -> None:
                         domain,
                         f"k={best['k']}",
                         f"target_drop={to_float(best.get('target_drop')):.6g}",
+                        f"accuracy_drop={accuracy_drop(best):.6g}",
                         f"ic={to_float(best.get('specificity_ic')):.6g}",
                         f"max_specific={best.get('max_specific', '')}",
                         f"mean_specific={best.get('mean_specific', '')}",
@@ -64,22 +84,30 @@ def main() -> None:
     print(",".join(f"{domain}={selected[domain]}" for domain in domains))
 
 
-def selection_key(row: dict[str, str]) -> tuple[bool, bool, bool, float, float, int]:
+def selection_key(row: dict[str, str], min_target_drop: float, min_accuracy_drop: float) -> tuple[bool, bool, bool, bool, float, float, float, int]:
     """Rank organization k candidates.
 
-    The first requirement is a causally active self-domain substrate
-    (target_drop > 0). Specificity is then an organization property, so it is
-    used to choose a cleaner display point rather than to decide whether the
-    substrate exists.
+    The first requirement is a non-trivial self-domain effect. Specificity is
+    then an organization property, so it is used to choose a cleaner display
+    point rather than to decide whether the substrate exists.
     """
 
-    active = truthy(row.get("active")) or to_float(row.get("target_drop")) > 0
+    target = to_float(row.get("target_drop"))
+    active = truthy(row.get("active")) or target > 0
+    nontrivial = active and (target >= min_target_drop or accuracy_drop(row) >= min_accuracy_drop)
     max_specific = truthy(row.get("max_specific"))
     mean_specific = truthy(row.get("mean_specific"))
     ic = to_float(row.get("specificity_ic"))
-    target = to_float(row.get("target_drop"))
     k = int(row.get("k") or 0)
-    return (active, max_specific, mean_specific, ic, target, -k)
+    return (nontrivial, active, max_specific, mean_specific, ic, target, accuracy_drop(row), -k)
+
+
+def accuracy_drop(row: dict[str, str]) -> float:
+    baseline = to_float(row.get("baseline_accuracy"))
+    ablated = to_float(row.get("ablated_accuracy"))
+    if baseline == float("-inf") or ablated == float("-inf"):
+        return float("-inf")
+    return baseline - ablated
 
 
 def truthy(value: str | None) -> bool:

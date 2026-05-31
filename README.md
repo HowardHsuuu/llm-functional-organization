@@ -17,11 +17,9 @@ The paper path is intentionally narrow:
 2. `brainlike-eval benchmark-specificity` ablates a localized substrate and
    scores all benchmark domains, yielding target effects and off-target
    specificity profiles.
-3. `brainlike-eval benchmark-steering` adds signed target-control directions and
-   scores the same benchmark domains.
-4. `brainlike-eval organization` computes geometry, overlap, RSA-style domain
+3. `brainlike-eval organization` computes geometry, overlap, RSA-style domain
    separation, and layer/depth profiles from selected substrate sizes.
-5. `scripts/make_paper_figures.py` regenerates the current paper figures into
+4. `scripts/make_paper_figures.py` regenerates the current paper figures into
    `paper/new_figures/`.
 
 Localizers are model-side neural analogues. The current paper uses all-layer
@@ -67,23 +65,6 @@ brainlike-eval benchmark-specificity \
   --choice-normalization avg_logprob
 ```
 
-Run benchmark steering:
-
-```bash
-brainlike-eval benchmark-steering \
-  --config configs/models/qwen25_3b_instruct.yaml \
-  --hidden-states-dir outputs/hidden_states/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
-  --results-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
-  --output-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom/benchmark_steering_abs_t \
-  --domains language,reasoning,emotion,tom \
-  --localizer-methods layer_unit_abs_t \
-  --k-values 50,100,200,500 \
-  --alphas=-2,-1,-0.5,0,0.5,1,2 \
-  --max-eval-samples 100 \
-  --max-length 1024 \
-  --choice-normalization avg_logprob
-```
-
 Run organization analysis after choosing one substrate size per domain:
 
 ```bash
@@ -93,6 +74,11 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python scripts/select_organization_k.py
   --explain
 ```
 
+The selector first requires a non-trivial self-domain effect
+(`target_drop >= 0.1` or `accuracy_drop >= 0.05`), then prefers cleaner
+off-target specificity. This avoids selecting k values whose IC is positive
+only because off-target drops are negative.
+
 ```bash
 brainlike-eval organization \
   --hidden-states-dir outputs/hidden_states/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom \
@@ -100,7 +86,7 @@ brainlike-eval organization \
   --output-dir outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom/organization_abs_t_selected \
   --domains language,reasoning,emotion,tom \
   --localizer-methods layer_unit_abs_t \
-  --selected-k language=50,reasoning=200,emotion=100,tom=500
+  --selected-k language=200,reasoning=200,emotion=100,tom=500
 ```
 
 Regenerate paper figures:
@@ -121,7 +107,7 @@ The wrapper skips cached hidden states and existing validation outputs:
 brainlike-eval framework \
   --config configs/models/qwen25_3b_instruct.yaml \
   --steps hidden-states,validation \
-  --validations specificity,steering \
+  --validations specificity \
   --localizer-methods layer_unit_abs_t
 ```
 
@@ -131,9 +117,9 @@ To include organization in the wrapper, provide selected domain sizes:
 brainlike-eval framework \
   --config configs/models/qwen25_3b_instruct.yaml \
   --steps all \
-  --validations specificity,steering \
+  --validations specificity \
   --localizer-methods layer_unit_abs_t \
-  --selected-k language=50,reasoning=200,emotion=100,tom=500
+  --selected-k language=200,reasoning=200,emotion=100,tom=500
 ```
 
 ## Competence Diagnostics
@@ -162,7 +148,6 @@ The figure script expects the worked-example inputs:
 ```text
 outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom/
   benchmark_specificity_abs_t/benchmark_specificity_summary.csv
-  benchmark_steering_abs_t/benchmark_steering_summary.csv
   organization_abs_t_selected/organization_analysis.json
   organization_abs_t_selected/organization_substrates.csv
   organization_abs_t_selected/organization_relations.csv
@@ -173,7 +158,7 @@ example after running organization:
 
 ```bash
 PAPER_CASE_MODEL=Qwen2.5-3B-Instruct \
-PAPER_K_LANGUAGE=50 \
+PAPER_K_LANGUAGE=200 \
 PAPER_K_REASONING=200 \
 PAPER_K_EMOTION=100 \
 PAPER_K_TOM=500 \

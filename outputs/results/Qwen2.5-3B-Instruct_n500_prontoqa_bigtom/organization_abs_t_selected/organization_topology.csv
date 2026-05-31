@@ -1,2 +1,0 @@
-status,n_nodes,n_edges,threshold,modularity_Q,n_communities,nmi_with_task_labels,small_world_sigma
-ok,850,18042,0.7590824365615845,0.4021700539614815,227,0.1356594436222072,4.438376912633326

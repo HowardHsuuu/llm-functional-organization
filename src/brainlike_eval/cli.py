@@ -25,8 +25,6 @@ FRAMEWORK_VALIDATION_ALIASES = {
     "specificity": "benchmark-specificity",
     "dissociation": "benchmark-specificity",
     "benchmark-specificity": "benchmark-specificity",
-    "steering": "benchmark-steering",
-    "benchmark-steering": "benchmark-steering",
 }
 
 
@@ -156,26 +154,6 @@ def framework_command(args: argparse.Namespace) -> None:
                     score_metric=args.score_metric,
                     max_eval_samples=args.max_eval_samples,
                     seed=args.seed,
-                    debug=args.debug,
-                )
-            elif validation == "benchmark-steering":
-                run_benchmark_steering_validation(
-                    model,
-                    tokenizer,
-                    config,
-                    localizer_hs,
-                    analysis_hs,
-                    validation_dir,
-                    domains=domains,
-                    localizer_methods=methods,
-                    k_values=k_values,
-                    alphas=[float(x) for x in _csv(args.alphas)],
-                    max_length=args.max_length,
-                    batch_size=args.batch_size or config.get("causal_validation", {}).get("batch_size", config["model"]["batch_size"]),
-                    choice_normalization=args.choice_normalization,
-                    score_metric=args.score_metric,
-                    max_eval_samples=args.max_eval_samples,
-                    normalize_direction=args.normalize_direction,
                     debug=args.debug,
                 )
             else:
@@ -362,7 +340,7 @@ def competence_command(args: argparse.Namespace) -> None:
         "note": (
             "Competence is evaluated with forced-choice conditional likelihood by default, "
             "which is appropriate for base and instruct models. Paper competence uses benchmark "
-            "samples by default, matching the specificity and steering endpoints. Benchmark-source language "
+            "samples by default, matching the specificity endpoint. Benchmark-source language "
             "competence uses BLiMP minimal-pair sentence likelihood. Generation scoring and "
             "analysis-sample scoring are available only as explicit diagnostics; language analysis "
             "samples are unlabeled and are reported as not_applicable when requested."
@@ -521,16 +499,17 @@ def _framework_steps(value: str | None) -> list[str]:
 
 
 def _framework_validation_names(value: str | None) -> list[str]:
-    raw = _csv(value) if value else ["benchmark-specificity", "benchmark-steering"]
+    raw = _csv(value) if value else ["benchmark-specificity"]
     if raw == ["all"]:
-        raw = ["benchmark-specificity", "benchmark-steering"]
+        raw = ["benchmark-specificity"]
     out = []
     for name in raw:
         normalized = FRAMEWORK_VALIDATION_ALIASES.get(name)
         if normalized is None:
             raise ValueError(
                 f"Unsupported framework validation {name!r}. "
-                "Supported validations: specificity/benchmark-specificity, steering/benchmark-steering."
+                "Supported validations: specificity/benchmark-specificity. "
+                "Use the standalone benchmark-steering command for exploratory steering runs."
             )
         if normalized not in out:
             out.append(normalized)
@@ -552,7 +531,6 @@ def _hidden_state_cache_complete(hidden_dir: Path, domains: list[str]) -> bool:
 def _framework_validation_file(output_root: Path, validation: str) -> Path:
     filenames = {
         "benchmark-specificity": "benchmark_specificity.json",
-        "benchmark-steering": "benchmark_steering.json",
     }
     return output_root / validation / filenames[validation]
 
@@ -585,7 +563,7 @@ def _selected_k_map(value: str | None, *, domains: list[str]) -> dict[str, int]:
         else:
             raise ValueError(
                 f"Could not parse --selected-k entry {part!r}. "
-                "Use comma-separated domain=k pairs, e.g. language=50,reasoning=200."
+                "Use comma-separated domain=k pairs, e.g. language=200,reasoning=200."
             )
         domain = aliases.get(raw_domain.strip().lower())
         if domain is None:
@@ -760,13 +738,12 @@ def build_parser() -> argparse.ArgumentParser:
     framework = sub.add_parser("framework", help="Run the public hidden-state -> validation framework path.")
     framework.add_argument("--config", default="configs/default.yaml")
     framework.add_argument("--steps", default="hidden-states,validation,organization")
-    framework.add_argument("--validations", default="target,specificity,steering")
+    framework.add_argument("--validations", default="specificity")
     framework.add_argument("--domains", default="language,reasoning,emotion,tom")
     framework.add_argument("--localizer-methods", default="layer_unit_abs_t")
     framework.add_argument("--k-values", default="10,50,100,200,500")
     framework.add_argument("--specificity-random", type=int, default=0)
     framework.add_argument("--random-control", choices=["target", "all"], default="target")
-    framework.add_argument("--alphas", default="-1,0,1")
     framework.add_argument(
         "--selected-k",
         default=None,
@@ -778,7 +755,6 @@ def build_parser() -> argparse.ArgumentParser:
     framework.add_argument("--max-length", type=int, default=1024)
     framework.add_argument("--batch-size", type=int, default=None)
     framework.add_argument("--seed", type=int, default=42)
-    framework.add_argument("--normalize-direction", action="store_true")
     framework.add_argument("--debug", action="store_true")
     framework.add_argument("--random-init", action="store_true")
     framework.add_argument("--outputs-dir", default=None)
@@ -844,7 +820,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Optional domain=k override for the substrate used in organization analysis, "
-            "for example language=50,reasoning=200,emotion=100,tom=500. "
+            "for example language=200,reasoning=200,emotion=100,tom=500. "
             "Requires exactly one localizer method."
         ),
     )
