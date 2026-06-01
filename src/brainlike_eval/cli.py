@@ -15,7 +15,7 @@ from brainlike_eval.io import save_json
 from brainlike_eval.models.hidden_states import load_model_and_tokenizer
 from brainlike_eval.phases.benchmark_steering import run_benchmark_steering_validation
 from brainlike_eval.phases.benchmark_specificity import run_benchmark_specificity_validation
-from brainlike_eval.phases.organization import run_organization_analysis, run_organization_controls
+from brainlike_eval.phases.organization import run_organization_analysis
 from brainlike_eval.phases.localization import CATEGORIES
 from brainlike_eval.pipeline import extract_hidden_state_cache
 from brainlike_eval.pipeline import load_analysis_arrays, load_localizer_arrays
@@ -307,43 +307,6 @@ def organization_command(args: argparse.Namespace) -> None:
         "organization substrates: %s",
         ", ".join(f"{domain}:{row.get('method')}@k={row.get('k')}" for domain, row in result.get("substrates", {}).items()),
     )
-
-
-def organization_controls_command(args: argparse.Namespace) -> None:
-    hidden_dir = Path(args.hidden_states_dir)
-    results_dir = Path(args.results_dir)
-    output_dir = Path(args.output_dir) if args.output_dir else results_dir / "organization_controls"
-    domains = _csv(args.domains) if args.domains else CATEGORIES
-    _validate_domains(domains)
-    methods = _csv(args.localizer_methods) if args.localizer_methods else ["layer_unit_abs_t"]
-    _validate_final_layer_unit_methods(methods, command="organization-controls")
-
-    localizer_hs = load_localizer_arrays(hidden_dir)
-    analysis_hs = load_analysis_arrays(hidden_dir)
-    _require_localizer_arrays(localizer_hs, context=f"hidden states at {hidden_dir}")
-    if not analysis_hs:
-        raise KeyError(f"Missing analysis arrays in hidden states at {hidden_dir}")
-
-    selected_k = _selected_k_map(args.selected_k, domains=domains) if args.selected_k else None
-    if not selected_k:
-        raise ValueError("organization-controls requires --selected-k.")
-    if len(methods) != 1:
-        raise ValueError("--selected-k requires exactly one --localizer-methods value.")
-
-    result = run_organization_controls(
-        localizer_hs,
-        analysis_hs,
-        output_dir,
-        domains=domains,
-        localizer_methods=methods,
-        selected_k=selected_k,
-        controls=_csv(args.controls),
-        n_random=args.n_random,
-        seed=args.seed,
-        n_per_domain=None if args.n_per_domain <= 0 else args.n_per_domain,
-    )
-    logging.info("wrote organization controls to %s", output_dir)
-    logging.info("organization controls: %s", ", ".join(result.get("controls", [])))
 
 
 def competence_command(args: argparse.Namespace) -> None:
@@ -862,35 +825,6 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     organization.set_defaults(func=organization_command)
-
-    organization_controls = sub.add_parser(
-        "organization-controls",
-        help="Compute label-shuffle and matched-random-substrate controls for organization metrics.",
-    )
-    organization_controls.add_argument("--hidden-states-dir", required=True)
-    organization_controls.add_argument("--results-dir", required=True)
-    organization_controls.add_argument("--output-dir", default=None)
-    organization_controls.add_argument("--domains", default="language,reasoning,emotion,tom")
-    organization_controls.add_argument("--localizer-methods", default="layer_unit_abs_t")
-    organization_controls.add_argument(
-        "--selected-k",
-        required=True,
-        help="Comma-separated domain=k pairs matching the organization analysis.",
-    )
-    organization_controls.add_argument(
-        "--controls",
-        default="label_shuffle,random_substrate",
-        help="Comma-separated controls: label_shuffle,random_substrate.",
-    )
-    organization_controls.add_argument("--n-random", type=int, default=1000)
-    organization_controls.add_argument("--seed", type=int, default=42)
-    organization_controls.add_argument(
-        "--n-per-domain",
-        type=int,
-        default=100,
-        help="Samples per domain for RSA controls; use 0 for all available samples.",
-    )
-    organization_controls.set_defaults(func=organization_controls_command)
 
     competence = sub.add_parser("competence")
     competence.add_argument("--config", default="configs/default.yaml")

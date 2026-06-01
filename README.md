@@ -19,8 +19,10 @@ The paper path is intentionally narrow:
    specificity profiles.
 3. `brainlike-eval organization` computes geometry, overlap, RSA-style domain
    separation, and layer/depth profiles from selected substrate sizes.
-4. `scripts/make_paper_figures.py` regenerates the current paper figures into
-   `paper/new_figures/`.
+4. `scripts/run_paper_random_init_organization.sh` runs the same organization
+   analysis on an architecture-matched random-init baseline.
+5. `scripts/make_paper_figures.py` regenerates the current paper figures into
+   `paper/figures/`.
 
 Localizers are model-side neural analogues. The current paper uses all-layer
 layer-unit localizers, especially `layer_unit_abs_t`, because that is the
@@ -95,9 +97,15 @@ Regenerate paper figures:
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python scripts/make_paper_figures.py
 ```
 
-By default this clears `paper/new_figures/` first, so current figures and source
-tables do not get mixed with stale outputs. Set `PAPER_CLEAN_FIGURES=0` to keep
-existing files.
+By default this clears generated files in `paper/figures/` first and writes only
+the PDFs used by the paper. Set `PAPER_SAVE_PNG=1` for PNG previews and
+`PAPER_WRITE_SOURCE_TABLES=1` for exported source tables.
+
+Run the architecture-matched random-init organization baseline used by the paper:
+
+```bash
+scripts/run_paper_random_init_organization.sh
+```
 
 ## Framework Wrapper
 
@@ -143,7 +151,7 @@ causally active substrate.
 
 ## Current Paper Figure Inputs
 
-The figure script expects the worked-example inputs:
+The figure script expects the main-profile inputs:
 
 ```text
 outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom/
@@ -151,10 +159,13 @@ outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom/
   organization_abs_t_selected/organization_analysis.json
   organization_abs_t_selected/organization_substrates.csv
   organization_abs_t_selected/organization_relations.csv
+outputs/results/Qwen2.5-3B-Instruct_n500_prontoqa_bigtom_random/
+  organization_abs_t_selected/organization_analysis.json
+  organization_abs_t_selected/organization_relations.csv
 ```
 
-Set these environment variables to regenerate figures for another worked
-example after running organization:
+Set these environment variables to regenerate figures for another main profile
+after running organization:
 
 ```bash
 PAPER_CASE_MODEL=Qwen2.5-3B-Instruct \
@@ -211,5 +222,7 @@ Paper figures are generated under:
 
 ```text
 paper/figures/fig1_framework.png
-paper/new_figures/
+paper/figures/fig2_behavior_causal_validation.pdf
+paper/figures/fig3_four_domain_organization_profile.pdf
+paper/figures/fig4_domain_relation_analysis.pdf
 ```

@@ -31,5 +31,10 @@ paper/*.fls
 paper/*.log
 paper/*.out
 paper/*.synctex.gz
+paper/figures/fig2_behavior_causal_validation.png
+paper/figures/fig3_four_domain_organization_profile.png
+paper/figures/fig4_domain_relation_analysis.png
+paper/figures/paper_figure_manifest.json
+paper/figures/source_*.csv
 
 .venv/

@@ -30,7 +30,7 @@
 \maketitle
 
 \begin{abstract}
-Brain--LLM alignment is often evaluated by how well model activations predict neural responses to matched stimuli. That lens is valuable, but brain-likeness also depends on which neural property is being compared. This paper develops a complementary lens based on functional organization. We propose a neuro-anchored framework that localizes candidate model substrates from domain contrasts, tests them with held-out behavioral interventions, and compares their organization against domain-specific neuroscience anchors. We instantiate the framework on language, reasoning (Multiple Demand), emotion appraisal, and Theory of Mind in Qwen2.5-3B-Instruct. All four domains yield behaviorally relevant substrates; reasoning, emotion appraisal, and Theory of Mind are also selective under cross-domain ablation, whereas language shows a broader prerequisite-like effect on ToM benchmarks. Organization analyses further indicate mostly separated domain substrates, with distinct layer-scale profiles and low representational similarity across domains. The framework therefore turns brain--LLM comparison from a single score into an explicit account of which neural analogy is being tested.
+Brain--LLM alignment is often evaluated by how well model activations predict neural responses to matched stimuli. That lens is valuable, but brain-likeness also depends on which neural property is being compared. This paper develops a complementary lens based on functional organization. We propose a neuro-anchored framework that localizes candidate model substrates from domain contrasts, tests them with held-out behavioral interventions, and compares their organization against domain-specific neuroscience anchors. We instantiate the framework on language, reasoning (Multiple Demand), emotion appraisal, and Theory of Mind in Qwen2.5-3B-Instruct. All four domains yield behaviorally relevant substrates; reasoning, emotion appraisal, and Theory of Mind are also selective under cross-domain ablation, whereas language shows a broader prerequisite-like effect on ToM benchmarks. Organization analyses indicate mostly separated domain substrates, with distinct layer-scale profiles and much lower cross-domain similarity than an architecture-matched randomly initialized baseline. This instantiation shows what such a profile looks like and which distinctions it can draw. The framework therefore turns brain--LLM comparison from a single score into an explicit account of which neural analogy is being tested.
 \end{abstract}
 
 \section{Introduction}
@@ -144,7 +144,11 @@ where $\tilde X$ and $\tilde Y$ subtract feature-wise means. RSA correlates the 
 
 Together, these quantities define the organization profile used in the Results. The interpretation of each entry follows the metric-specific mapping above and the domain anchors in Section~2.
 
+For the organization baseline, we repeat the same hidden-state extraction, layer-unit localization, and organization analysis on an architecture-matched randomly initialized model, using the trained model's selected $k_d^\star$ values. The random-init model is localized from its own hidden states with the same domain contrasts; only the number of selected layer-units per domain is held fixed. This control asks whether the observed cross-domain geometry follows merely from architecture, tokenization, or stimulus statistics. It is not a behavioral competence comparison; it is a baseline for interpreting the trained model's organization metrics.
+
 \section{Results}
+
+The following profile instantiates the framework on a single model, showing what each stage of the analysis produces and how the metrics interact.
 
 \subsection{Benchmark Interventions Validate Candidate Substrates}
 
@@ -176,24 +180,22 @@ The selected substrates are not uniform in size. Language and reasoning are inte
 
 The depth profile adds information that the intervention matrix alone cannot provide. Language and reasoning share a later emphasis, but only reasoning shows a clean target-over-off-target intervention pattern. Emotion appraisal and ToM are more concentrated in mid-to-late layers, consistent with domains that depend on interpreted semantic context rather than low-level lexical form. Read comparatively rather than as a cortical map, the profile shows that the four substrates do not collapse into a single late generic bottleneck, and that domains with similar depth profiles can still differ sharply in specificity and scale.
 
-\subsection{Domain Relations Indicate Mostly Separated Substrates}
+\subsection{Domain Relations Indicate Mostly Separated Trained Substrates}
 
-The organization comparison is strongest when several metrics point to the same structure. Figure~\ref{fig:domain_relations} reports representational geometry, layer-unit overlap, and RSA-style domain separation, read against the domain-relation anchors above.
+The organization comparison is strongest when several metrics point to the same structure. Figure~\ref{fig:domain_relations} reports trained-model representational geometry, an architecture-matched randomly initialized baseline, and layer-unit overlap, read against the domain-relation anchors above.
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{figures/fig4_domain_relation_analysis.pdf}
-  \caption{Domain-relation analyses for the selected Qwen2.5-3B-Instruct substrates. (A) Full last-layer CKA is low across all domain pairs. (B) Selected layer-unit overlap is near zero. (C) RSA-style domain separation shows larger between-domain than within-domain distances in both full-layer and selected-unit spaces.}
+  \caption{Domain-relation analyses for the selected Qwen2.5-3B-Instruct substrates. (A) Full last-layer CKA is low across trained-model domain pairs. (B) The architecture-matched randomly initialized baseline shows much higher cross-domain CKA under the same analysis. (C) Selected layer-unit overlap in the trained model is near zero.}
   \label{fig:domain_relations}
 \end{figure}
 
-Cross-domain CKA is uniformly low. The largest full last-layer CKA is Language--ToM at $0.077$, followed by Language--Emotion at $0.068$. Reasoning has especially low CKA with emotion appraisal and ToM. Read as representational geometry, this points to separated domain structure even where the behavioral intervention profile shows coupling.
+Cross-domain CKA is uniformly low in the trained model. The largest full last-layer CKA is Language--ToM at $0.077$, followed by Language--Emotion at $0.068$. The architecture-matched randomly initialized baseline gives a different profile: its mean cross-domain CKA is $0.52$, compared with $0.04$ in the trained model. Thus the low trained-model similarity is not a trivial consequence of architecture, tokenization, or the analysis stimuli.
 
 Layer-unit overlap is also near zero. For language versus MD or ToM, this matches the fROI-style expectation of distinct coordinates. For language versus ToM, the combination of low overlap, low CKA, and asymmetric off-target effects suggests a useful distinction: the substrates are representationally separate, but the benchmark can still couple them through linguistic prerequisites. Emotion appraisal requires a more cautious reading because the corresponding neuroscience anchor allows distributed affective representations that intersect semantic and social systems.
 
-RSA gives a complementary view. In both full last-layer space and selected-unit space, between-domain distances are larger than within-domain distances, and the domain-structure correlation remains strong. The selected substrates therefore preserve a domain-separated geometry even after restricting the analysis to localized layer-units.
-
-Taken together, the relation profile is closer to a separated-systems picture than to a shared-substrate picture. That is most directly interpretable for language--MD and language--ToM, where neuroscience predicts dissociable systems. For emotion appraisal, the same separation should be read more cautiously: constructionist and appraisal accounts leave room for distributed affective representations that intersect semantic and social systems. A different appraisal localizer or a more mechanistic feature substrate could therefore change the emotion relation profile without contradicting the framework.
+RSA gives a complementary view in the trained model: in both full last-layer space and selected-unit space, between-domain distances are larger than within-domain distances, and the domain-structure correlation remains strong. Taken together, the relation profile is closer to a separated-systems picture than to a shared-substrate picture. That is most directly interpretable for language--MD and language--ToM, where neuroscience predicts dissociable systems. For emotion appraisal, the same separation should be read more cautiously: constructionist and appraisal accounts leave room for distributed affective representations that intersect semantic and social systems. A different appraisal localizer or a more mechanistic feature substrate could therefore change the emotion relation profile without contradicting the framework.
 
 \section{Discussion}
 

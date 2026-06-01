@@ -34,6 +34,8 @@ NEGATIVE = "#b42318"
 RESULTS_ROOT = Path(os.environ.get("PAPER_RESULTS_ROOT", "outputs/results"))
 FIGURES_DIR = Path(os.environ.get("PAPER_FIGURES_DIR", "paper/figures"))
 CLEAN_FIGURES = os.environ.get("PAPER_CLEAN_FIGURES", "1") != "0"
+WRITE_SOURCE_TABLES = os.environ.get("PAPER_WRITE_SOURCE_TABLES", "0") == "1"
+SAVE_PNG = os.environ.get("PAPER_SAVE_PNG", "0") == "1"
 GENERATED_FIGURE_NAMES = {
     "fig2_behavior_causal_validation.pdf",
     "fig2_behavior_causal_validation.png",
@@ -47,11 +49,13 @@ GENERATED_FIGURE_NAMES = {
     "source_fig2_display_specificity.csv",
     "source_organization_relations.csv",
     "source_organization_substrates.csv",
+    "source_random_init_relations.csv",
     "source_specificity_selected.csv",
 }
 CASE_MODEL = os.environ.get("PAPER_CASE_MODEL", "Qwen2.5-3B-Instruct")
 CASE_TAG = f"{CASE_MODEL}_n500_prontoqa_bigtom"
 CASE_DIR = RESULTS_ROOT / CASE_TAG
+RANDOM_CASE_DIR = RESULTS_ROOT / f"{CASE_TAG}_random"
 METHOD = os.environ.get("PAPER_LOCALIZER_METHOD", "layer_unit_abs_t")
 SELECTED_K = {
     "language": int(os.environ.get("PAPER_K_LANGUAGE", "200")),
@@ -77,14 +81,18 @@ def main() -> None:
     tables = build_summary_tables(source)
 
     prepare_output_dir(FIGURES_DIR)
-    write_source_tables(tables, FIGURES_DIR)
-    write_manifest(source, tables, FIGURES_DIR)
+    if WRITE_SOURCE_TABLES:
+        write_source_tables(tables, FIGURES_DIR)
+        write_manifest(source, tables, FIGURES_DIR)
 
     plot_fig2_behavior_causal(source, tables, FIGURES_DIR)
     plot_fig3_organization_profile(source, tables, FIGURES_DIR)
     plot_fig4_domain_relations(source, FIGURES_DIR)
 
-    print(f"Wrote figures and source tables to {FIGURES_DIR}")
+    if WRITE_SOURCE_TABLES:
+        print(f"Wrote figures and source tables to {FIGURES_DIR}")
+    else:
+        print(f"Wrote figures to {FIGURES_DIR}")
     print("Generated: fig2_behavior_causal_validation, fig3_four_domain_organization_profile, fig4_domain_relation_analysis")
 
 
@@ -102,11 +110,14 @@ def prepare_output_dir(path: Path) -> None:
 def load_source_data() -> dict[str, Any]:
     specificity_path = CASE_DIR / "benchmark_specificity_abs_t" / "benchmark_specificity_summary.csv"
     organization_dir = CASE_DIR / "organization_abs_t_selected"
+    random_organization_dir = RANDOM_CASE_DIR / "organization_abs_t_selected"
     required = [
         specificity_path,
         organization_dir / "organization_analysis.json",
         organization_dir / "organization_substrates.csv",
         organization_dir / "organization_relations.csv",
+        random_organization_dir / "organization_analysis.json",
+        random_organization_dir / "organization_relations.csv",
     ]
     missing = [str(path) for path in required if not path.exists()]
     if missing:
@@ -119,6 +130,8 @@ def load_source_data() -> dict[str, Any]:
         "organization": json.loads((organization_dir / "organization_analysis.json").read_text(encoding="utf-8")),
         "substrates": read_csv(organization_dir / "organization_substrates.csv"),
         "relations": read_csv(organization_dir / "organization_relations.csv"),
+        "random_organization": json.loads((random_organization_dir / "organization_analysis.json").read_text(encoding="utf-8")),
+        "random_relations": read_csv(random_organization_dir / "organization_relations.csv"),
         "specificity_rows": load_all_specificity_rows(RESULTS_ROOT),
     }
 
@@ -147,6 +160,7 @@ def build_summary_tables(source: dict[str, Any]) -> dict[str, list[dict[str, Any
     organization_substrates = organization_substrate_rows_from_json(source["organization"])
     validate_organization_k(organization_substrates, SELECTED_K)
     organization_relations = normalize_rows(source["relations"])
+    random_init_relations = normalize_rows(source["random_relations"])
 
     domain_profile: list[dict[str, Any]] = []
     specificity_by_domain = {row["domain"]: row for row in specificity_selected}
@@ -174,6 +188,7 @@ def build_summary_tables(source: dict[str, Any]) -> dict[str, list[dict[str, Any
         "cross_model_specificity": cross_model_specificity,
         "organization_substrates": organization_substrates,
         "organization_relations": organization_relations,
+        "random_init_relations": random_init_relations,
         "domain_profile": domain_profile,
     }
 
@@ -297,7 +312,7 @@ def write_manifest(source: dict[str, Any], tables: dict[str, list[dict[str, Any]
         "figures": {
             "fig2_behavior_causal_validation": "Ablation target effects and off-target specificity profile.",
             "fig3_four_domain_organization_profile": "Selected layer-unit depth profile.",
-            "fig4_domain_relation_analysis": "CKA, overlap, and RSA separation summaries.",
+            "fig4_domain_relation_analysis": "Trained vs. random-init CKA baseline and selected layer-unit overlap.",
         },
         "source_rows": {name: len(rows) for name, rows in tables.items()},
     }
@@ -378,40 +393,24 @@ def plot_fig3_organization_profile(source: dict[str, Any], tables: dict[str, lis
 def plot_fig4_domain_relations(source: dict[str, Any], out_dir: Path) -> None:
     plt = configured_plt()
     fig = plt.figure(figsize=(7.4, 2.75))
-    grid = fig.add_gridspec(1, 3, width_ratios=[1.0, 1.0, 1.1], wspace=0.43)
+    grid = fig.add_gridspec(1, 3, width_ratios=[1.0, 1.0, 1.0], wspace=0.43)
     ax_cka = fig.add_subplot(grid[0, 0])
-    ax_iou = fig.add_subplot(grid[0, 1])
-    ax_rsa = fig.add_subplot(grid[0, 2])
+    ax_random = fig.add_subplot(grid[0, 1])
+    ax_iou = fig.add_subplot(grid[0, 2])
 
     relations = normalize_rows(source["relations"])
+    random_relations = normalize_rows(source["random_relations"])
     cka = relation_matrix(relations, "full_last_layer_cka")
+    random_cka = relation_matrix(random_relations, "full_last_layer_cka")
     iou = relation_matrix(relations, "layer_unit_iou")
+    cka_vmax = max(float(np.nanmax(cka)), float(np.nanmax(random_cka)))
 
-    plot_symmetric_heatmap(ax_cka, cka, title="Full last-layer CKA", cmap="Blues", value_format=".3f")
+    plot_symmetric_heatmap(ax_cka, cka, title="Trained CKA", cmap="Blues", value_format=".3f", vmax=cka_vmax)
     panel_label(ax_cka, "A")
+    plot_symmetric_heatmap(ax_random, random_cka, title="Random-init CKA", cmap="Blues", value_format=".3f", vmax=cka_vmax)
+    panel_label(ax_random, "B")
     plot_symmetric_heatmap(ax_iou, iou, title="Layer-unit overlap", cmap="Greens", value_format=".3f")
-    panel_label(ax_iou, "B")
-
-    org = source["organization"]
-    full_rsa = org["geometry"]["full_last_layer_domain_rsa"]
-    sub_rsa = org["geometry"]["substrate_union_domain_rsa"]
-    labels = ["Full layer", "Selected units"]
-    within = [float(full_rsa["within_mean_distance"]), float(sub_rsa["within_mean_distance"])]
-    between = [float(full_rsa["between_mean_distance"]), float(sub_rsa["between_mean_distance"])]
-    x = np.arange(len(labels))
-    width = 0.34
-    ax_rsa.bar(x - width / 2, within, width=width, color="#9ecae1", label="Within domain")
-    ax_rsa.bar(x + width / 2, between, width=width, color="#3182bd", label="Between domain")
-    ax_rsa.set_xticks(x, labels)
-    ax_rsa.set_ylabel("Distance")
-    ax_rsa.set_title("Domain separation")
-    ax_rsa.legend(loc="upper right", frameon=False, handlelength=1.4)
-    finish_axis(ax_rsa)
-    ymax = max(between) * 1.28
-    ax_rsa.set_ylim(0, ymax)
-    ax_rsa.text(0, between[0] + ymax * 0.035, f"rho={float(full_rsa['rsa_spearman']):.2f}", ha="center", fontsize=6.6, color=AXIS_COLOR)
-    ax_rsa.text(1, between[1] + ymax * 0.035, f"rho={float(sub_rsa['rsa_spearman']):.2f}", ha="center", fontsize=6.6, color=AXIS_COLOR)
-    panel_label(ax_rsa, "C")
+    panel_label(ax_iou, "C")
 
     save_figure(fig, out_dir, "fig4_domain_relation_analysis")
 
@@ -468,12 +467,14 @@ def relation_matrix(relations: list[dict[str, Any]], field: str) -> np.ndarray:
     return matrix
 
 
-def plot_symmetric_heatmap(ax, matrix: np.ndarray, *, title: str, cmap: str, value_format: str) -> None:
+def plot_symmetric_heatmap(ax, matrix: np.ndarray, *, title: str, cmap: str, value_format: str, vmax: float | None = None) -> None:
     plot_matrix = np.ma.masked_invalid(matrix)
-    vmax = float(np.nanmax(matrix)) if np.isfinite(matrix).any() else 1.0
-    im = ax.imshow(plot_matrix, cmap=cmap, vmin=0, vmax=max(vmax, 1e-6), aspect="equal")
+    if vmax is None:
+        vmax = float(np.nanmax(matrix)) if np.isfinite(matrix).any() else 1.0
+    im = ax.imshow(plot_matrix, cmap=cmap, vmin=0, vmax=max(float(vmax), 1e-6), aspect="equal")
     ax.set_xticks(range(len(DOMAINS)), [DOMAIN_LABELS[d] for d in DOMAINS], rotation=30, ha="right")
     ax.set_yticks(range(len(DOMAINS)), [DOMAIN_LABELS[d] for d in DOMAINS])
+    ax.tick_params(axis="both", length=0)
     ax.set_title(title)
     for i in range(len(DOMAINS)):
         for j in range(len(DOMAINS)):
@@ -560,8 +561,9 @@ def finish_axis(ax) -> None:
 
 
 def save_figure(fig, out_dir: Path, stem: str) -> None:
-    for ext in ("png", "pdf"):
-        fig.savefig(out_dir / f"{stem}.{ext}", bbox_inches="tight", pad_inches=0.035)
+    fig.savefig(out_dir / f"{stem}.pdf", bbox_inches="tight", pad_inches=0.035)
+    if SAVE_PNG:
+        fig.savefig(out_dir / f"{stem}.png", bbox_inches="tight", pad_inches=0.035)
     configured_plt().close(fig)
 
 
