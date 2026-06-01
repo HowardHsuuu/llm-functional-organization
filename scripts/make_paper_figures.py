@@ -32,8 +32,23 @@ WEAK = "#d0d5dd"
 NEGATIVE = "#b42318"
 
 RESULTS_ROOT = Path(os.environ.get("PAPER_RESULTS_ROOT", "outputs/results"))
-FIGURES_DIR = Path(os.environ.get("PAPER_FIGURES_DIR", "paper/new_figures"))
+FIGURES_DIR = Path(os.environ.get("PAPER_FIGURES_DIR", "paper/figures"))
 CLEAN_FIGURES = os.environ.get("PAPER_CLEAN_FIGURES", "1") != "0"
+GENERATED_FIGURE_NAMES = {
+    "fig2_behavior_causal_validation.pdf",
+    "fig2_behavior_causal_validation.png",
+    "fig3_four_domain_organization_profile.pdf",
+    "fig3_four_domain_organization_profile.png",
+    "fig4_domain_relation_analysis.pdf",
+    "fig4_domain_relation_analysis.png",
+    "paper_figure_manifest.json",
+    "source_cross_model_specificity.csv",
+    "source_domain_profile.csv",
+    "source_fig2_display_specificity.csv",
+    "source_organization_relations.csv",
+    "source_organization_substrates.csv",
+    "source_specificity_selected.csv",
+}
 CASE_MODEL = os.environ.get("PAPER_CASE_MODEL", "Qwen2.5-3B-Instruct")
 CASE_TAG = f"{CASE_MODEL}_n500_prontoqa_bigtom"
 CASE_DIR = RESULTS_ROOT / CASE_TAG
@@ -45,6 +60,8 @@ SELECTED_K = {
     "tom": int(os.environ.get("PAPER_K_TOM", "500")),
 }
 FIG2_DISPLAY_K = SELECTED_K
+MIN_TARGET_DROP = float(os.environ.get("PAPER_MIN_TARGET_DROP", "0.1"))
+MIN_ACCURACY_DROP = float(os.environ.get("PAPER_MIN_ACCURACY_DROP", "0.05"))
 DEPRECATED_SOURCE_FIELDS = {
     "validated_effect",
     "random_p_value",
@@ -73,9 +90,12 @@ def main() -> None:
 
 def prepare_output_dir(path: Path) -> None:
     if CLEAN_FIGURES and path.exists():
-        if path.name not in {"new_figures", "new_figure"}:
-            raise SystemExit(f"Refusing to clean {path}. Use PAPER_FIGURES_DIR=paper/new_figures or PAPER_CLEAN_FIGURES=0.")
-        shutil.rmtree(path)
+        for child in path.iterdir():
+            if child.name in GENERATED_FIGURE_NAMES:
+                if child.is_dir():
+                    shutil.rmtree(child)
+                else:
+                    child.unlink()
     path.mkdir(parents=True, exist_ok=True)
 
 
@@ -223,19 +243,42 @@ def cross_model_specificity_summary(rows: list[dict[str, Any]]) -> list[dict[str
         grouped.setdefault((row["model"], row["ablate_domain"]), []).append(row)
     out = []
     for (model, domain), group in sorted(grouped.items(), key=lambda item: (model_sort_key(item[0][0]), DOMAINS.index(item[0][1]))):
+        group = [row for row in group if is_nontrivial_target_effect(row)]
+        if not group:
+            continue
         best = max(
             group,
-            key=lambda row: (
-                bool(row["max_specific"]),
-                bool(row["mean_specific"]),
-                float(row["specificity_ic"]),
-                float(row["target_drop"]),
-            ),
+            key=specificity_selection_key,
         )
         best = dict(best)
         best["domain"] = domain
         out.append(best)
     return out
+
+
+def specificity_selection_key(row: dict[str, Any]) -> tuple[bool, bool, bool, bool, float, float, float, int]:
+    target = float(row.get("target_drop") or 0.0)
+    active = bool(row.get("active")) or target > 0
+    return (
+        is_nontrivial_target_effect(row),
+        active,
+        bool(row.get("max_specific")),
+        bool(row.get("mean_specific")),
+        float(row.get("specificity_ic") or 0.0),
+        target,
+        selected_accuracy_drop(row),
+        -int(row.get("k") or 0),
+    )
+
+
+def is_nontrivial_target_effect(row: dict[str, Any]) -> bool:
+    target = float(row.get("target_drop") or 0.0)
+    active = bool(row.get("active")) or target > 0
+    return active and (target >= MIN_TARGET_DROP or selected_accuracy_drop(row) >= MIN_ACCURACY_DROP)
+
+
+def selected_accuracy_drop(row: dict[str, Any]) -> float:
+    return float(row.get("baseline_accuracy") or 0.0) - float(row.get("ablated_accuracy") or 0.0)
 
 
 def write_source_tables(tables: dict[str, list[dict[str, Any]]], out_dir: Path) -> None:
