@@ -1,0 +1,293 @@
+{
+  "repositories": {
+    "han": {
+      "repo": "Pengrui-Han/LLM_Modularity",
+      "revision": "239ca6f35c9746c358853fcbbc8448b101c50377"
+    },
+    "jam": {
+      "repo": "YassineJamaa/MIT-Thesis-LLM",
+      "revision": "8508ce4ee7169bd04974237b74fe4064d2061101"
+    },
+    "bt": {
+      "repo": "cicl-stanford/procedural-evals-tom",
+      "revision": "fe647d680bddb69f738519313bed625f9e93b549"
+    },
+    "blimp": {
+      "repo": "alexwarstadt/blimp",
+      "revision": "3e56b06fcabca9b30822fc66435fca6b1aa40bb1"
+    }
+  },
+  "archives": {
+    "tom.zip": "https://saxelab.mit.edu/wp-content/uploads/2018/11/tomloc.zip",
+    "crowd.zip": "https://www.romanklinger.de/data-sets/crowd-enVent2023.zip",
+    "benchmarks/exploretom.parquet": "https://huggingface.co/datasets/PNYX/ExploreToM/resolve/365fe0fb5157f79d208dca800a6b3bfaa0454070/datasets/facebook/exploretom-train_nth_order=1.parquet",
+    "benchmarks/prontoqa.parquet": "https://huggingface.co/datasets/smoorsmith/prontoqa/resolve/ced2f111511a0fc20e819b8444478616a7b4dd82/data/test-00000-of-00001.parquet",
+    "benchmarks/arc_challenge.parquet": "https://huggingface.co/datasets/allenai/ai2_arc/resolve/210d026faf9955653af8916fad021475a3f00453/ARC-Challenge/test-00000-of-00001.parquet"
+  },
+  "sha256": {
+    "han/config/Lan/config.json": "7be38ceedd633e460f912afb634a2e51a5053bfc80787a0bd357f0415fc379cc",
+    "han/config/MD/config.json": "a613811376b4a014989aeff168539891fcc8180cb267877f663f868eaa48c44e",
+    "han/config/ToM/config.json": "89ac24414be13caf081929a1e3dacf1af966857a384ac8ad9e7d53b13ac2580b",
+    "han/config/phys/config.json": "0ebafb19b1ace8eba9c7b99f8a65c37af24d4298d31551b9bb51ac10e1985936",
+    "han/data/Lan/anaphor_gender_agreement.json": "d3981fe28165a15eebaddb6480f86a3f7b83dfb07d215320df9a05172f535f90",
+    "han/data/Lan/det_noun_agreement_irregular.json": "82b8322a96613324bfe294e3467a6f457cfcd0efa544c288d7c8654368845acf",
+    "han/data/Lan/det_noun_agreement_regular.json": "f315e1f6e3cb9652803bd0b9c5559163766854e914f109cd06bf833fe225dc49",
+    "han/data/Lan/det_noun_agreement_with_adjective.json": "f621954bc81ea56822dad6fbff29ba4ab26446ce9dfedaf53df33b04b109e836",
+    "han/data/Lan/hypernymy.json": "d32b6615e4e554dc102eee09fc0f7b593f168645ffa3b1ff50d9f5029af16f76",
+    "han/data/Lan/npi.json": "b98d0493a95b0ac44a08d40140c2e7dd2689e3174947e4f44ebb22a1f3c66595",
+    "han/data/Lan/subject_verb_agreement.json": "f9e640b0e050cafd8351981aed5c48573c8964a606c127e69bf629cc5a614f72",
+    "han/data/Lan/wug.json": "5db95f97c25aaabe643b4dacfd36a3fafa258ac26679d040719312a30936c633",
+    "han/data/MD/add_sub_2op_symbolic.json": "e3e41edca6f5eb53b601f5c6705e6b41696f9bcb841cb6117f4e92c9f0aa0cb6",
+    "han/data/MD/add_sub_2op_verbal.json": "fae9e8d3daed84da676e7592bbee15e39872f457ae6c8e78f0d636f22861dd0d",
+    "han/data/MD/add_sub_3op_symbolic.json": "e9e6f345212e26d3b3a395d5be4f6372c40a9ed64ada3eb3130893b3f638a54e",
+    "han/data/MD/add_sub_3op_verbal.json": "ab98fd4db71b64921c874d7ac47b3f445688bbce99acf5bb2c748c81e79833b4",
+    "han/data/MD/code_A.json": "ca534d214a40075f0beb80490e35760a76b317a82391676f06496bbdad6305d5",
+    "han/data/MD/code_B.json": "dc61a17196a2a4a54f65d90e3666fe88f28fdeae376abb71f1f780e8d792916d",
+    "han/data/MD/code_conditional.json": "723479207e7cd4ccaa06d12b899466c5a2478f8e97fb08a033d52de2a991439d",
+    "han/data/MD/code_list.json": "6e6c093ddfad08cd3fdcddbaa90875ef5c88383dae8d55e646bbdacded155c15",
+    "han/data/MD/code_loop.json": "d1f8a7b0e845af6df20eec1a746641b3b784c23fadd1539462efdf5ce7303166",
+    "han/data/MD/logic_propositional_1.json": "4b880c5cea45b8bd12afe6fb17d29c1c2e5ecfa585dac8252e01f75b9a455e8c",
+    "han/data/MD/logic_propositional_symbolic.json": "362797ee7c0fa4763d5e659e659650346bb5cade6273b89e0dcd95a479be48c0",
+    "han/data/MD/logic_syllogism_1.json": "fa65e63415c0ae11238d962f8e22479401991d7c749cee9309e41b7905ef2525",
+    "han/data/MD/logic_syllogism_symbolic.json": "59c131daa680228311b6575e88bcca8d4ce0023306bd00a295a7cc2a92db5816",
+    "han/data/MD/mul_div_2op_symbolic.json": "ccdd25d68808d03cbc433a9a524402c142a38c1a45b7c563752431281db8aaba",
+    "han/data/MD/mul_div_2op_verbal.json": "8b73332081e3b44379165c8bfad27882a48fa364d548b98dd8c8ba9080d9c5aa",
+    "han/data/MD/mul_div_3op_symbolic.json": "a8508b41196e7312c8b65af14f080139a1721297407b650c4f70bb55a3590478",
+    "han/data/MD/mul_div_3op_verbal.json": "dcf5ae158822786e590634ea7f7835fcc78a887e6a11f241fb1c683d48c70746",
+    "han/data/MD/number_sequence.json": "aeee82079fc2648ea67b679ca5ca5755c641b0dcc134c39513a5bd355de288a2",
+    "han/data/MD/number_sorting.json": "66fb12407e3d25aa9a3f86caa8664c6c91807a82bf218ab1637c5b44b4f21179",
+    "han/data/MD/simple_equation.json": "334bf58505fa81912e452b2685c16f73a5cbf00d03e22527e98fd1bd180d778d",
+    "han/data/ToM/agent.json": "e8138316b3b03b351e61783c769124c5c31e853533f097a3ec5b30aabe3bcc05",
+    "han/data/ToM/desires_goals.json": "d083e8ac99c7b2d4e5352427a67962ffdc3034381685690bba46036793373eed",
+    "han/data/ToM/emotion_fewshot.json": "0eeaa30673c8ae53b55a18867b5a547d291f1519b7d4aa2352d4d90913a958e9",
+    "han/data/ToM/norm_appropriate.json": "89b09c3f98557b88b8e9f7096a109c6f1842050862f7d7ff42339c86bf45822e",
+    "han/data/ToM/norm_moral.json": "713473163a24404027a5910b2fb4f13840f03730bf7fbef1f88845662ed2f78a",
+    "han/data/ToM/primary_emotions.json": "61650bd16aeda773e1be416d2b84e0973b6530f68024f1f8878fb943d8624de6",
+    "han/data/ToM/secondary_emotions.json": "95ce5f13b7fc062ca51f644980d033322f55af8cef9e570492506bf8e89947b0",
+    "han/data/ToM/social_interactions.json": "a8d9eeebb214fa71023d05ba00b0b325e90059668f04f357d831ea0c48c10f46",
+    "han/data/ToM/social_relations.json": "953f4547c73810c5df7d6454134e62fcb613653f543a532de9328fefe56f2a65",
+    "han/data/phys/phys_brightness.json": "4d030a03e4b54bb17bb382fe480c439b11204d294ba06a952bc070eaf72aaa0f",
+    "han/data/phys/phys_buoyancy.json": "2e888053d2c3e28ad77b492b311a6ba01654c51ba19f9df3101d935bcefb7408",
+    "han/data/phys/phys_elasticity.json": "2e6119deaa36f84af88bf6ccbde5e64396d42e61a7a2ca0e180e9195dfcd384e",
+    "han/data/phys/phys_newton.json": "3a9ee9db28ffcd3b14f4565c75dcf06f7b54b42856b75b4da3fc1e531bc33d57",
+    "han/data/phys/phys_prost.json": "0c36ed273ecab7faa3fb24fa7cdded9753eaf825a89ae5978df98c6434096ca7",
+    "han/data/phys/phys_solubility.json": "69287ba3d829faaa5ac8ce6c89808f612aba4cb26dd3cfb78e5f9aa42e00966e",
+    "han/data/phys/phys_speed.json": "5883e52dd53f597247ebfc2b309e8c4b37537da15906ae285b89e4cd206ec364",
+    "han/data/phys/phys_stability.json": "830ae4b33591097ff6f051953aae7229d05fbddfb48ff15df6527df8c4be0e07",
+    "han/data/phys/phys_temperature.json": "a15db7c25740353a96a394d42ca4ed039a732b4171f7fc01ab674fabd95d6ca8",
+    "jam/dataset/benchmarks/MATH/test.jsonl": "4e2592124096ee46e8ef3c75b94afc3b33c6337cae1076de8acc345157bc4a89",
+    "jam/dataset/benchmarks/ToMi/ToMi-finalNeuralTOM.csv": "7cfbd1b4ed86034a1ce7b7da40b83adb57dfaba4d3ec08606158cf6527dc5d3a",
+    "jam/dataset/localizer/langloc/langloc_fmri_run1_stim_set1.csv": "6a545fd8033bcddeaf465a6013f65ed511a2aaf537e493a83cb2515989d8316f",
+    "jam/dataset/localizer/langloc/langloc_fmri_run1_stim_set2.csv": "d480f698da43ce58a579230dc93145a287da0c0a21266628dee725dc247766b4",
+    "jam/dataset/localizer/langloc/langloc_fmri_run1_stim_set3.csv": "cfcd11f6e7879b4b5d038ec16946e8a685527d6f7f176aca5d6565a266a8c4d4",
+    "jam/dataset/localizer/langloc/langloc_fmri_run1_stim_set4.csv": "04dfcd8ceef370ed71d2a065d05d833d7c6028d4a4f87afaf8455b204eb8bd5a",
+    "jam/dataset/localizer/langloc/langloc_fmri_run1_stim_set5.csv": "4ded965faa4af50afb3ea47ce7df270957d2c27035a7d6c4a6c7e71ff48a2641",
+    "jam/dataset/localizer/langloc/langloc_fmri_run2_stim_set1.csv": "39c1c98a856b87a0f927d907a736f00d0631ba37a70768ffcad4eea70a810509",
+    "jam/dataset/localizer/langloc/langloc_fmri_run2_stim_set2.csv": "aaad394e427c603d932cef9a072c4046f24b72ad354898cc2d5382267f601a2a",
+    "jam/dataset/localizer/langloc/langloc_fmri_run2_stim_set3.csv": "f62ad8c191478278365d664dc111c7bfd6cfe5590bea6f16bc27f86ec2f54f7b",
+    "jam/dataset/localizer/langloc/langloc_fmri_run2_stim_set4.csv": "4f03100af15982eeba419bcd457f0a2d4f10ae08d61c5c49cc4f8ad97ec1719a",
+    "jam/dataset/localizer/langloc/langloc_fmri_run2_stim_set5.csv": "e52ca8c5cd341fcb8fbc7841c584c4d4e162fa4b3405e1178ccdbb4eec07fe4b",
+    "jam/dataset/localizer/pain-tom/emotion_pain.txt": "b9c200111d03aa8e83cddd7657b57802d722e5c288846ecc6eb80ff0fb63e4d8",
+    "jam/dataset/localizer/pain-tom/physical_pain.txt": "a178e9fc75cc0191e83c8d5e084c7c42f39f3a63a3e78a310db58e82ce1e19ff",
+    "bt/data/bigtom/bigtom.csv": "a14884fbff5b61d3fa194ab166764b553ab795fcb1359e69d1282eadf3011a46",
+    "blimp/data/distractor_agreement_relational_noun.jsonl": "37c1553f4c6594b162256edce0f6b40bad1898b311c8aaa69605b526b6494a34",
+    "blimp/data/distractor_agreement_relative_clause.jsonl": "854728b6db8f23f12583f7332b654835351eaedb50783e6f2a3bf6c101b8c422",
+    "tom.zip": "8c23782ec3269e22f368c9de7f426dc99bb6e551ebf6613f2eeebd877363845e",
+    "crowd.zip": "61c22527795669a0556df8d7441d3a7bf13ef8b2266b0433881645e92bf885e6",
+    "benchmarks/exploretom.parquet": "cbb09df186491af214da283bb51cf70f63fdd745256c848e2cc4cd1f2e800718",
+    "benchmarks/prontoqa.parquet": "ceadb7a289c56e6ff63164542d25c78adaaaa06068e43b962ff181f0ee85588a",
+    "benchmarks/arc_challenge.parquet": "62f03257e737aed263f55c6abf87c7bb0028a44a6bdd2a26eb1279eb42c1d1e9",
+    "blimp/data/adjunct_island.jsonl": "ecc71c452516de03deeb9262b4203e45220dc52727327a08eef07c79c01eac8b",
+    "blimp/data/determiner_noun_agreement_1.jsonl": "f48065fd760d0fd1a895012860d38bdf3c2ac115cd221e521684cc430c0f1855",
+    "blimp/data/npi_present_2.jsonl": "52fcfa230a40ae27998273cc08ecd062aad17025c92389df3404a85ed519909b",
+    "blimp/data/passive_2.jsonl": "4d49e438185bed4122a252dd9ee69bc8eccb2fe6c1b09ccc78198fd925fed8c5",
+    "blimp/data/principle_A_c_command.jsonl": "74c8111666542c797dee1c38c9e432b0b65751dfa0faa51874a990f2cbfc76fc",
+    "blimp/data/wh_island.jsonl": "77824ca8c0008fb7a204e785ca2dcee1b2803f666bb545bd95cb8a51e04f1a4c"
+  },
+  "tasks": {
+    "anaphor_gender_agreement": {
+      "domain": "Lan",
+      "file": "anaphor_gender_agreement.json"
+    },
+    "det_noun_agreement_irregular": {
+      "domain": "Lan",
+      "file": "det_noun_agreement_irregular.json"
+    },
+    "det_noun_agreement_regular": {
+      "domain": "Lan",
+      "file": "det_noun_agreement_regular.json"
+    },
+    "det_noun_agreement_with_adjective": {
+      "domain": "Lan",
+      "file": "det_noun_agreement_with_adjective.json"
+    },
+    "subject_verb_agreement": {
+      "domain": "Lan",
+      "file": "subject_verb_agreement.json"
+    },
+    "npi": {
+      "domain": "Lan",
+      "file": "npi.json"
+    },
+    "hypernymy": {
+      "domain": "Lan",
+      "file": "hypernymy.json"
+    },
+    "wug": {
+      "domain": "Lan",
+      "file": "wug.json"
+    },
+    "logic_syllogism_1": {
+      "domain": "MD",
+      "file": "logic_syllogism_1.json"
+    },
+    "logic_syllogism_symbolic": {
+      "domain": "MD",
+      "file": "logic_syllogism_symbolic.json"
+    },
+    "logic_propositional_1": {
+      "domain": "MD",
+      "file": "logic_propositional_1.json"
+    },
+    "logic_propositional_symbolic": {
+      "domain": "MD",
+      "file": "logic_propositional_symbolic.json"
+    },
+    "number_sequence": {
+      "domain": "MD",
+      "file": "number_sequence.json"
+    },
+    "add_sub_2op_verbal": {
+      "domain": "MD",
+      "file": "add_sub_2op_verbal.json"
+    },
+    "add_sub_2op_symbolic": {
+      "domain": "MD",
+      "file": "add_sub_2op_symbolic.json"
+    },
+    "add_sub_3op_verbal": {
+      "domain": "MD",
+      "file": "add_sub_3op_verbal.json"
+    },
+    "add_sub_3op_symbolic": {
+      "domain": "MD",
+      "file": "add_sub_3op_symbolic.json"
+    },
+    "mul_div_2op_verbal": {
+      "domain": "MD",
+      "file": "mul_div_2op_verbal.json"
+    },
+    "mul_div_2op_symbolic": {
+      "domain": "MD",
+      "file": "mul_div_2op_symbolic.json"
+    },
+    "mul_div_3op_verbal": {
+      "domain": "MD",
+      "file": "mul_div_3op_verbal.json"
+    },
+    "mul_div_3op_symbolic": {
+      "domain": "MD",
+      "file": "mul_div_3op_symbolic.json"
+    },
+    "simple_equation": {
+      "domain": "MD",
+      "file": "simple_equation.json"
+    },
+    "number_sorting": {
+      "domain": "MD",
+      "file": "number_sorting.json"
+    },
+    "code_conditional": {
+      "domain": "MD",
+      "file": "code_conditional.json"
+    },
+    "code_loop": {
+      "domain": "MD",
+      "file": "code_loop.json"
+    },
+    "code_list": {
+      "domain": "MD",
+      "file": "code_list.json"
+    },
+    "code_A": {
+      "domain": "MD",
+      "file": "code_A.json"
+    },
+    "code_B": {
+      "domain": "MD",
+      "file": "code_B.json"
+    },
+    "agent": {
+      "domain": "ToM",
+      "file": "agent.json"
+    },
+    "social_interactions": {
+      "domain": "ToM",
+      "file": "social_interactions.json"
+    },
+    "social_relations": {
+      "domain": "ToM",
+      "file": "social_relations.json"
+    },
+    "desires_goals": {
+      "domain": "ToM",
+      "file": "desires_goals.json"
+    },
+    "primary_emotions": {
+      "domain": "ToM",
+      "file": "primary_emotions.json"
+    },
+    "secondary_emotions": {
+      "domain": "ToM",
+      "file": "secondary_emotions.json"
+    },
+    "emotion_fewshot": {
+      "domain": "ToM",
+      "file": "emotion_fewshot.json"
+    },
+    "norm_appropriate": {
+      "domain": "ToM",
+      "file": "norm_appropriate.json"
+    },
+    "norm_moral": {
+      "domain": "ToM",
+      "file": "norm_moral.json"
+    },
+    "phys_newton": {
+      "domain": "phys",
+      "file": "phys_newton.json"
+    },
+    "phys_prost": {
+      "domain": "phys",
+      "file": "phys_prost.json"
+    },
+    "physics_buoyancy": {
+      "domain": "phys",
+      "file": "phys_buoyancy.json"
+    },
+    "physics_brightness": {
+      "domain": "phys",
+      "file": "phys_brightness.json"
+    },
+    "physics_elasticity": {
+      "domain": "phys",
+      "file": "phys_elasticity.json"
+    },
+    "physics_solubility": {
+      "domain": "phys",
+      "file": "phys_solubility.json"
+    },
+    "physics_speed": {
+      "domain": "phys",
+      "file": "phys_speed.json"
+    },
+    "physics_stability": {
+      "domain": "phys",
+      "file": "phys_stability.json"
+    },
+    "physics_temperature": {
+      "domain": "phys",
+      "file": "phys_temperature.json"
+    }
+  }
+}

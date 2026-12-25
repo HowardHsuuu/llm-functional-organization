@@ -1,8 +1,0 @@
-extends: ../default.yaml
-model:
-  name: google/gemma-4-E4B-it
-  loader: image_text_to_text
-  attn_implementation: sdpa
-  dtype: bfloat16
-  batch_size: 1
-  max_seq_length: 512

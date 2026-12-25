@@ -1,2 +1,0 @@
-domain,method,k,validated_effect,random_p_value,specific_drop,random_drop_mean,baseline_accuracy,n_units,n_layers_touched,peak_layer,peak_layer_fraction,mean_layer,layer_entropy
-reasoning,layer_unit_abs_t,100,,,,,,100,30,13,0.08,18.76,0.9138553442918338

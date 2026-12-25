@@ -1,30 +1,36 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "brainlike-eval"
-version = "0.1.0"
-description = "Clean pipeline for organization-level brain-like evaluation of LLM functional networks."
+name = "funcorg"
+dynamic = ["version"]
+description = "Localize and intervene on functional networks in causal language models."
 requires-python = ">=3.10"
 readme = "README.md"
-dependencies = [
-  "torch>=2.8",
-  "transformers>=5.5.0",
-  "datasets==3.5.1",
-  "accelerate",
-  "numpy>=1.24",
-  "scipy>=1.11",
-  "scikit-learn>=1.3",
-  "matplotlib>=3.7",
-  "pyyaml",
-]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "HowardHsuuu"}]
+dependencies = ["torch>=2.8", "numpy>=1.24", "transformers>=5.5.0"]
 
 [project.scripts]
-brainlike-eval = "brainlike_eval.cli:main"
+funcorg-data = "funcorg.datasets:main"
+
+[tool.setuptools.package-data]
+funcorg = ["sources.json"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff", "scipy>=1.11", "pyarrow>=16"]
+parquet = ["pyarrow>=16"]
+stats = ["scipy>=1.11"]
+large = ["accelerate"]
+
+[tool.setuptools.dynamic]
+version = {attr = "funcorg.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["funcorg*"]
 
 [tool.ruff]
 line-length = 100

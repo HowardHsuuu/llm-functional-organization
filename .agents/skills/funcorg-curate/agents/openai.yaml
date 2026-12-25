@@ -1,0 +1,4 @@
+interface:
+  display_name: "FuncOrg Corpus Preparation"
+  short_description: "Plan FuncOrg data by experimental role"
+  default_prompt: "Use $funcorg-curate to map my datasets to each FuncOrg role, preserve existing sets, split shared sources only where needed and check for leakage."

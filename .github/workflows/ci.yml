@@ -1,0 +1,44 @@
+name: Test distributions
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Build source archive and wheel from that archive
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - name: Install the wheel and unpack test inputs
+        run: |
+          wheels=(dist/*.whl)
+          python -m pip install "${wheels[0]}[dev]"
+          python -m pip check
+          mkdir "$RUNNER_TEMP/funcorg"
+          tar -xzf dist/*.tar.gz --strip-components=1 -C "$RUNNER_TEMP/funcorg"
+      - name: Test the installation from the unpacked source archive
+        env:
+          HF_HUB_OFFLINE: "1"
+          OMP_NUM_THREADS: "1"
+        run: |
+          cd "$RUNNER_TEMP/funcorg"
+          python -c 'import funcorg, importlib.metadata as m; assert funcorg.__version__ == m.version("funcorg")'
+          ruff check src tests examples scripts
+          ruff format --check src tests examples scripts
+          python -m pytest -q
+          funcorg-data --list

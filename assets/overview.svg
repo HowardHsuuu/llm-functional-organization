@@ -1,0 +1,251 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1500" height="550" viewBox="0 0 1500 550" role="img" aria-labelledby="title desc">
+  <title id="title">Studying functional organization with FuncOrg</title>
+  <desc id="desc">Neuroscience informs the choice of contrasts and the interpretation of network overlap. Sentence and arithmetic contrasts identify two sets of units in one language model. Crosses mark separate interventions on the blue and gold networks, including the same shared unit each time. The two sets share one of eleven distinct units.</desc>
+  <defs>
+    <g id="brain" stroke-linecap="round" stroke-linejoin="round">
+      <g stroke="#435570" stroke-width="1.8">
+        <path fill="#dfe6f0" d="M85 76 Q98 84 106 98 L117 97 Q109 81 120 69 Z"/>
+        <path fill="#d0dbea" d="M106 67 C99 85 122 92 131 85 Q144 82 141 63 Z"/>
+        <path fill="none" stroke="#879ab3" stroke-width="1.35" d="M110 76 q15 8 29 -3 M113 80 q13 8 25 -2 M120 84 q7 3 14 -1"/>
+        <path fill="#f5f7fb" d="M36 69 C25 74 17 71 13 64 C6 63 2 55 5 48 Q3 39 11 34 Q12 24 22 21 Q26 13 38 12 Q43 5 56 7 Q64 0 74 4 Q85 0 94 6 Q105 4 113 13 Q124 13 129 23 Q138 25 140 36 Q148 40 147 50 Q154 59 147 66 C144 74 136 77 128 74 Q121 78 112 74 C106 80 98 80 88 76 Q81 74 73 79 C57 85 45 82 40 71 Z"/>
+        <path fill="#dae4f1" stroke="none" d="M6 52 Q15 69 31 60 Q36 54 44 56 Q56 39 75 44 Q66 49 63 52 Q43 56 41 66 Q44 80 67 76 C86 67 104 77 113 69 Q118 63 128 65 Q141 69 148 57 C147 68 141 75 129 73 Q122 77 112 73 Q102 81 90 75 Q82 72 74 78 C61 84 45 83 40 70 Q35 66 29 70 Q18 72 13 63 Q6 61 6 52 Z"/>
+        <path fill="none" d="M13 64 Q17 58 23 60 Q33 63 32 54 Q32 48 40 48 M5 48 Q9 42 15 43 Q20 42 18 36 Q17 28 28 29 M11 34 Q16 32 18 35 M22 21 Q32 19 33 26 Q34 33 41 30 Q47 30 46 36 Q43 44 32 40 Q24 38 23 49 M28 13 Q41 12 40 22 M38 12 Q46 10 50 19 Q57 22 53 29 Q51 34 54 35 M56 7 Q63 10 60 17 M74 4 Q72 9 69 12 Q64 18 68 25 Q70 31 62 31 Q54 31 56 41 M94 6 Q83 6 82 15 C83 26 74 22 75 31 Q76 39 66 43 M113 13 Q102 17 99 13 Q92 10 91 19 Q92 25 85 29 Q81 32 83 38 M99 13 Q105 21 98 26 Q93 30 98 36 M129 23 Q122 19 118 25 Q116 29 110 28 Q104 28 106 36 M140 36 Q133 31 125 37 Q121 39 120 34 M147 50 Q140 46 134 51 Q127 54 125 47 Q122 42 115 46 M128 74 Q136 67 131 61 Q129 57 138 58 M112 74 Q110 66 118 65 Q124 62 119 55 M88 76 Q81 71 91 65 Q103 64 107 57 Q110 52 114 55"/>
+        <path fill="none" stroke-width="2.3" d="M39 70 Q35 63 43 58 Q54 50 61 51 C73 52 76 40 86 44 Q93 44 98 42 Q108 38 112 44 M43 57 Q44 51 50 48 M50 71 Q53 61 65 61 C79 62 83 48 96 53 M61 81 Q64 72 72 71 Q79 69 80 64"/>
+      </g>
+      <path fill="none" stroke="#aabacf" stroke-width="1.4" d="M11 51 Q14 46 20 48 M29 35 Q28 32 24 33 M53 13 Q54 10 56 11 M60 26 Q63 24 60 22 M73 15 Q77 14 77 9 M96 46 Q100 44 102 45 M108 21 Q112 24 117 19 M124 29 Q128 26 132 31 M68 65 Q77 64 80 58 M47 74 Q52 80 60 75 M97 70 Q105 70 104 65 M135 62 Q141 65 143 59 M30 64 Q33 64 35 61 M80 38 Q85 41 89 35"/>
+    </g>
+    <g id="blue">
+      <circle r="13.5" fill="#435ad1" stroke="#293f9e" stroke-width="1.7"/>
+    </g>
+    <g id="gold">
+      <circle r="13.5" fill="#f5b936" stroke="#a56b0d" stroke-width="1.7"/>
+    </g>
+    <g id="both">
+      <circle r="13.5" fill="#f5b936"/>
+      <path d="M0 -13.5a13.5 13.5 0 0 0 0 27Z" fill="#435ad1"/>
+      <path d="M0 -13v26" stroke="#fff" stroke-width="1.8"/>
+      <circle r="13.5" fill="none" stroke="#344368" stroke-width="1.8"/>
+    </g>
+    <g id="neutral">
+      <circle r="9" fill="#f5f8fc" stroke="#96a7c1" stroke-width="1.7"/>
+    </g>
+    <g id="edit-gold">
+      <circle r="13.5" fill="#ffc34c" stroke="#a56b0d" stroke-width="1.7"/>
+      <path d="M-5 -5 5 5M-5 5 5 -5" stroke="#674000" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+    <g id="edit-blue">
+      <circle r="13.5" fill="#435ad1" stroke="#293f9e" stroke-width="1.7"/>
+      <path d="M-5 -5 5 5M-5 5 5 -5" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+    <g id="arrow" fill="#44516b">
+      <path d="M-24 0H18" fill="none" stroke="#44516b" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M8 -10 28 0 8 10Z"/>
+    </g>
+    <g id="tip">
+      <path d="M-8 -12 0 3 8 -12Z" fill="#8b9bb1"/>
+    </g>
+    <path id="links" d="M0 0l38 0M0 0l38 53M0 53l38 -53M0 53l38 0M0 53l38 53M0 106l38 -53M0 106l38 0M0 106l38 53M0 159l38 -53M0 159l38 0M0 159l38 53M0 212l38 -53M0 212l38 0M0 212l38 53M0 265l38 -53M0 265l38 0M38 0l38 0M38 0l38 53M38 53l38 -53M38 53l38 0M38 53l38 53M38 106l38 -53M38 106l38 0M38 106l38 53M38 159l38 -53M38 159l38 0M38 159l38 53M38 212l38 -53M38 212l38 0M38 212l38 53M38 265l38 -53M38 265l38 0M76 0l38 0M76 0l38 53M76 53l38 -53M76 53l38 0M76 53l38 53M76 106l38 -53M76 106l38 0M76 106l38 53M76 159l38 -53M76 159l38 0M76 159l38 53M76 212l38 -53M76 212l38 0M76 212l38 53M76 265l38 -53M76 265l38 0M114 0l38 0M114 0l38 53M114 53l38 -53M114 53l38 0M114 53l38 53M114 106l38 -53M114 106l38 0M114 106l38 53M114 159l38 -53M114 159l38 0M114 159l38 53M114 212l38 -53M114 212l38 0M114 212l38 53M114 265l38 -53M114 265l38 0" fill="none" stroke="#b1c2d7" stroke-width="1.6"/>
+  </defs>
+  <rect width="1500" height="550" rx="12" fill="white"/>
+  <g fill="#192942" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">
+    <g id="hypotheses">
+      <path d="M393 62H252Q237 62 237 77V118M1107 62H1248Q1263 62 1263 77V118" fill="none" stroke="#8b9bb1" stroke-width="2.3" stroke-dasharray="8 6"/>
+      <use xlink:href="#tip" x="237" y="125"/>
+      <use xlink:href="#tip" x="1263" y="125"/>
+      <use xlink:href="#brain" transform="translate(426 10) scale(1.06)"/>
+      <text x="844" text-anchor="middle" y="74" font-size="31" font-weight="600" letter-spacing="-.45">Hypotheses from neuroscience</text>
+    </g>
+    <g font-size="32" font-weight="650" letter-spacing="-.55" text-anchor="middle">
+      <text x="237" y="169"><tspan font-weight="800">a</tspan><tspan dx="17">Localize networks</tspan></text>
+      <text x="750" y="169"><tspan font-weight="800">b</tspan><tspan dx="17">Test causal effects</tspan></text>
+      <text x="1263" y="169"><tspan font-weight="800">c</tspan><tspan dx="17">Compare networks</tspan></text>
+    </g>
+    <use xlink:href="#arrow" x="493" y="357"/>
+    <use xlink:href="#arrow" x="1006" y="357"/>
+    <!-- The cells use (layer, unit) coordinates. -->
+    <g id="localize" transform="translate(239 356)">
+      <g transform="translate(-204 -145)">
+        <g font-size="23" text-anchor="middle" font-weight="500">
+          <text x="76" y="15">Sentences vs.</text>
+          <text x="76" y="41">nonwords</text>
+        </g>
+        <g stroke-linejoin="round" stroke-width="1.9" stroke="#6578d1">
+          <rect x="27" y="74" width="122" height="69" rx="6" transform="rotate(5 88 107)" fill="#fff"/>
+          <path d="M45 125h18m9 0h19m9 0h15m9 0h12M121 92h15m-19 16h19" fill="none" stroke="#8997b6" stroke-width="3.5" stroke-linecap="round" transform="rotate(5 88 107)"/>
+          <g transform="rotate(-6 66 86)">
+            <rect x="2" y="55" width="123" height="54" rx="6" fill="#e7ebff"/>
+            <path d="M17 70h19m9 0h12m10 0h40M17 83h32m9 0h12m9 0h26M17 96h17m10 0h32m10 0h8" fill="none" stroke="#526bcd" stroke-width="4.4" stroke-linecap="round"/>
+          </g>
+        </g>
+        <use xlink:href="#arrow" transform="translate(183 88) scale(.78)"/>
+      </g>
+      <g transform="translate(-204 10)">
+        <g font-size="23" text-anchor="middle" font-weight="500">
+          <text x="76" y="15">Hard vs. easy</text>
+          <text x="76" y="41">arithmetic</text>
+        </g>
+        <g stroke-linejoin="round" stroke-width="1.9" stroke="#bf8522">
+          <rect x="27" y="74" width="122" height="69" rx="6" transform="rotate(5 88 107)" fill="#fff"/>
+          <text x="101" y="133" text-anchor="middle" font-size="20" font-weight="500" fill="#746045" stroke="none" transform="rotate(5 88 107)">3 + 1</text>
+          <g transform="rotate(-6 66 86)">
+            <rect x="2" y="55" width="123" height="54" rx="6" fill="#fff3d4"/>
+            <text x="63" y="89" text-anchor="middle" fill="#7a5010" font-size="22" font-weight="600" stroke="none">158 + 173</text>
+          </g>
+        </g>
+        <use xlink:href="#arrow" transform="translate(183 88) scale(.78)"/>
+      </g>
+      <g transform="translate(21 -132.5)">
+        <path d="M0 0l43 0M0 0l43 53M0 53l43 -53M0 53l43 0M0 53l43 53M0 106l43 -53M0 106l43 0M0 106l43 53M0 159l43 -53M0 159l43 0M0 159l43 53M0 212l43 -53M0 212l43 0M0 212l43 53M0 265l43 -53M0 265l43 0M43 0l43 0M43 0l43 53M43 53l43 -53M43 53l43 0M43 53l43 53M43 106l43 -53M43 106l43 0M43 106l43 53M43 159l43 -53M43 159l43 0M43 159l43 53M43 212l43 -53M43 212l43 0M43 212l43 53M43 265l43 -53M43 265l43 0M86 0l43 0M86 0l43 53M86 53l43 -53M86 53l43 0M86 53l43 53M86 106l43 -53M86 106l43 0M86 106l43 53M86 159l43 -53M86 159l43 0M86 159l43 53M86 212l43 -53M86 212l43 0M86 212l43 53M86 265l43 -53M86 265l43 0M129 0l43 0M129 0l43 53M129 53l43 -53M129 53l43 0M129 53l43 53M129 106l43 -53M129 106l43 0M129 106l43 53M129 159l43 -53M129 159l43 0M129 159l43 53M129 212l43 -53M129 212l43 0M129 212l43 53M129 265l43 -53M129 265l43 0" fill="none" stroke="#b1c2d7" stroke-width="1.6"/>
+        <use xlink:href="#neutral" transform="translate(0 0) scale(0.96)"/>
+        <use xlink:href="#blue" transform="translate(0 53) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(0 106) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(0 159) scale(0.96)"/>
+        <use xlink:href="#gold" transform="translate(0 212) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(0 265) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(43 0) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(43 53) scale(0.96)"/>
+        <use xlink:href="#blue" transform="translate(43 106) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(43 159) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(43 212) scale(0.96)"/>
+        <use xlink:href="#gold" transform="translate(43 265) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(86 0) scale(0.96)"/>
+        <use xlink:href="#blue" transform="translate(86 53) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(86 106) scale(0.96)"/>
+        <use xlink:href="#both" transform="translate(86 159) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(86 212) scale(0.96)"/>
+        <use xlink:href="#gold" transform="translate(86 265) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(129 0) scale(0.96)"/>
+        <use xlink:href="#blue" transform="translate(129 53) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(129 106) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(129 159) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(129 212) scale(0.96)"/>
+        <use xlink:href="#gold" transform="translate(129 265) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(172 0) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(172 53) scale(0.96)"/>
+        <use xlink:href="#blue" transform="translate(172 106) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(172 159) scale(0.96)"/>
+        <use xlink:href="#gold" transform="translate(172 212) scale(0.96)"/>
+        <use xlink:href="#neutral" transform="translate(172 265) scale(0.96)"/>
+      </g>
+    </g>
+    <!-- Each copy marks all six units targeted in a separate intervention. -->
+    <g id="intervene" transform="translate(750 357) scale(.978 1.065)">
+      <g transform="translate(-196 -135.25)">
+        <g transform="translate(0 0)">
+          <use xlink:href="#links"/>
+          <use xlink:href="#neutral" transform="translate(0 0) scale(.95 .875)"/>
+          <ellipse cx="0" cy="53" rx="17.5" ry="16.25" fill="#dce4ff" stroke="none"/>
+          <use xlink:href="#edit-blue" transform="translate(0 53) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(0 106) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(0 159) scale(.95 .875)"/>
+          <use xlink:href="#gold" transform="translate(0 212) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(0 265) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(38 0) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(38 53) scale(.95 .875)"/>
+          <ellipse cx="38" cy="106" rx="17.5" ry="16.25" fill="#dce4ff" stroke="none"/>
+          <use xlink:href="#edit-blue" transform="translate(38 106) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(38 159) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(38 212) scale(.95 .875)"/>
+          <use xlink:href="#gold" transform="translate(38 265) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(76 0) scale(.95 .875)"/>
+          <ellipse cx="76" cy="53" rx="17.5" ry="16.25" fill="#dce4ff" stroke="none"/>
+          <use xlink:href="#edit-blue" transform="translate(76 53) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(76 106) scale(.95 .875)"/>
+          <ellipse cx="76" cy="159" rx="17.5" ry="16.25" fill="#dce4ff" stroke="none"/>
+          <use xlink:href="#edit-blue" transform="translate(76 159) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(76 212) scale(.95 .875)"/>
+          <use xlink:href="#gold" transform="translate(76 265) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(114 0) scale(.95 .875)"/>
+          <ellipse cx="114" cy="53" rx="17.5" ry="16.25" fill="#dce4ff" stroke="none"/>
+          <use xlink:href="#edit-blue" transform="translate(114 53) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(114 106) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(114 159) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(114 212) scale(.95 .875)"/>
+          <use xlink:href="#gold" transform="translate(114 265) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(152 0) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(152 53) scale(.95 .875)"/>
+          <ellipse cx="152" cy="106" rx="17.5" ry="16.25" fill="#dce4ff" stroke="none"/>
+          <use xlink:href="#edit-blue" transform="translate(152 106) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(152 159) scale(.95 .875)"/>
+          <use xlink:href="#gold" transform="translate(152 212) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(152 265) scale(.95 .875)"/>
+        </g>
+      </g>
+      <g transform="translate(44 -135.25)">
+        <g transform="translate(0 0)">
+          <use xlink:href="#links"/>
+          <use xlink:href="#neutral" transform="translate(0 0) scale(.95 .875)"/>
+          <use xlink:href="#blue" transform="translate(0 53) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(0 106) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(0 159) scale(.95 .875)"/>
+          <ellipse cx="0" cy="212" rx="17.5" ry="16.25" fill="#ffebba" stroke="none"/>
+          <use xlink:href="#edit-gold" transform="translate(0 212) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(0 265) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(38 0) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(38 53) scale(.95 .875)"/>
+          <use xlink:href="#blue" transform="translate(38 106) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(38 159) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(38 212) scale(.95 .875)"/>
+          <ellipse cx="38" cy="265" rx="17.5" ry="16.25" fill="#ffebba" stroke="none"/>
+          <use xlink:href="#edit-gold" transform="translate(38 265) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(76 0) scale(.95 .875)"/>
+          <use xlink:href="#blue" transform="translate(76 53) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(76 106) scale(.95 .875)"/>
+          <ellipse cx="76" cy="159" rx="17.5" ry="16.25" fill="#ffebba" stroke="none"/>
+          <use xlink:href="#edit-gold" transform="translate(76 159) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(76 212) scale(.95 .875)"/>
+          <ellipse cx="76" cy="265" rx="17.5" ry="16.25" fill="#ffebba" stroke="none"/>
+          <use xlink:href="#edit-gold" transform="translate(76 265) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(114 0) scale(.95 .875)"/>
+          <use xlink:href="#blue" transform="translate(114 53) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(114 106) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(114 159) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(114 212) scale(.95 .875)"/>
+          <ellipse cx="114" cy="265" rx="17.5" ry="16.25" fill="#ffebba" stroke="none"/>
+          <use xlink:href="#edit-gold" transform="translate(114 265) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(152 0) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(152 53) scale(.95 .875)"/>
+          <use xlink:href="#blue" transform="translate(152 106) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(152 159) scale(.95 .875)"/>
+          <ellipse cx="152" cy="212" rx="17.5" ry="16.25" fill="#ffebba" stroke="none"/>
+          <use xlink:href="#edit-gold" transform="translate(152 212) scale(.95 .875)"/>
+          <use xlink:href="#neutral" transform="translate(152 265) scale(.95 .875)"/>
+        </g>
+      </g>
+      <path d="M0 -142V142" stroke="#d5dce5" stroke-width="2" stroke-dasharray="5 6"/>
+    </g>
+    <!-- Five exclusive units in each network plus one shared unit. -->
+    <g id="compare" transform="translate(1263 357) scale(1 1.03)">
+      <g transform="rotate(0)">
+        <path d="M-208 -33 C-208 -64 -170 -88 -147 -118 C-120 -154 -94 -158 -49 -138 C-7 -120 13 -117 19 -73 C24 -34 59 2 20 33 C-4 52 -28 31 -61 40 C-86 47 -89 94 -132 94 C-174 94 -177 62 -185 23 C-192 -4 -208 -13 -208 -33Z" fill="#526ee9" fill-opacity=".11" stroke="#6b80cc" stroke-width="2.1"/>
+        <path d="M-169 -34L-102 -105M-102 -105L-27 -82M-27 -82L-93 -18M-102 -105L-93 -18M-169 -34L-93 -18M-169 -34L-130 54M-93 -18L-130 54M-27 -82L0 0M-93 -18L0 0" stroke="#546bbd" stroke-width="2.5" fill="none"/>
+        <circle cx="-169" cy="-34" r="16" fill="white"/>
+        <use xlink:href="#blue" transform="translate(-169 -34) scale(1.06)"/>
+        <circle cx="-102" cy="-105" r="16" fill="white"/>
+        <use xlink:href="#blue" transform="translate(-102 -105) scale(1.06)"/>
+        <circle cx="-27" cy="-82" r="16" fill="white"/>
+        <use xlink:href="#blue" transform="translate(-27 -82) scale(1.06)"/>
+        <circle cx="-93" cy="-18" r="16" fill="white"/>
+        <use xlink:href="#blue" transform="translate(-93 -18) scale(1.06)"/>
+        <circle cx="-130" cy="54" r="16" fill="white"/>
+        <use xlink:href="#blue" transform="translate(-130 54) scale(1.06)"/>
+      </g>
+      <g transform="rotate(180)">
+        <path d="M-208 -33 C-208 -64 -170 -88 -147 -118 C-120 -154 -94 -158 -49 -138 C-7 -120 13 -117 19 -73 C24 -34 59 2 20 33 C-4 52 -28 31 -61 40 C-86 47 -89 94 -132 94 C-174 94 -177 62 -185 23 C-192 -4 -208 -13 -208 -33Z" fill="#f7bc35" fill-opacity=".16" stroke="#c99026" stroke-width="2.1"/>
+        <path d="M-169 -34L-102 -105M-102 -105L-27 -82M-27 -82L-93 -18M-102 -105L-93 -18M-169 -34L-93 -18M-169 -34L-130 54M-93 -18L-130 54M-27 -82L0 0M-93 -18L0 0" stroke="#bb8626" stroke-width="2.5" fill="none"/>
+        <circle cx="-169" cy="-34" r="16" fill="white"/>
+        <use xlink:href="#gold" transform="translate(-169 -34) scale(1.06)"/>
+        <circle cx="-102" cy="-105" r="16" fill="white"/>
+        <use xlink:href="#gold" transform="translate(-102 -105) scale(1.06)"/>
+        <circle cx="-27" cy="-82" r="16" fill="white"/>
+        <use xlink:href="#gold" transform="translate(-27 -82) scale(1.06)"/>
+        <circle cx="-93" cy="-18" r="16" fill="white"/>
+        <use xlink:href="#gold" transform="translate(-93 -18) scale(1.06)"/>
+        <circle cx="-130" cy="54" r="16" fill="white"/>
+        <use xlink:href="#gold" transform="translate(-130 54) scale(1.06)"/>
+      </g>
+      <circle r="21" fill="#fff"/>
+      <use xlink:href="#both" transform="scale(1.25)"/>
+    </g>
+  </g>
+</svg>

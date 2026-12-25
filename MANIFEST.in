@@ -1,0 +1,7 @@
+include LICENSE README.md assets/overview.svg
+recursive-include examples *.py
+include src/funcorg/sources.json
+recursive-include scripts *.py
+recursive-include tests *.py
+recursive-include .agents/skills/funcorg-curate *.md *.yaml
+global-exclude *.py[cod] .DS_Store

@@ -1,7 +1,0 @@
-extends: ../default.yaml
-model:
-  name: google/gemma-3-1b-it
-  dtype: bfloat16
-  batch_size: 4
-  max_seq_length: 512
-
