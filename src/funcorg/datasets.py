@@ -96,7 +96,7 @@ def _verify(path, key):
 
 def _fetch(key, staged):
     request = urllib.request.Request(
-        _url(key), headers={"User-Agent": "FuncOrg/0.5 (research data downloader)"}
+        _url(key), headers={"User-Agent": "FuncOrg (research data downloader)"}
     )
     for attempt in range(3):
         try:

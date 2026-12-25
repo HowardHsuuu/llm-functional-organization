@@ -36,4 +36,4 @@ __all__ = [
     "preset",
     "presets",
 ]
-__version__ = "0.5.0b5"
+__version__ = "0.1.0"

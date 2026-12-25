@@ -13,6 +13,10 @@ license-files = ["LICENSE"]
 authors = [{name = "HowardHsuuu"}]
 dependencies = ["torch>=2.8", "numpy>=1.24", "transformers>=5.5.0"]
 
+[project.urls]
+Repository = "https://github.com/HowardHsuuu/llm-functional-organization"
+Issues = "https://github.com/HowardHsuuu/llm-functional-organization/issues"
+
 [project.scripts]
 funcorg-data = "funcorg.datasets:main"
 
